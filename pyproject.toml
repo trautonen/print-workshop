@@ -42,9 +42,12 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "PTH", "RET", "T20", 
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ANN"]
+"projects/gridfinity/src/gridfinity/gridfinity.py" = ["ANN", "B", "E501", "N", "RET", "RUF", "SIM"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "projects"]
+# Until this generator is split into typed modules.
+ignore = ["projects/gridfinity/src/gridfinity/gridfinity.py", "projects/gridfinity/src/gridfinity/assembly.py"]
 typeCheckingMode = "standard"
 venvPath = "."
 venv = ".venv"

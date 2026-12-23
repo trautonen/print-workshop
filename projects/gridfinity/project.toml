@@ -1,0 +1,4 @@
+name = "gridfinity"
+description = "Gridfinity baseplates, boxes and labels"
+entry = "gridfinity.assembly:build"
+parameters = "gridfinity.config:GridfinityConfig"
