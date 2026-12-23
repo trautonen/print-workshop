@@ -1,4 +1,3 @@
-import os
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -20,18 +19,6 @@ filament = "petg"
 """
 
 AddProject = Callable[..., Path]
-
-
-@pytest.fixture
-def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    # Git sets these for hooks. Inherited here, they would point the test's git commands at this repository.
-    for name in [name for name in os.environ if name.startswith("GIT_")]:
-        monkeypatch.delenv(name)
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "print-workshop"\n')
-    (tmp_path / "projects").mkdir()
-    (tmp_path / "private").mkdir()
-    monkeypatch.chdir(tmp_path)
-    return tmp_path
 
 
 @pytest.fixture

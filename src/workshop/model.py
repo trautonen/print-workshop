@@ -1,0 +1,69 @@
+"""What a project's build function returns."""
+
+import re
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+
+import numpy as np
+from build123d.topology import Shape
+from numpy.typing import NDArray
+
+from workshop.errors import WorkshopError
+
+ASSEMBLY_NAME = "assembly"
+
+type SeamPainter = Callable[[NDArray[np.float64], NDArray[np.int64]], NDArray[np.bool_]]
+"""Gets the vertices (n, 3) and triangles (m, 3) of a part's body as it stands on the plate, before scaling.
+Returns which triangles to paint as the seam."""
+
+
+@dataclass(frozen=True)
+class Part:
+    """A printed part, modelled where it sits in the assembly."""
+
+    name: str
+    shape: Shape
+    print_rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    """Degrees about X, then Y, then Z, that turn the part onto the plate."""
+    inlays: Mapping[str, Shape] = field(default_factory=dict)
+    """Bodies that can print in a second colour, by the name the slicer shows."""
+    title: str | None = None
+    """Name of the object in the slicer. Default: the part's name."""
+    body_label: str | None = None
+    """Name of the main body in the slicer. Default: the part's name."""
+    xy_scale: float = 1.0
+    seam: SeamPainter | None = None
+    bodies: int = 1
+    """Separate bodies expected in the mesh."""
+
+    def __post_init__(self) -> None:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", self.name) or self.name == ASSEMBLY_NAME:
+            raise WorkshopError(f"{self.name!r} can't be a part name. Use lower-case letters, digits, _ and -")
+        file_names = Counter(inlay_file_name(self.name, label) for label in self.inlays)
+        for file_name, count in file_names.items():
+            if count > 1:
+                raise WorkshopError(f"part {self.name}: two inlays would be written to {file_name}.stl")
+
+
+@dataclass(frozen=True)
+class Hardware:
+    """A screw, card or device in the assembly. It is never exported for printing."""
+
+    name: str
+    shape: Shape
+
+
+@dataclass(frozen=True)
+class Model:
+    parts: Sequence[Part]
+    hardware: Sequence[Hardware] = ()
+
+    def __post_init__(self) -> None:
+        for name, count in Counter(part.name for part in self.parts).items():
+            if count > 1:
+                raise WorkshopError(f"{count} parts are named {name}")
+
+
+def inlay_file_name(part_name: str, label: str) -> str:
+    return f"{part_name}_{re.sub(r'[^a-z0-9]+', '_', label.lower()).strip('_')}"

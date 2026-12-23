@@ -1,14 +1,20 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
 from workshop.errors import WorkshopError
 from workshop.new_project import create_project
-from workshop.projects import describe_broken_project, find_clone, find_projects
+from workshop.projects import Project, describe_broken_project, find_clone, find_projects, get_project
 from workshop.publish_check import NotARepositoryError, check_repository, repository_top, tracked_files
+
+if TYPE_CHECKING:
+    from workshop.checks import CheckResult
+
+ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
+ConfigFile = Annotated[Path | None, typer.Option("--config", help="TOML file for a parametric project.")]
 
 
 @contextmanager
@@ -55,6 +61,72 @@ def new_project(
     clone = find_clone(Path.cwd())
     folder = create_project(clone, name, private=private)
     typer.echo(f"Created {folder.relative_to(clone)}")
+
+
+# The commands below import the CAD libraries only when they run, because loading them takes seconds.
+
+
+@app.command("describe")
+@error_messages()
+def describe_project(name: ProjectName) -> None:
+    """Print the parameters of a project as a JSON Schema."""
+    from workshop.build import describe_parameters
+
+    typer.echo(describe_parameters(get_project(find_clone(Path.cwd()), name)))
+
+
+@app.command("build")
+@error_messages()
+def build(name: ProjectName, config: ConfigFile = None) -> None:
+    """Write STEP, STL and 3MF files to build/, and check them."""
+    from workshop.build import build_project
+
+    clone = find_clone(Path.cwd())
+    files, results = build_project(clone, get_project(clone, name), config)
+    for file in files:
+        typer.echo(file.relative_to(clone))
+    report(results)
+
+
+@app.command("check")
+@error_messages()
+def check(
+    name: Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")] = None,
+    config: ConfigFile = None,
+    check_all: Annotated[bool, typer.Option("--all", help="Every public project, with each of its examples.")] = False,
+) -> None:
+    """Check the meshes of a project without writing files."""
+    from workshop.build import check_project, example_configs
+
+    if check_all == (name is not None):
+        raise WorkshopError("give either a project name or --all")
+    clone = find_clone(Path.cwd())
+    runs: list[tuple[Project, Path | None]] = []
+    if name is not None:
+        runs.append((get_project(clone, name), config))
+    else:
+        projects, broken = find_projects(clone)
+        for project in broken:
+            raise WorkshopError(describe_broken_project(clone, project))
+        for project in projects:
+            if not project.is_private:
+                configs = example_configs(project) if project.settings.parameters else [None]
+                runs += [(project, file) for file in configs]
+    results = []
+    for project, file in runs:
+        typer.echo(f"Checking {project.settings.name}{f' {file.stem}' if file else ''}")
+        results += check_project(project, file)
+    report(results)
+
+
+def report(results: "list[CheckResult]") -> None:
+    """Print warnings and problems. Problems exit with 1."""
+    for result in results:
+        typer.echo(str(result))
+    problems = sum(result.level == "problem" for result in results)
+    typer.echo(f"{problems} problems, {len(results) - problems} warnings")
+    if problems:
+        raise typer.Exit(1)
 
 
 @app.command()
