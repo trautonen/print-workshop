@@ -7,7 +7,7 @@ import typer
 
 from workshop.errors import WorkshopError
 from workshop.new_project import create_project
-from workshop.projects import describe_broken_project, find_clone, find_projects
+from workshop.projects import describe_broken_project, find_projects, find_repository
 from workshop.publish_check import NotARepositoryError, check_repository, repository_top, tracked_files
 
 
@@ -33,14 +33,14 @@ def main() -> None:
 @error_messages()
 def list_projects() -> None:
     """List public and private projects."""
-    clone = find_clone(Path.cwd())
-    projects, broken = find_projects(clone)
+    repository = find_repository(Path.cwd())
+    projects, broken = find_projects(repository)
     width = max((len(project.settings.name) for project in projects), default=0)
     for project in projects:
         kind = "private" if project.is_private else ""
         typer.echo(f"{project.settings.name:{width}}  {kind:7}  {project.settings.description}")
     for project in broken:
-        typer.echo(describe_broken_project(clone, project), err=True)
+        typer.echo(describe_broken_project(repository, project), err=True)
     if broken:
         raise typer.Exit(1)
 
@@ -52,9 +52,9 @@ def new_project(
     private: Annotated[bool, typer.Option("--private", help="Create it in private/.")] = False,
 ) -> None:
     """Create a project from the template."""
-    clone = find_clone(Path.cwd())
-    folder = create_project(clone, name, private=private)
-    typer.echo(f"Created {folder.relative_to(clone)}")
+    repository = find_repository(Path.cwd())
+    folder = create_project(repository, name, private=private)
+    typer.echo(f"Created {folder.relative_to(repository)}")
 
 
 @app.command("publish-check")

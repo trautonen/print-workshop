@@ -17,19 +17,19 @@ TEMPLATE_FILES = {
 }
 
 
-def create_project(clone: Path, name: str, *, private: bool) -> Path:
+def create_project(repository: Path, name: str, *, private: bool) -> Path:
     if not re.match(PROJECT_NAME_PATTERN, name):
         raise WorkshopError(f"{name} is not a project name. Use lower-case letters, digits and hyphens: cable-clip")
     module = name.replace("-", "_")
     if keyword.iskeyword(module) or module in sys.stdlib_module_names:
         raise WorkshopError(f"{name} can't be used, because Python has its own meaning for {module}")
-    if private and not (clone / PRIVATE_FOLDER).is_dir():
+    if private and not (repository / PRIVATE_FOLDER).is_dir():
         raise WorkshopError(f"there is no {PRIVATE_FOLDER}/ folder. Clone the private repository there first")
     for parent in (PUBLIC_FOLDER, PRIVATE_FOLDER):
-        if (clone / parent / name).exists():
+        if (repository / parent / name).exists():
             raise WorkshopError(f"{parent}/{name} already exists")
 
-    folder = clone / (PRIVATE_FOLDER if private else PUBLIC_FOLDER) / name
+    folder = repository / (PRIVATE_FOLDER if private else PUBLIC_FOLDER) / name
     values = {"name": name, "module": module}
     for target, source in TEMPLATE_FILES.items():
         path = folder / Template(target).substitute(values)

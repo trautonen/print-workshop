@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 
 from workshop.cli import app
 from workshop.errors import WorkshopError
-from workshop.projects import find_clone, find_projects
+from workshop.projects import find_projects, find_repository
 
 SETTINGS = """\
 name = "{name}"
@@ -20,7 +20,7 @@ AddProject = Callable[..., Path]
 
 
 @pytest.fixture
-def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # Git sets these for hooks. Inherited here, they would point the test's git commands at this repository.
     for name in [name for name in os.environ if name.startswith("GIT_")]:
         monkeypatch.delenv(name)
@@ -32,9 +32,9 @@ def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def add_project(clone: Path) -> AddProject:
+def add_project(repository: Path) -> AddProject:
     def add(folder: str, *, name: str | None = None) -> Path:
-        path = clone / folder
+        path = repository / folder
         path.mkdir(parents=True)
         (path / "project.toml").write_text(SETTINGS.format(name=name or path.name))
         return path
@@ -46,23 +46,23 @@ def run(*arguments: str):
     return CliRunner().invoke(app, list(arguments))
 
 
-def test_finds_the_clone_from_a_subfolder(clone: Path):
-    folder = clone / "projects/a/src"
+def test_finds_the_repository_from_a_subfolder(repository: Path):
+    folder = repository / "projects/a/src"
     folder.mkdir(parents=True)
 
-    assert find_clone(folder) == clone
+    assert find_repository(folder) == repository
 
 
-def test_finds_the_clone_from_inside_the_private_repository(clone: Path):
-    subprocess.run(["git", "init", "--quiet", str(clone / "private")], check=True)
-    (clone / "private/a").mkdir()
+def test_finds_the_repository_from_inside_the_private_repository(repository: Path):
+    subprocess.run(["git", "init", "--quiet", str(repository / "private")], check=True)
+    (repository / "private/a").mkdir()
 
-    assert find_clone(clone / "private/a") == clone
+    assert find_repository(repository / "private/a") == repository
 
 
-def test_stops_outside_a_clone(tmp_path: Path):
+def test_stops_outside_the_repository(tmp_path: Path):
     with pytest.raises(WorkshopError, match="print-workshop"):
-        find_clone(tmp_path)
+        find_repository(tmp_path)
 
 
 def test_lists_public_and_private_projects(add_project: AddProject):
@@ -93,28 +93,28 @@ def test_lists_the_other_projects_when_one_is_broken(add_project: AddProject):
     assert "projects/unreadable/project.toml" in result.stderr
 
 
-def test_stops_on_a_name_used_twice(clone: Path, add_project: AddProject):
+def test_stops_on_a_name_used_twice(repository: Path, add_project: AddProject):
     add_project("projects/a", name="box")
     add_project("private/b", name="box")
 
     with pytest.raises(WorkshopError) as error:
-        find_projects(clone)
+        find_projects(repository)
 
     assert "projects/a" in str(error.value)
     assert "private/b" in str(error.value)
 
 
-def test_new_project_is_listed(clone: Path):
+def test_new_project_is_listed(repository: Path):
     created = run("new", "cable-clip", "--private")
 
     assert created.exit_code == 0
-    assert (clone / "private/cable-clip/src/cable_clip.py").is_file()
+    assert (repository / "private/cable-clip/src/cable_clip.py").is_file()
     assert "cable-clip" in run("list").stdout
 
 
-def test_new_does_not_touch_an_existing_folder(clone: Path):
+def test_new_does_not_touch_an_existing_folder(repository: Path):
     run("new", "cable-clip")
-    readme = clone / "projects/cable-clip/README.md"
+    readme = repository / "projects/cable-clip/README.md"
     readme.write_text("edited")
 
     result = run("new", "cable-clip")
@@ -123,25 +123,25 @@ def test_new_does_not_touch_an_existing_folder(clone: Path):
     assert readme.read_text() == "edited"
 
 
-def test_new_rejects_a_name_used_by_the_other_kind_of_project(clone: Path, add_project: AddProject):
+def test_new_rejects_a_name_used_by_the_other_kind_of_project(repository: Path, add_project: AddProject):
     add_project("private/box")
 
     result = run("new", "box")
 
     assert result.exit_code == 1
-    assert not (clone / "projects/box").exists()
+    assert not (repository / "projects/box").exists()
 
 
 @pytest.mark.parametrize("name", ["Cable_Clip", "../x", "class"])
-def test_new_rejects_a_bad_name(clone: Path, name: str):
-    before = sorted(clone.rglob("*"))
+def test_new_rejects_a_bad_name(repository: Path, name: str):
+    before = sorted(repository.rglob("*"))
 
     assert run("new", name).exit_code == 1
-    assert sorted(clone.rglob("*")) == before
+    assert sorted(repository.rglob("*")) == before
 
 
-def test_new_private_needs_the_private_folder(clone: Path):
-    (clone / "private").rmdir()
+def test_new_private_needs_the_private_folder(repository: Path):
+    (repository / "private").rmdir()
 
     result = run("new", "cable-clip", "--private")
 
