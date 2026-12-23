@@ -6,11 +6,10 @@ from build123d import Align, Part, Pos, Text, extrude
 from build123d.topology import Shape
 
 from workshop.errors import WorkshopError
+from workshop.fonts import FONT_CAP_HEIGHT, FONT_PATH
 
 from .box_shape import BoxShape
 from .parameters import (
-    FONT_CAP_HEIGHT,
-    FONT_PATH,
     LABEL_CLEARANCE_PER_SIDE,
     LABEL_TEXT_FRONT_GAP,
     LABEL_TEXT_SIDE_MARGIN,

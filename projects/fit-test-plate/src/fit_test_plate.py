@@ -1,0 +1,256 @@
+"""Test pieces for every named fit in hardware/fits.toml.
+
+A lid is screwed onto a base with one screw of each kind. A gauge block holds the places where the loose test pieces go.
+The origin is the centre of the base's underside. X is the width, Y the length with the front at negative Y, and Z
+points up. The gauge block stands behind the base.
+"""
+
+from build123d import (
+    Axis,
+    Box,
+    Circle,
+    Cylinder,
+    Location,
+    Plane,
+    Polygon,
+    Pos,
+    RectangleRounded,
+    Sketch,
+    Text,
+    chamfer,
+    extrude,
+    loft,
+)
+from build123d.topology import Shape
+
+from workshop.fonts import FONT_CAP_HEIGHT, FONT_PATH
+from workshop.hardware import catalogue_for
+from workshop.joints import Joint, NutTrap
+from workshop.model import Model, Part
+
+HARDWARE = catalogue_for(__file__)
+
+BLOCK_WIDTH = 118.0  # chosen, all blocks
+BLOCK_LENGTH = 26.0  # chosen
+BLOCK_CORNER_RADIUS = 3.0  # chosen
+OVERSHOOT = 1.0  # how far a cut passes the surface it cuts
+
+TEXT_HEIGHT = 3.2  # chosen, strokes are 0.64 mm wide
+TEXT_DEPTH = 0.6  # three layers of 0.2 mm
+FRONT_TEXT_Y = -9.0
+BACK_TEXT_Y = 9.5
+
+LID_THICKNESS = 6.0  # leaves 3.2 mm under the deepest recess
+BASE_THICKNESS = 13.0  # covers the tip of the longest screw
+LID_TOP_Z = BASE_THICKNESS + LID_THICKNESS
+SCREW_SPACING = 19.0
+NUT_SEAT = 11.0  # from the top of the lid, 5 mm of the base above the nut
+FRONT = (0.0, -1.0, 0.0)
+
+GAUGE_HEIGHT = 16.0  # chosen
+GAUGE_CENTER_Y = 45.0
+FEATURE_Y = 3.0  # from the centre of the gauge block
+
+PIN_WIDTH = 5.3  # the pin of the printed test that gave the push_together value
+PIN_CORNER_RADIUS = 1.0  # more than the chamfer at the tip
+PIN_LENGTH = 8.0
+PIN_ROOT_FLARE = 1.0  # the root is wider on each side, because pins break there
+PIN_HANDLE_WIDTH = 14.0
+PIN_HANDLE_HEIGHT = 8.0
+PIN_HOLE_EXTRA_DEPTH = 0.5
+PIN_CENTER_X = -43.0
+
+SD_CARD_WIDTH = 24.0  # SD Association specification
+SD_CARD_THICKNESS = 2.1  # SD Association specification
+SD_SLOT_DEPTH = 12.0
+SD_CENTER_X = -12.0
+
+SLIDER_WIDTH = 9.0  # chosen
+SLIDER_HEIGHT = 15.0  # chosen
+SLIDER_CORNER_RADIUS = 1.0
+SLIDER_CENTER_X = 16.0
+
+HINGE_PIN_DIAMETER = 5.0  # chosen
+HINGE_PIN_HEAD_DIAMETER = 8.0
+HINGE_PIN_HEAD_THICKNESS = 2.0
+HINGE_PIN_END = 3.0  # shows at the far side
+HINGE_LEAF_WIDTH = 8.0  # along the pin
+HINGE_EAR_THICKNESS = 5.0
+HINGE_KNUCKLE_DIAMETER = 11.0
+HINGE_LEAF_LENGTH = 18.0  # from the axis
+HINGE_AXIS_Z = GAUGE_HEIGHT + HINGE_KNUCKLE_DIAMETER / 2 + 1.0  # room to turn above the block
+HINGE_CENTER_X = 42.0
+HINGE_GAP = HARDWARE.fitted(HINGE_LEAF_WIDTH, "hinge")
+HINGE_WIDTH = HINGE_GAP + 2 * HINGE_EAR_THICKNESS
+
+FIRST_LAYER_CHAMFER = 0.5  # keeps a squeezed first layer from changing a fit
+
+
+def build() -> Model:
+    joints = build_joints()
+    slider = Pos(SLIDER_CENTER_X, GAUGE_CENTER_Y + FEATURE_Y, (GAUGE_HEIGHT - SLIDER_HEIGHT) / 2)
+    pin = Pos(PIN_CENTER_X, GAUGE_CENTER_Y + FEATURE_Y, GAUGE_HEIGHT)
+    hinge = Pos(HINGE_CENTER_X, GAUGE_CENTER_Y + FEATURE_Y, HINGE_AXIS_Z)
+    return Model(
+        parts=[
+            Part("lid", build_lid(joints)),
+            Part("base", build_base(joints), print_rotation=(180, 0, 0)),
+            Part("gauge", Pos(0, GAUGE_CENTER_Y, 0) * build_gauge()),
+            Part("push_pin", pin * build_push_pin(), print_rotation=(180, 0, 0)),
+            Part("slider", slider * build_slider()),
+            Part("hinge_leaf", hinge * build_hinge_leaf(), print_rotation=(0, 90, 0)),
+            Part("hinge_pin", hinge * build_hinge_pin(), print_rotation=(0, -90, 0)),
+        ],
+        joints=list(joints.values()),
+    )
+
+
+def build_joints() -> dict[str, Joint]:
+    """The joints by the text that is engraved next to them, from left to right."""
+    button_3 = HARDWARE.screw("machine-button", diameter=3, length=14)
+    button_4 = HARDWARE.screw("machine-button", diameter=4, length=14)
+    button_5 = HARDWARE.screw("machine-button", diameter=5, length=14)
+    cylinder_4 = HARDWARE.screw("machine-cylinder", diameter=4, length=12)
+    wood_3 = HARDWARE.screw("wood-countersunk", diameter=3, length=16)
+    traps = {diameter: NutTrap(HARDWARE.nut(diameter=diameter), NUT_SEAT, slot=FRONT) for diameter in (3, 4, 5)}
+    choices = {
+        "M3": (button_3, traps[3], None),
+        "M3 washer": (button_3, traps[3], HARDWARE.washer(diameter=3)),
+        "M4": (button_4, traps[4], None),
+        "M4 cylinder": (cylinder_4, traps[4], None),
+        "M5": (button_5, traps[5], None),
+        "wood 3": (wood_3, None, None),
+    }
+    left_x = -SCREW_SPACING * (len(choices) - 1) / 2
+    return {
+        text: Joint(
+            name=text,
+            catalogue=HARDWARE,
+            screw=screw,
+            at=Location((left_x + index * SCREW_SPACING, 0, LID_TOP_Z), (180, 0, 0)),
+            head_part="lid",
+            tip_part="base",
+            washer=washer,
+            nut=trap,
+        )
+        for index, (text, (screw, trap, washer)) in enumerate(choices.items())
+    }
+
+
+def build_lid(joints: dict[str, Joint]) -> Shape:
+    lid: Shape = Pos(0, 0, BASE_THICKNESS) * block(LID_THICKNESS)
+    for text, joint in joints.items():
+        lid = lid - joint.head_cut() - engraving(text, joint.at.position.X, BACK_TEXT_Y, LID_TOP_Z)
+    return lid - engraving("screw_hole   screw_head_recess   nut_pocket", 0, FRONT_TEXT_Y, LID_TOP_Z)
+
+
+def build_base(joints: dict[str, Joint]) -> Shape:
+    base: Shape = block(BASE_THICKNESS)
+    for joint in joints.values():
+        base = base - joint.tip_cut()
+    return base
+
+
+def build_gauge() -> Shape:
+    """Centred on the origin, standing on z = 0."""
+    gauge: Shape = block(GAUGE_HEIGHT)
+    gauge = gauge - Pos(PIN_CENTER_X, FEATURE_Y, GAUGE_HEIGHT) * push_hole()
+    gauge = gauge - Pos(SD_CENTER_X, FEATURE_Y, GAUGE_HEIGHT) * sd_slot()
+    gauge = gauge - Pos(SLIDER_CENTER_X, FEATURE_Y, 0) * slider_channel()
+    gauge = gauge + Pos(HINGE_CENTER_X, FEATURE_Y, HINGE_AXIS_Z) * hinge_ears()
+    for text, x in {
+        "push_together": PIN_CENTER_X,
+        "drop_in": SD_CENTER_X,
+        "sliding": SLIDER_CENTER_X,
+        "hinge": HINGE_CENTER_X,
+    }.items():
+        gauge = gauge - engraving(text, x, FRONT_TEXT_Y, GAUGE_HEIGHT)
+    return gauge
+
+
+def push_pin_shape(clearance_per_side: float, length: float, top: float) -> Shape:
+    """The pin pointing down from z = 0, with its flared root. The pin and its hole both use this outline."""
+
+    def outline(grow: float) -> RectangleRounded:
+        width = PIN_WIDTH + 2 * (clearance_per_side + grow)
+        return RectangleRounded(width, width, PIN_CORNER_RADIUS + clearance_per_side + grow)
+
+    straight = Pos(0, 0, -length) * extrude(outline(0), length)
+    root = loft([Plane.XY.offset(-PIN_ROOT_FLARE) * outline(0), outline(PIN_ROOT_FLARE)])
+    pin: Shape = straight + root
+    return pin + extrude(outline(PIN_ROOT_FLARE), top) if top else pin
+
+
+def push_hole() -> Shape:
+    return push_pin_shape(HARDWARE.clearance("push_together"), PIN_LENGTH + PIN_HOLE_EXTRA_DEPTH, OVERSHOOT)
+
+
+def build_push_pin() -> Shape:
+    """The underside of the handle is at z = 0 and the pin points down."""
+    pin = push_pin_shape(0, PIN_LENGTH, 0)
+    pin = chamfer(pin.faces().sort_by(Axis.Z)[0].edges(), FIRST_LAYER_CHAMFER)
+    handle = extrude(RectangleRounded(PIN_HANDLE_WIDTH, PIN_HANDLE_WIDTH, 2), PIN_HANDLE_HEIGHT)
+    return handle + pin
+
+
+def sd_slot() -> Shape:
+    width, thickness = (HARDWARE.fitted(size, "drop_in") for size in (SD_CARD_WIDTH, SD_CARD_THICKNESS))
+    return Pos(0, 0, (OVERSHOOT - SD_SLOT_DEPTH) / 2) * Box(width, thickness, SD_SLOT_DEPTH + OVERSHOOT)
+
+
+def slider_outline(clearance_per_side: float) -> RectangleRounded:
+    width = SLIDER_WIDTH + 2 * clearance_per_side
+    return RectangleRounded(width, width, SLIDER_CORNER_RADIUS + clearance_per_side)
+
+
+def slider_channel() -> Shape:
+    outline = slider_outline(HARDWARE.clearance("sliding"))
+    wide = slider_outline(HARDWARE.clearance("sliding") + FIRST_LAYER_CHAMFER)
+    channel = Pos(0, 0, -OVERSHOOT) * extrude(outline, GAUGE_HEIGHT + 2 * OVERSHOOT)
+    return channel + loft([wide, Plane.XY.offset(FIRST_LAYER_CHAMFER) * outline])
+
+
+def build_slider() -> Shape:
+    slider = extrude(slider_outline(0), SLIDER_HEIGHT)
+    return chamfer(slider.faces().sort_by(Axis.Z)[0].edges(), FIRST_LAYER_CHAMFER)
+
+
+def along_x(outline: Sketch, width: float) -> Shape:
+    """An outline drawn in Y and Z, extruded to both sides of x = 0."""
+    return extrude(Plane.YZ * outline, width / 2, both=True)
+
+
+def hinge_ears() -> Shape:
+    """Around the axis at the origin, with feet that reach into the gauge block."""
+    radius, foot_z = HINGE_KNUCKLE_DIAMETER / 2, GAUGE_HEIGHT - HINGE_AXIS_Z - OVERSHOOT
+    foot = Polygon((-radius, foot_z), (radius, foot_z), (radius, 0), (-radius, 0), align=None)
+    ears = along_x(Circle(radius), HINGE_WIDTH) + along_x(foot, HINGE_WIDTH)
+    gap_bottom_z = GAUGE_HEIGHT - HINGE_AXIS_Z
+    gap = Pos(0, 0, gap_bottom_z + HINGE_KNUCKLE_DIAMETER) * Box(HINGE_GAP, 4 * radius, 2 * HINGE_KNUCKLE_DIAMETER)
+    return ears - gap - along_x(Circle(HARDWARE.fitted(HINGE_PIN_DIAMETER, "hinge") / 2), HINGE_WIDTH + 2 * OVERSHOOT)
+
+
+def build_hinge_leaf() -> Shape:
+    """Around the axis at the origin, pointing up."""
+    radius = HINGE_KNUCKLE_DIAMETER / 2
+    flag = Polygon((-radius, 0), (radius, 0), (radius, HINGE_LEAF_LENGTH), (-radius, HINGE_LEAF_LENGTH), align=None)
+    leaf = along_x(Circle(radius), HINGE_LEAF_WIDTH) + along_x(flag, HINGE_LEAF_WIDTH)
+    return leaf - along_x(Circle(HARDWARE.fitted(HINGE_PIN_DIAMETER, "hinge") / 2), HINGE_LEAF_WIDTH + 2 * OVERSHOOT)
+
+
+def build_hinge_pin() -> Shape:
+    """On the axis at the origin, with its head at the left, where it touches the ear."""
+    length = HINGE_WIDTH + HINGE_PIN_END
+    pin = Pos(0, 0, length / 2) * Cylinder(HINGE_PIN_DIAMETER / 2, length)
+    pin = chamfer(pin.faces().sort_by(Axis.Z)[-1].edges(), FIRST_LAYER_CHAMFER)
+    head = Pos(0, 0, -HINGE_PIN_HEAD_THICKNESS / 2) * Cylinder(HINGE_PIN_HEAD_DIAMETER / 2, HINGE_PIN_HEAD_THICKNESS)
+    return Pos(-HINGE_WIDTH / 2, 0, 0) * (pin + head).rotate(Axis.Y, 90)
+
+
+def block(height: float) -> Shape:
+    return extrude(RectangleRounded(BLOCK_WIDTH, BLOCK_LENGTH, BLOCK_CORNER_RADIUS), height)
+
+
+def engraving(text: str, center_x: float, center_y: float, surface_z: float) -> Shape:
+    letters = Text(text, TEXT_HEIGHT / FONT_CAP_HEIGHT, font_path=str(FONT_PATH))
+    return Pos(center_x, center_y, surface_z - TEXT_DEPTH) * extrude(letters, TEXT_DEPTH + OVERSHOOT)

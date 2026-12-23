@@ -1,7 +1,5 @@
 """Every dimension in mm, unless its comment says otherwise."""
 
-from pathlib import Path
-
 from workshop.projects import Filament
 
 type Profile = list[tuple[float, float]]
@@ -38,8 +36,6 @@ TEXT_SIDE_MARGIN = 2.0
 LABEL_TEXT_SIDE_MARGIN = 0.5  # from the ends of a label insert, which stand clear of the box walls
 LABEL_TEXT_FRONT_GAP = 1.4  # from the front edge of a label insert to its letters
 TEXT_MARGIN = 1.0  # above the capitals and below the descenders
-FONT_PATH = Path(__file__).parent / "fonts" / "BarlowSemiCondensed-Bold.ttf"
-FONT_CAP_HEIGHT = 0.7  # of the font size, from the font's OS/2 table
 # Symbols written as {name} in a label, drawn as seen from above, centred on the capitals.
 SYMBOL_SCALE = 1.15  # symbol height over the text height
 SYMBOL_GAP = 0.2  # between a symbol and the text next to it, over the text height

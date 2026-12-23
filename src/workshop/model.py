@@ -4,12 +4,16 @@ import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 from build123d.topology import Shape
 from numpy.typing import NDArray
 
 from workshop.errors import WorkshopError
+
+if TYPE_CHECKING:
+    from workshop.joints import Joint
 
 ASSEMBLY_NAME = "assembly"
 
@@ -58,11 +62,21 @@ class Hardware:
 class Model:
     parts: Sequence[Part]
     hardware: Sequence[Hardware] = ()
+    joints: "Sequence[Joint]" = ()
+    """Screw joints. Their screws, washers and nuts are added to the assembly, and each joint is checked."""
 
     def __post_init__(self) -> None:
         for name, count in Counter(part.name for part in self.parts).items():
             if count > 1:
                 raise WorkshopError(f"{count} parts are named {name}")
+        for name, count in Counter(joint.name for joint in self.joints).items():
+            if count > 1:
+                raise WorkshopError(f"{count} joints are named {name}")
+        part_names = {part.name for part in self.parts}
+        for joint in self.joints:
+            for name in (joint.head_part, joint.tip_part):
+                if name not in part_names:
+                    raise WorkshopError(f"joint {joint.name}: there is no part named {name}")
 
 
 def inlay_file_name(part_name: str, label: str) -> str:

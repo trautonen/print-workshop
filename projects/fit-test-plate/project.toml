@@ -1,0 +1,6 @@
+name = "fit-test-plate"
+description = "Test pieces for every named fit, with real screws, nuts and an SD card"
+entry = "fit_test_plate:build"
+printer = "x2d"
+nozzle_diameter = 0.4
+filament = "petg"

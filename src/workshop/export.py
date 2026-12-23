@@ -14,7 +14,7 @@ from numpy.typing import NDArray
 
 from workshop.errors import WorkshopError
 from workshop.meshes import PartMesh
-from workshop.model import ASSEMBLY_NAME, Model, Part, inlay_file_name
+from workshop.model import ASSEMBLY_NAME, Hardware, Model, Part, inlay_file_name
 
 XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n'
 SEAM_ENFORCER = "4"  # Bambu Studio's paint code for a whole triangle marked "enforce seam"
@@ -49,10 +49,14 @@ def write_part(mesh: PartMesh, folder: Path) -> list[Path]:
 
 def write_assembly(model: Model, folder: Path) -> Path:
     shapes = [shape for part in model.parts for shape in part_shapes(part)]
-    shapes += [labelled(hardware.shape, hardware.name) for hardware in model.hardware]
+    shapes += [labelled(hardware.shape, hardware.name) for hardware in hardware_of(model)]
     path = folder / f"{ASSEMBLY_NAME}.step"
     write_step(shapes, ASSEMBLY_NAME, path)
     return path
+
+
+def hardware_of(model: Model) -> list[Hardware]:
+    return [*model.hardware, *(item for joint in model.joints for item in joint.hardware())]
 
 
 def part_shapes(part: Part) -> list[Shape]:

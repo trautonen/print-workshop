@@ -11,6 +11,7 @@ from pydantic import BaseModel, ValidationError
 from workshop.checks import CheckResult, check_part
 from workshop.errors import WorkshopError
 from workshop.export import write_assembly, write_part
+from workshop.joints import check_joint
 from workshop.meshes import mesh_part
 from workshop.model import Model
 from workshop.projects import Project, describe_validation_error
@@ -89,12 +90,18 @@ def build_project(clone: Path, project: Project, config: Path | None) -> tuple[l
         mesh = mesh_part(part)
         files += write_part(mesh, folder)
         results += check_part(mesh)
+    results += check_joints(model)
     return [*files, write_assembly(model, folder)], results
 
 
 def check_project(project: Project, config: Path | None) -> list[CheckResult]:
     """Builds the model in memory, so that the result never depends on old files."""
-    return [result for part in build_model(project, config).parts for result in check_part(mesh_part(part))]
+    model = build_model(project, config)
+    return [*(result for part in model.parts for result in check_part(mesh_part(part))), *check_joints(model)]
+
+
+def check_joints(model: Model) -> list[CheckResult]:
+    return [result for joint in model.joints for result in check_joint(joint, model)]
 
 
 def describe_parameters(project: Project) -> str:

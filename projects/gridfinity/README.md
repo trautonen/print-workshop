@@ -48,7 +48,7 @@ A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `count
 
 ## Labels
 
-Text uses Barlow Semi Condensed Bold, which is in `src/gridfinity/fonts/` with its license. `text_height` is the height of the capitals. A 1x1 label has room for 35 mm of text, about 12 characters at the default height.
+Text uses Barlow Semi Condensed Bold, which is in `src/workshop/fonts/` with its license. `text_height` is the height of the capitals. A 1x1 label has room for 35 mm of text, about 12 characters at the default height.
 
 ## Credits
 

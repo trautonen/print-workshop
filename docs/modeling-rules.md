@@ -29,7 +29,7 @@ def build() -> Model:
             Part("body", build_body()),
             Part("lid", build_lid(), print_rotation=(180, 0, 0), inlays={"icon": build_lid_icon()}),
         ],
-        hardware=[Hardware("hinge screw", build_hinge_screw())],
+        hardware=[Hardware("sd card", build_sd_card())],
     )
 ```
 
@@ -37,8 +37,9 @@ A parametric project takes its Pydantic model as the only argument: `build(confi
 
 - Parts are modeled where they sit in the assembly. `print_rotation` turns each one onto the plate.
 - `inlays` are the bodies that can print in a second colour.
-- `hardware` holds screws, cards or devices. They appear in `assembly.step` for interference checks. They are never exported for printing or checked by `workshop check`.
+- `hardware` holds cards, devices and other things that aren't printed. They appear in `assembly.step` for interference checks. They are never exported for printing or checked by `workshop check`.
 - `xy_scale` enlarges a part in X and Y for filament shrinkage. `seam` paints where the seam goes. `bodies` states how many separate bodies the mesh has, if it is not one.
+- `joints` lists the screws that hold parts together, see [Screw joints](#screw-joints).
 - `Model`, `Part` and `Hardware` come from `workshop.model`. `workshop build` and `workshop check` do all exporting and checking.
 
 ## Rules
@@ -109,6 +110,33 @@ slot = extrude(tongue_outline(TONGUE_CLEARANCE_PER_SIDE), TONGUE_HEIGHT + SLOT_E
 screw_holes = [location * screw_hole for location in GridLocations(SCREW_SPACING_X, SCREW_SPACING_Y, 2, 2)]
 plate = plate - screw_holes
 ```
+
+### Screw joints
+
+A joint is described once. Its holes, its screw in the assembly and its checks all come from that description:
+
+```python
+HARDWARE = catalogue_for(__file__)
+
+lid_joint = Joint(
+    name="lid left",
+    catalogue=HARDWARE,
+    screw=HARDWARE.screw("machine-button", diameter=3, length=14),
+    at=Location((LID_SCREW_X, 0, LID_TOP_Z), (180, 0, 0)),  # on the lid's top, pointing down
+    head_part="lid",
+    tip_part="body",
+    nut=NutTrap(HARDWARE.nut(diameter=3), seat=11, slot=(0, -1, 0)),  # pushed in from the front
+)
+lid = lid - lid_joint.head_cut()
+body = body - lid_joint.tip_cut()
+model = Model(parts=[Part("lid", lid), Part("body", body)], joints=[lid_joint])
+```
+
+- Without `nut`, the screw cuts its thread into a pilot hole. Only wood screws can do that.
+- `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that can't be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic around a hole or nut, and a head that a screwdriver can't reach.
+- Set `tip_may_show=True` when the tip may come out, for example with a nut that is pushed in along the screw.
+
+### Edges
 
 *Edges to round* are found by a named position:
 
