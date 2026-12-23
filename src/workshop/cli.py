@@ -186,7 +186,7 @@ def report(results: "list[CheckResult]") -> None:
         raise typer.Exit(1)
 
 
-@app.command()
+@app.command("publish-check")
 def publish_check(
     root: Annotated[Path, typer.Argument(help="A folder in the repository to check.")] = Path(),
 ) -> None:
