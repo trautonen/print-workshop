@@ -1,0 +1,3 @@
+name = "$name"
+description = "Describe the part in one line"
+entry = "$module:build"
