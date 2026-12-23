@@ -25,5 +25,3 @@ uv run workshop build fit-test-plate
 | `hinge` | Put the leaf between the ears and the pin through both | It turns freely without much play |
 
 Hardware: M3 x 14 (two), M4 x 14 and M5 x 14 button heads, M4 x 12 slotted cylinder head, 3 x 16 wood screw, two M3 nuts, two M4 nuts, one M5 nut and one M3 washer.
-
-Record each print in [fit-log.md](fit-log.md).

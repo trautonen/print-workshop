@@ -13,7 +13,6 @@ from workshop.projects import PRIVATE_FOLDER, PROJECT_NAME_PATTERN, PUBLIC_FOLDE
 TEMPLATE_FILES = {
     SETTINGS_FILE: "project.toml.template",
     "README.md": "README.md.template",
-    "fit-log.md": "fit-log.md.template",
     "src/$module.py": "module.py.template",
 }
 

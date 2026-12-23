@@ -81,7 +81,7 @@ A good parameter block shows source and derivation:
 
 ```python
 SD_CARD_WIDTH = 24.0  # SD Association specification
-SD_SLOT_CLEARANCE_PER_SIDE = 0.25  # 0.20 printed a bit tight, fit log 2026-12-13
+SD_SLOT_CLEARANCE_PER_SIDE = 0.25  # 0.20 printed a bit tight
 SD_SLOT_WIDTH = SD_CARD_WIDTH + 2 * SD_SLOT_CLEARANCE_PER_SIDE
 ```
 
