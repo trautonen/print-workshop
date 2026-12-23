@@ -56,3 +56,31 @@ def test_rejects_an_unknown_symbol(tmp_path: Path):
 
     assert "{bolt}" in message
     assert all(symbol in message for symbol in ("{screw", "{nut}", "{washer}"))
+
+
+def test_rejects_a_box_without_room_for_its_floor(tmp_path: Path):
+    message = error_for(tmp_path, BASE + "[[box]]\nsize = [1, 1, 1]\n")
+
+    assert "box 1" in message
+    assert "at least 2 height units" in message
+
+
+def test_rejects_a_shelf_too_shallow_for_a_label_insert(tmp_path: Path):
+    message = error_for(tmp_path, BASE + PLAIN_BOX + 'label_shelf = true\nlabel_style = "insert"\nshelf_depth = 4\n')
+
+    assert "box 1" in message
+    assert "deeper shelf_depth" in message
+
+
+def test_rejects_a_shelf_deeper_than_its_box(tmp_path: Path):
+    message = error_for(tmp_path, BASE + "[[box]]\nsize = [1, 1, 9]\nlabel_shelf = true\nshelf_depth = 45\n")
+
+    assert "box 1" in message
+    assert "smaller shelf_depth" in message
+
+
+def test_rejects_a_label_without_a_shelf(tmp_path: Path):
+    message = error_for(tmp_path, BASE + PLAIN_BOX + 'label = "M3"\nlabel_shelf = false\n')
+
+    assert "box 1" in message
+    assert "label_shelf" in message

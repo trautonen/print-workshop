@@ -37,10 +37,23 @@ from .profiles import profile_stack, rounded_frustum, rounded_slab
 
 
 def check_box(shape: BoxShape) -> None:
-    """Stop with a message when the label shelf or its text does not fit the box."""
+    """Stop with a message when the floor, the label shelf or its text does not fit the box."""
+    lowest = FLOOR_TOP + FLOOR_FILLET
+    if shape.rim < lowest:
+        raise WorkshopError(
+            f"{shape.name}: {shape.units} height units leave no room for the rounded floor. "
+            f"Use at least {math.ceil(lowest / HEIGHT_UNIT)} height units."
+        )
     if not shape.has_shelf:
         return
-    lowest = FLOOR_TOP + FLOOR_FILLET
+    if shape.shelf_front_y <= shape.wall - shape.length / 2:
+        raise WorkshopError(
+            f"{shape.name}: a {shape.shelf_depth:g} mm label shelf is deeper than the box. Use a smaller shelf_depth."
+        )
+    if shape.is_insert and shape.label_depth <= 2 * LABEL_CORNER_RADIUS:
+        raise WorkshopError(
+            f"{shape.name}: a {shape.shelf_depth:g} mm shelf has no room for a label insert. Use a deeper shelf_depth."
+        )
     if shape.shelf_wall_z < lowest:
         needed = math.ceil((shape.rim + lowest - shape.shelf_wall_z) / HEIGHT_UNIT)
         raise WorkshopError(
