@@ -2,5 +2,3 @@ name = "$name"
 description = "Describe the part in one line"
 entry = "$module:build"
 printer = "x2d"
-nozzle_diameter = 0.4
-filament = "petg"

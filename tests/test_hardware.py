@@ -125,14 +125,9 @@ def test_a_fit_needs_a_description(hardware: Path):
     assert "hinge: use_for" in result.output
 
 
-def test_a_project_gets_the_clearances_of_its_filament(hardware: Path):
-    folder = hardware.parent / "projects/lid"
-    (folder / "src/lid").mkdir(parents=True)
-    (folder / "project.toml").write_text(
-        'name = "lid"\ndescription = "A lid"\nentry = "lid:build"\n'
-        'printer = "x2d"\nnozzle_diameter = 0.4\nfilament = "petg"\n'
-    )
-    assert catalogue_for(str(folder / "src/lid/parameters.py")).clearance("push_together") == 0.12
+def test_a_module_gets_the_clearances_of_the_filament_it_names(hardware: Path):
+    module = str(hardware.parent / "projects/lid/src/lid/parameters.py")
+    assert catalogue_for(module, Filament.PETG).clearance("push_together") == 0.12
 
 
 def test_fits_command_prints_json(hardware: Path):

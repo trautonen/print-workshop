@@ -22,8 +22,6 @@ name = "demo"
 description = "A block"
 entry = "demo:build"
 printer = "x2d"
-nozzle_diameter = 0.4
-filament = "petg"
 """
 BLOCK = """\
 from build123d import Box, Cylinder

@@ -4,5 +4,3 @@ entry = "gridfinity.assembly:build"
 parameters = "gridfinity.config:DrawerConfig"
 web = true
 printer = "x2d"
-nozzle_diameter = 0.4
-filament = "pla"

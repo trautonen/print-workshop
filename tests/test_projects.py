@@ -14,8 +14,6 @@ name = "{name}"
 description = "A part"
 entry = "part:build"
 printer = "{printer}"
-nozzle_diameter = 0.4
-filament = "petg"
 """
 
 AddProject = Callable[..., Path]
@@ -80,17 +78,6 @@ def test_lists_the_other_projects_when_one_is_broken(add_project: AddProject):
     assert "box" in result.stdout
     assert "projects/broken/project.toml: printer: " in result.stderr
     assert "projects/unreadable/project.toml" in result.stderr
-
-
-def test_rejects_a_nozzle_that_does_not_exist(add_project: AddProject):
-    settings = add_project("projects/box") / "project.toml"
-    settings.write_text(settings.read_text().replace("0.4", "0.5"))
-
-    result = run("list")
-
-    assert result.exit_code == 1
-    assert "nozzle_diameter" in result.stderr
-    assert "0.2, 0.4, 0.6, 0.8" in result.stderr
 
 
 def test_stops_on_a_name_used_twice(clone: Path, add_project: AddProject):

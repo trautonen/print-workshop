@@ -1,9 +1,9 @@
 # Fit test plate
 
-Test pieces for every fit in `hardware/fits.toml`. Print them once per filament, and correct the clearances there when a fit is wrong. The plate uses the clearances of the `filament` in its `project.toml`, so change that before you build it for another filament.
+Test pieces for every fit in `hardware/fits.toml`. Print them once per filament, and correct the clearances there when a fit is wrong. The config file names the filament and so selects its clearances.
 
 ```sh
-uv run workshop build fit-test-plate
+uv run workshop build fit-test-plate --config projects/fit-test-plate/examples/petg.toml
 ```
 
 ## Print settings

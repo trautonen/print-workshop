@@ -20,7 +20,7 @@ from pydantic import (
 )
 
 from workshop.errors import WorkshopError
-from workshop.projects import SETTINGS_FILE, Filament, describe_validation_error, find_clone, read_settings
+from workshop.projects import Filament, describe_validation_error, find_clone
 
 HARDWARE_FOLDER = "hardware"
 SIZES_FILE = "screws.toml"
@@ -224,13 +224,9 @@ def load_catalogue(folder: Path, filament: Filament) -> Catalogue:
     )
 
 
-def catalogue_for(module_file: str) -> Catalogue:
-    """The catalogue for the project that contains a module. Call it with `__file__`."""
-    module = Path(module_file).resolve()
-    for folder in module.parents:
-        if (folder / SETTINGS_FILE).is_file():
-            return load_catalogue(find_clone(folder) / HARDWARE_FOLDER, read_settings(folder).filament)
-    raise WorkshopError(f"{module.name} is not inside a project")
+def catalogue_for(module_file: str, filament: Filament) -> Catalogue:
+    """The catalogue of the clone that contains a module. Call it with `__file__`."""
+    return load_catalogue(find_clone(Path(module_file)) / HARDWARE_FOLDER, filament)
 
 
 def load_fits(folder: Path) -> dict[str, Fit]:

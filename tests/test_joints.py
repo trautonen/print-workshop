@@ -21,8 +21,9 @@ from build123d import Box, Location, Pos
 from workshop.hardware import catalogue_for
 from workshop.joints import Joint, NutTrap
 from workshop.model import Model, Part
+from workshop.projects import Filament
 
-HARDWARE = catalogue_for(__file__)
+HARDWARE = catalogue_for(__file__, Filament.PLA)
 
 
 def build() -> Model:
@@ -194,8 +195,7 @@ def add_project(clone: Path, length: int) -> None:
     folder = clone / "projects/demo"
     (folder / "src").mkdir(parents=True)
     (folder / "project.toml").write_text(
-        'name = "demo"\ndescription = "Two blocks"\nentry = "demo:build"\n'
-        'printer = "x2d"\nnozzle_diameter = 0.4\nfilament = "pla"\n'
+        'name = "demo"\ndescription = "Two blocks"\nentry = "demo:build"\nprinter = "x2d"\n'
     )
     (folder / "src/demo.py").write_text(PROJECT.format(length=length))
     (clone / "hardware").mkdir()

@@ -6,7 +6,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
 from workshop.errors import WorkshopError
 
@@ -14,19 +14,9 @@ DISTRIBUTION_NAME = "print-workshop"
 SETTINGS_FILE = "project.toml"
 PUBLIC_FOLDER = "projects"
 PRIVATE_FOLDER = "private"
-NOZZLE_DIAMETERS = (0.2, 0.4, 0.6, 0.8)
 PROJECT_NAME_PATTERN = r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
 
 ImportPath = Annotated[str, StringConstraints(pattern=r"^[a-z_][a-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$")]
-
-
-def check_nozzle_diameter(diameter: float) -> float:
-    if diameter not in NOZZLE_DIAMETERS:
-        raise ValueError(f"Input should be one of {', '.join(map(str, NOZZLE_DIAMETERS))}")
-    return diameter
-
-
-NozzleDiameter = Annotated[float, AfterValidator(check_nozzle_diameter)]
 
 
 class Filament(StrEnum):
@@ -48,8 +38,6 @@ class ProjectSettings(BaseModel):
     parameters: ImportPath | None = None
     web: bool = False
     printer: Literal["x2d"]
-    nozzle_diameter: NozzleDiameter
-    filament: Filament
     status: Status = Status.DRAFT
 
 
