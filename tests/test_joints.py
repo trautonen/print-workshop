@@ -86,7 +86,8 @@ def test_button_head_gets_a_flat_recess(joint: Joint):
 
 
 def test_cylinder_head_gets_its_own_recess(joint: Joint, catalogue: Catalogue):
-    cut = replace(joint, screw=catalogue.screw("machine-cylinder", diameter=4, length=12)).head_cut()
+    nut = NutTrap(catalogue.nut(diameter=4), seat=11)
+    cut = replace(joint, screw=catalogue.screw("machine-cylinder", diameter=4, length=12), nut=nut).head_cut()
     assert diameter_at(cut, 0) == pytest.approx(7.5, abs=0.01)
     assert diameter_at(cut, 2.89) == pytest.approx(7.5, abs=0.01)
     assert diameter_at(cut, 2.91) == pytest.approx(4.3, abs=0.01)
@@ -220,3 +221,71 @@ def test_check_command_reports_joints(clone: Path):
     result = CliRunner().invoke(app, ["check", "demo"])
     assert result.exit_code == 1
     assert "corner: problem:" in result.output
+
+
+def test_reports_a_nut_slot_that_ends_inside_the_part(joint: Joint):
+    wide = Part("body", Pos(0, 0, 15) * Box(100, 100, 10) - joint.tip_cut())
+    assert "nut can't be pushed in" in messages(check_joint(joint, Model([lid(joint), wide])))
+
+    assert joint.nut is not None
+    longer = replace(joint, nut=replace(joint.nut, slot_length=60))
+    wide = Part("body", Pos(0, 0, 15) * Box(100, 100, 10) - longer.tip_cut())
+    assert check_joint(longer, Model([lid(longer), wide])) == []
+
+
+def test_reports_a_deep_nut_pocket_that_ends_inside_the_part(joint: Joint):
+    assert joint.nut is not None
+    along = replace(joint, nut=replace(joint.nut, slot=None), tip_may_show=True)
+    thick = Part("body", Pos(0, 0, 50) * Box(20, 20, 80) - along.tip_cut())
+    assert "nut can't be pushed in" in messages(check_joint(along, Model([lid(along), thick])))
+
+
+def test_reports_too_little_plastic_under_the_head(joint: Joint):
+    thin = Part("lid", Pos(0, 0, 1) * Box(20, 20, 2) - joint.head_cut())
+    body = Part("body", Pos(0, 0, 11) * Box(20, 20, 18) - joint.tip_cut())
+    assert "under the head in lid" in messages(check_joint(joint, Model([thin, body])))
+
+
+def test_reports_too_little_plastic_above_the_nut(joint: Joint):
+    assert joint.nut is not None
+    shallow = replace(joint, nut=replace(joint.nut, seat=10.2))
+    text = messages(check_joint(shallow, Model([lid(shallow), body(shallow)])))
+    assert "above the nut in body" in text
+
+
+def test_reports_a_wood_screw_that_barely_grips(joint: Joint, catalogue: Catalogue):
+    wood = replace(joint, screw=catalogue.screw("wood-countersunk", diameter=3, length=16), nut=None)
+    thick_lid = Part("lid", Pos(0, 0, 7) * Box(20, 20, 14) - wood.head_cut())
+    low_body = Part("body", Pos(0, 0, 19) * Box(20, 20, 10) - wood.tip_cut())
+    assert "grips only 2.0 mm of body" in messages(check_joint(wood, Model([thick_lid, low_body])))
+
+
+@pytest.mark.parametrize("angle", [5, 30])
+def test_accepts_a_slanted_face_between_the_parts(joint: Joint, catalogue: Catalogue, angle: float):
+    slanted = replace(
+        joint,
+        screw=catalogue.screw("machine-button", diameter=3, length=20),
+        nut=NutTrap(catalogue.nut(diameter=3), seat=17, slot=(1, 0, 0)),
+    )
+    block = Pos(0, 0, 15) * Box(30, 30, 30)
+    lower = Location((0, 0, 8), (0, angle, 0)) * Pos(0, 0, 50) * Box(200, 200, 100)
+    model = Model([Part("lid", block - lower - slanted.head_cut()), Part("body", (block & lower) - slanted.tip_cut())])
+    assert check_joint(slanted, model) == []
+
+
+def test_a_wood_screw_needs_two_parts(joint: Joint, catalogue: Catalogue):
+    wood = catalogue.screw("wood-countersunk", diameter=3, length=16)
+    with pytest.raises(WorkshopError, match=r"corner.*two different parts"):
+        replace(joint, screw=wood, nut=None, tip_part="lid")
+
+
+def test_nut_and_washer_must_match_the_screw(joint: Joint, catalogue: Catalogue):
+    with pytest.raises(WorkshopError, match=r"corner.*nut is for 4 mm"):
+        replace(joint, nut=NutTrap(catalogue.nut(diameter=4), seat=13))
+    with pytest.raises(WorkshopError, match=r"corner.*washer is for 4 mm"):
+        replace(joint, washer=catalogue.washer(diameter=4))
+
+
+def test_a_head_is_not_sunk_by_less_than_nothing(joint: Joint):
+    with pytest.raises(WorkshopError, match=r"corner.*head_sink"):
+        replace(joint, head_sink=-1)

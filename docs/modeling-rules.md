@@ -133,7 +133,7 @@ model = Model(parts=[Part("lid", lid), Part("body", body)], joints=[lid_joint])
 ```
 
 - Without `nut`, the screw cuts its thread into a pilot hole. Only wood screws can do that.
-- `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that can't be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic around a hole or nut, and a head that a screwdriver can't reach.
+- `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that can't be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic around a hole or nut, less than 1 mm under the head or above the nut, a wood screw that grips less than twice its diameter, and a head that a screwdriver can't reach.
 - Set `tip_may_show=True` when the tip may come out, for example with a nut that is pushed in along the screw.
 
 ### Edges
