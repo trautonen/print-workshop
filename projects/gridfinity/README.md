@@ -48,7 +48,7 @@ A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `count
 
 ## Labels
 
-Text uses Arial Bold from macOS, so configs with labels build only on a Mac.
+Text uses Barlow Semi Condensed Bold, which is in `src/gridfinity/fonts/` with its license. `text_height` is the height of the capitals. A 1x1 label has room for 35 mm of text, about 12 characters at the default height.
 
 ## Credits
 
@@ -56,3 +56,4 @@ Text uses Arial Bold from macOS, so configs with labels build only on a Mac.
 - [Gridfinity Rebuilt](https://github.com/kennetek/gridfinity-rebuilt-openscad) by Kenneth Hodson, MIT: the standard's dimensions
 - [Cullenect Labels](https://github.com/CullenJWebb/Cullenect-Labels) by Cullen J Webb, MIT: the snap-in label
 - [GridFlock](https://github.com/yawkat/GridFlock) by Jonas Konrad, MIT or CC BY 4.0: the connectors between tiles
+- [Barlow](https://github.com/jpt/barlow) by The Barlow Project Authors, SIL Open Font License 1.1: the font of the labels

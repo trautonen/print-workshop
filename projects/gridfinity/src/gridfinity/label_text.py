@@ -9,7 +9,7 @@ from workshop.errors import WorkshopError
 
 from .box_shape import BoxShape
 from .parameters import (
-    ARIAL_CAP_HEIGHT,
+    FONT_CAP_HEIGHT,
     FONT_PATH,
     LABEL_CLEARANCE_PER_SIDE,
     LABEL_TEXT_FRONT_GAP,
@@ -60,9 +60,9 @@ def text_block(
 ) -> Part:
     """Text at its given size centred in a band, or with its letters front_gap behind the band's front.
     Stops with a message when it does not fit."""
-    font_size = shape.text_height / ARIAL_CAP_HEIGHT
+    font_size = shape.text_height / FONT_CAP_HEIGHT
     outline, symbol_extent = label_sketch(label, shape.text_height)
-    block = Text("Hg", font_size, font_path=FONT_PATH).bounding_box()  # capital top to descender bottom
+    block = Text("Hg", font_size, font_path=str(FONT_PATH)).bounding_box()  # capital top to descender bottom
     block_bottom, block_top = block.min.Y, block.max.Y
     if symbol_extent:
         block_bottom, block_top = min(block_bottom, symbol_extent[0]), max(block_top, symbol_extent[1])
@@ -96,8 +96,8 @@ def text_block(
 def label_sketch(label: str, text_height: float) -> tuple[Shape, tuple[float, float] | None]:
     """Label text with {symbol} names replaced by symbols, laid out left to right on the font's baseline.
     Returns (sketch, (symbol bottom, symbol top) or None)."""
-    font_size = text_height / ARIAL_CAP_HEIGHT
-    baseline = Text("H", font_size, font_path=FONT_PATH, align=(Align.MIN, Align.NONE)).bounding_box().min.Y
+    font_size = text_height / FONT_CAP_HEIGHT
+    baseline = Text("H", font_size, font_path=str(FONT_PATH), align=(Align.MIN, Align.NONE)).bounding_box().min.Y
     symbol_height = SYMBOL_SCALE * text_height
     symbol_center = baseline + text_height / 2
     gap = SYMBOL_GAP * text_height
@@ -109,7 +109,7 @@ def label_sketch(label: str, text_height: float) -> tuple[Shape, tuple[float, fl
             piece = Pos(cursor - piece.bounding_box().min.X, symbol_center) * piece
             has_symbol = True
         elif part.strip():
-            piece = Text(part.strip(), font_size, font_path=FONT_PATH, align=(Align.MIN, Align.NONE))
+            piece = Text(part.strip(), font_size, font_path=str(FONT_PATH), align=(Align.MIN, Align.NONE))
             piece = Pos(cursor - piece.bounding_box().min.X, 0) * piece
         else:
             continue
