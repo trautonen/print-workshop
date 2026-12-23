@@ -10,3 +10,4 @@
 8. pytest is for shared tooling. Parts are checked on their meshes, in CAD and in print, not with test suites.
 9. Plans, design notes and progress notes go in `plans/`. Throwaway scripts and experiments go in `scratch/`. Git ignores both folders, so nothing committed refers to files in them.
 10. Commit messages are a single line: an imperative summary of at most 72 characters, all in lower case including names such as "python" and "github", without a type prefix or a final period: "add a check for private data before publishing". Do not add a body or trailers. Each commit contains one logical change.
+11. Never run `git clean` with `-x` or `-X`. It deletes ignored files that this repository cannot restore, such as `plans/` and `scratch/`, and with a second `-f` also `private/`.

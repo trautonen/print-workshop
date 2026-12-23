@@ -1,6 +1,6 @@
 # print-workshop
 
-3D-printable parts written as Python code, with print presets and printer configs. This repository is not meant as a general CAD framework.
+3D-printable parts written as Python code, with print presets. This repository is not meant as a general CAD framework.
 
 ## Setup
 
