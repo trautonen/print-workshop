@@ -1,0 +1,39 @@
+# How much room each kind of fit needs, in mm.
+#
+# "Per side" means on each side of the real object: modelled size = real size + 2 x clearance per side.
+# A 3 mm screw in a hole with 0.15 per side gets a hole of 3.3 mm.
+#
+# A filament lists only the values that differ:
+# [push_together.filament]
+# petg = 0.12
+
+[screw_hole]
+clearance_per_side = 0.15
+use_for = "A hole that a screw passes through without gripping."
+not_for = "Holes the screw cuts its thread into, or holes for heat-set inserts."
+
+[screw_head_recess]
+clearance_per_side = 0.30
+use_for = "The recess that a screw head or washer sits in."
+
+[nut_pocket]
+clearance_per_side = 0.15
+use_for = "A pocket that holds a nut so it cannot turn. Measured across the flats."
+
+[push_together]
+clearance_per_side = 0.10
+use_for = "Printed parts pushed together by hand that then stay in place: locating pins, tabs, dovetails."
+not_for = "Parts that move in use."
+
+[drop_in]
+clearance_per_side = 0.25
+use_for = "A real object that goes in and out easily: a card in its slot, a device in its tray."
+
+[hinge]
+clearance_per_side = 0.25
+use_for = "The gap between hinge knuckles, and between a hinge pin and its hole."
+
+[sliding]
+clearance_per_side = 0.50
+use_for = "A printed part that must slide freely in use: a button in its pocket, a drawer."
+not_for = "Parts that slide together once during assembly. Use push_together."
