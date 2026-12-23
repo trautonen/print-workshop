@@ -13,6 +13,15 @@ uv run workshop --help
 
 uv installs Python 3.13 if it is missing.
 
+## Projects
+
+```sh
+uv run workshop list
+uv run workshop new cable-clip     # add --private to create it in private/
+```
+
+Each project is a folder in `projects/` with a `project.toml` that describes it.
+
 ## Checks
 
 ```sh
