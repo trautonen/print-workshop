@@ -1,0 +1,10 @@
+# Small drawer with magnets in the outer corners of plate and boxes.
+[base]
+drawer = [160, 130]
+edge_sides = ["right", "back"]
+magnets = "corners"
+
+[[box]]
+name = "2x1x5 magnets"
+size = [2, 1, 5]
+label = "Magnets"

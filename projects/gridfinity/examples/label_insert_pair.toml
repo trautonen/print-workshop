@@ -1,0 +1,18 @@
+# Two 1x1x4 boxes with printed label inserts: one with the stacking lip, one without it and with 0.8 mm walls.
+[base]
+drawer = [42.5, 42.5]
+magnets = "none"
+
+[[box]]
+name = "1x1x4 socket M4x16"
+size = [1, 1, 4]
+label = "{screw socket hex} M4x16"
+label_style = "insert"
+
+[[box]]
+name = "1x1x4 countersunk M5x20, no lip, 0.8 wall"
+size = [1, 1, 4]
+label = "{screw countersunk torx} M5x20"
+label_style = "insert"
+stacking_lip = false
+wall = 0.8

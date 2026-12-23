@@ -1,0 +1,10 @@
+# Test print: one 1x1x4 box with the stacking lip and a printed label insert.
+[base]
+drawer = [42.5, 42.5]
+magnets = "none"
+
+[[box]]
+name = "1x1x4 label insert test"
+size = [1, 1, 4]
+label = "{screw} M3x8"
+label_style = "insert"

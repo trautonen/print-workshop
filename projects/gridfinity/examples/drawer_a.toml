@@ -1,0 +1,34 @@
+# Drawer without magnets. Widened cells on the right and at the back.
+[base]
+drawer = [300, 200]
+edge_sides = ["right", "back"]
+magnets = "none"
+
+[[box]]
+name = "2x1x5 M3 screws"
+size = [2, 1, 5]
+label = "M3 screws"
+
+[[box]]
+name = "1x1x5 edge-x"
+size = [1, 1, 5]
+edge = "x"
+label = "Wire ties"
+
+[[box]]
+name = "1x1x5 edge-y"
+size = [1, 1, 5]
+edge = "y"
+label = "Fuses"
+
+[[box]]
+name = "1x1x5 corner"
+size = [1, 1, 5]
+edge = "both"
+label = "Tape"
+
+[[box]]
+name = "1x2x6 tall"
+size = [1, 2, 6]
+label = "Drill bits"
+stacking_lip = false
