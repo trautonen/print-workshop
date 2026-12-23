@@ -1,0 +1,67 @@
+"""Turns parts into the meshes that are printed."""
+
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import trimesh
+from build123d import Axis
+from build123d.topology import Shape
+from numpy.typing import NDArray
+
+# OCP is a compiled library without type information.
+from OCP.BRepMesh import BRepMesh_IncrementalMesh  # pyright: ignore[reportAttributeAccessIssue]
+from OCP.StlAPI import StlAPI_Writer  # pyright: ignore[reportAttributeAccessIssue]
+
+from workshop.errors import WorkshopError
+from workshop.model import Part
+
+TOLERANCE = 0.001
+ANGULAR_TOLERANCE = 0.1  # radians
+
+
+@dataclass(frozen=True)
+class PartMesh:
+    """A part as it prints: turned, standing on z = 0, and scaled."""
+
+    part: Part
+    body: trimesh.Trimesh
+    inlays: dict[str, trimesh.Trimesh]
+    painted: NDArray[np.bool_]
+
+
+def mesh_part(part: Part) -> PartMesh:
+    body = mesh_shape(turn(part.shape, part.print_rotation))
+    inlays = {label: mesh_shape(turn(shape, part.print_rotation)) for label, shape in part.inlays.items()}
+    meshes = [body, *inlays.values()]
+    lowest = min(mesh.bounds[0][2] for mesh in meshes)
+    for mesh in meshes:
+        mesh.apply_translation((0.0, 0.0, -lowest))
+    painted = part.seam(body.vertices, body.faces) if part.seam else np.zeros(len(body.faces), dtype=bool)
+    for mesh in meshes:
+        mesh.vertices = mesh.vertices * (part.xy_scale, part.xy_scale, 1.0)
+    return PartMesh(part, body, inlays, painted)
+
+
+def turn(shape: Shape, rotation: tuple[float, float, float]) -> Shape:
+    for axis, angle in zip((Axis.X, Axis.Y, Axis.Z), rotation, strict=True):
+        if angle:
+            shape = shape.rotate(axis, angle)
+    return shape
+
+
+def mesh_shape(shape: Shape) -> trimesh.Trimesh:
+    """A mesh within TOLERANCE of the true surface.
+
+    The tolerance is absolute. build123d's own STL export makes it relative to the size of each edge, which lets long
+    edges deviate by several hundredths of a millimetre.
+    """
+    BRepMesh_IncrementalMesh(shape.wrapped, TOLERANCE, False, ANGULAR_TOLERANCE, True)
+    writer = StlAPI_Writer()
+    writer.ASCIIMode = False
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "shape.stl"
+        if not writer.Write(shape.wrapped, str(path)):
+            raise WorkshopError("a shape could not be turned into a mesh")
+        return trimesh.load_mesh(path)

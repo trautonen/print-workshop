@@ -1,0 +1,108 @@
+from pathlib import Path
+
+import pytest
+from build123d import Box
+from typer.testing import CliRunner
+
+from workshop.checks import Level, check_part
+from workshop.cli import app
+from workshop.errors import WorkshopError
+from workshop.meshes import mesh_part
+from workshop.model import Part
+from workshop.printers import load_printer, printer_for
+
+REPOSITORY = Path(__file__).parents[1]
+SMALL_PRINTER = """\
+name = "Small"
+
+[plate]
+width = 50
+length = 50
+
+[[nozzle]]
+name = "only"
+reach_x = [0, 50]
+reach_y = [0, 50]
+max_height = 50
+"""
+
+
+def run(*arguments: str):
+    return CliRunner().invoke(app, list(arguments))
+
+
+@pytest.mark.parametrize(
+    ("size", "level"),
+    [
+        ((180, 150, 180), None),
+        ((150, 180, 180), None),  # fits when turned by 90 degrees
+        ((190, 100, 100), Level.WARNING),
+        ((190, 100, 190), Level.PROBLEM),  # too wide for the right nozzle and too high for the left one
+    ],
+)
+def test_a_part_is_compared_with_every_nozzle(repository: Path, size: tuple[float, float, float], level: Level | None):
+    printer = load_printer(repository, "test")
+
+    results = check_part(mesh_part(Part("block", Box(*size))), printer)
+
+    assert [result.level for result in results] == ([] if level is None else [level])
+
+
+def test_a_warning_names_the_nozzle_that_fits(repository: Path):
+    [result] = check_part(mesh_part(Part("block", Box(190, 100, 100))), load_printer(repository, "test"))
+
+    assert "left" in result.message
+    assert "right" not in result.message
+
+
+def test_a_project_overrides_the_printer(repository: Path):
+    (repository / "printers/small.toml").write_text(SMALL_PRINTER)
+    folder = repository / "projects/box"
+    folder.mkdir()
+
+    assert printer_for(repository, folder).name == "Test Printer"
+
+    (folder / "settings.local.toml").write_text('printer = "small"\n')
+    assert printer_for(repository, folder).name == "Small"
+
+
+@pytest.mark.parametrize("command", ["build", "check"])
+def test_stops_when_no_printer_is_set(repository: Path, command: str):
+    run("new", "cable-clip")
+    (repository / "settings.local.toml").unlink()
+
+    result = run(command, "cable-clip")
+
+    assert result.exit_code == 1
+    assert "settings.local.toml" in result.stderr
+    assert not (repository / "build").exists()
+
+
+def test_an_unknown_printer_lists_the_known_ones(repository: Path):
+    (repository / "settings.local.toml").write_text('printer = "prusa"\n')
+
+    with pytest.raises(WorkshopError, match=r"\btest\b"):
+        printer_for(repository, repository / "projects/box")
+
+
+def test_a_wrong_printer_file_names_the_field(repository: Path):
+    (repository / "printers/test.toml").write_text(SMALL_PRINTER.replace("max_height = 50", ""))
+
+    with pytest.raises(WorkshopError, match=r"test\.toml.*max_height"):
+        load_printer(repository, "test")
+
+
+@pytest.mark.parametrize("reach", ["reach_x = [10, 60]", "reach_x = [-10, 50]", "reach_x = [50, 10]"])
+def test_rejects_a_reach_that_is_not_on_the_plate(repository: Path, reach: str):
+    (repository / "printers/test.toml").write_text(SMALL_PRINTER.replace("reach_x = [0, 50]", reach))
+
+    with pytest.raises(WorkshopError, match="reach_x"):
+        load_printer(repository, "test")
+
+
+def test_the_printers_in_the_repository_are_valid():
+    files = list((REPOSITORY / "printers").glob("*.toml"))
+
+    assert files
+    for file in files:
+        load_printer(REPOSITORY, file.stem)

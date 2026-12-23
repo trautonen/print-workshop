@@ -67,8 +67,14 @@ def read_settings(folder: Path) -> ProjectSettings:
 
 
 def describe_validation_error(error: ValidationError) -> list[str]:
-    """One line per wrong field."""
-    return [f"{'.'.join(str(key) for key in detail['loc'])}: {detail['msg']}" for detail in error.errors()]
+    """One line per wrong field. List entries count from 1: `box 2: wall: ...`."""
+    lines = []
+    for detail in error.errors():
+        place = ""
+        for key in detail["loc"]:
+            place += f" {key + 1}" if isinstance(key, int) else f"{': ' if place else ''}{key}"
+        lines.append(f"{place}: {detail['msg']}" if place else detail["msg"])
+    return lines
 
 
 def find_projects(repository: Path) -> tuple[list[Project], list[BrokenProject]]:
