@@ -69,24 +69,6 @@ def new_project(
     typer.echo(f"Created {folder.relative_to(repository)}")
 
 
-@app.command("fits")
-@error_messages()
-def list_fits(
-    as_json: Annotated[bool, typer.Option("--json", help="Print JSON instead of a table.")] = False,
-) -> None:
-    """List the kinds of fit, with their clearance per side in mm."""
-    fits = load_fits(find_repository(Path.cwd()))
-    if as_json:
-        typer.echo(json.dumps([asdict(fit) for fit in fits.values()], indent=2))
-        return
-    width = max(map(len, fits), default=0)
-    for fit in fits.values():
-        overrides = "".join(f", {filament} {clearance:.2f}" for filament, clearance in fit.filament.items())
-        typer.echo(f"{fit.name:{width}}  {fit.clearance_per_side:.2f}{overrides}  {fit.use_for}")
-        if fit.not_for:
-            typer.echo(f"{'':{width}}        Not for: {fit.not_for}")
-
-
 @hardware_app.command("list")
 @error_messages()
 def list_hardware() -> None:
@@ -111,6 +93,24 @@ def list_hardware() -> None:
             f"  {size.diameter:g}  {size.inner_diameter:g} inside, {size.outer_diameter:g} outside, "
             f"{size.thickness:g} thick"
         )
+
+
+@hardware_app.command("fits")
+@error_messages()
+def list_fits(
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON instead of a table.")] = False,
+) -> None:
+    """List the kinds of fit, with their clearance per side in mm."""
+    fits = load_fits(find_repository(Path.cwd()))
+    if as_json:
+        typer.echo(json.dumps([asdict(fit) for fit in fits.values()], indent=2))
+        return
+    width = max(map(len, fits), default=0)
+    for fit in fits.values():
+        overrides = "".join(f", {filament} {clearance:.2f}" for filament, clearance in fit.filament.items())
+        typer.echo(f"{fit.name:{width}}  {fit.clearance_per_side:.2f}{overrides}  {fit.use_for}")
+        if fit.not_for:
+            typer.echo(f"{'':{width}}        Not for: {fit.not_for}")
 
 
 @hardware_app.command("check")

@@ -121,7 +121,7 @@ def test_a_wrong_file_is_reported_with_the_entry(repository: Path, hardware: Pat
     result = run("hardware", "check")
     assert result.exit_code == 1
     assert "hardware/screws.toml: screw 3: " in result.output
-    result = run("fits")
+    result = run("hardware", "fits")
     assert result.exit_code == 1
     assert "hardware/fits.toml: loose: use_for" in result.output
 
@@ -133,7 +133,7 @@ def test_two_sizes_for_one_screw_are_an_error(repository: Path, hardware: Path):
 
 
 def test_fits_as_json_say_when_to_use_them(hardware: Path):
-    fits = json.loads(run("fits", "--json").output)
+    fits = json.loads(run("hardware", "fits", "--json").output)
     assert [(fit["name"], fit["use_for"]) for fit in fits] == [
         ("tight", "Parts that stay together."),
         ("loose", "Parts that move."),

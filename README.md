@@ -42,7 +42,7 @@ Each project is a folder in `projects/` with a `project.toml` that describes it.
 
 ```sh
 uv run workshop hardware list
-uv run workshop fits               # Names, clearances and when to use each.
+uv run workshop hardware fits      # Names, clearances and when to use each.
 ```
 
 List the screw lengths you own in `hardware/stock.local.toml`, which git ignores. A build then stops when a part needs a length you don't have:
