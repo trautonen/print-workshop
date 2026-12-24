@@ -36,6 +36,33 @@ A parametric project also needs `--config <file.toml>`. `workshop describe <proj
 
 Each project is a folder in `projects/` with a `project.toml` that describes it. [docs/modeling-rules.md](docs/modeling-rules.md) explains how its code is laid out.
 
+## Renders
+
+Install the render extra:
+
+```sh
+uv sync --extra render
+```
+
+A later plain `uv sync` removes the extra again. On Linux, rendering also needs the system packages `libegl1` and `libegl-mesa0`.
+
+```sh
+uv run workshop render <project>
+uv run workshop render <project> --config <file.toml>
+uv run workshop render --all
+uv run workshop render <project> --views iso,front,right
+```
+
+The command writes PNGs of every part and the assembly with fixed size, colours, lighting and framing. The default views are `iso`, `iso_under`, `front` and `top`. `right` and `bottom` are also available. The assembly is not rendered when the head's parts overlap. With `--against`, when only the base's parts overlap, the assembly is reported as added and the command says why.
+
+Files go in `build/<project>/renders/`, or `build/<project>/<config>/renders/` for a configuration. Each part has a `<part>.<view>.png`, the assembly has an `assembly.<view>.png`, and `renders.json` indexes the output.
+
+```sh
+uv run workshop render <project> --against main
+```
+
+`--against <git-ref>` writes base/head comparison images named `compare.<part>.png` and prints a Markdown table for the pull request. Paste the table and upload the PNGs into the pull request description. Private projects cannot use `--against`.
+
 ## Screws and fits
 
 `hardware/` holds the sizes of screws, nuts and washers, and the clearance that each kind of fit needs.
@@ -55,6 +82,8 @@ lengths = [8, 12, 20]
 ```
 
 ## Checks
+
+Pre-commit's pyright check needs the render extra installed with `uv sync --extra render`.
 
 ```sh
 uv run pre-commit install          # Once, to run the checks on every commit.

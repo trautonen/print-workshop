@@ -22,7 +22,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv sync --locked
+      - run: uv sync --locked --extra render
+      # The render tests need EGL and skip where it is missing.
+      - name: Install EGL for the render tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0
       - run: uv run --locked pre-commit run --all-files --show-diff-on-failure
       - name: Check every example
         run: uv run --locked workshop check --all --printer x2d

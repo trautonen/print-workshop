@@ -197,6 +197,54 @@ def select_runs(
     return runs
 
 
+@app.command("render")
+@error_messages()
+def render(
+    name: OptionalProjectName = None,
+    config: ConfigFile = None,
+    render_all: SelectAll = False,
+    views: Annotated[
+        str | None,
+        typer.Option("--views", help="Render these comma-separated views. Leave it out for the default set."),
+    ] = None,
+    against: Annotated[
+        str | None,
+        typer.Option(
+            "--against",
+            help="Compare with a git ref. Write comparison images and print a Markdown table to stdout.",
+        ),
+    ] = None,
+) -> None:
+    """Write PNG renders of every part and the assembly to build/<project>/renders/."""
+    from workshop.render import markdown_table, parse_views, prepare_renderer, render_runs
+
+    view_names = parse_views(views)
+    prepare_renderer()
+    repository = find_repository(Path.cwd())
+    runs = select_runs(repository, name, config, render_all)
+    for run_report in render_runs(repository, runs, view_names, against):
+        title = f"{run_report.project.settings.name}{f' {run_report.config.stem}' if run_report.config else ''}"
+        # The Markdown table is the output of a comparison, so the file names go to stderr then.
+        for file in run_report.files:
+            typer.echo(file.relative_to(repository), err=against is not None)
+        for first, second in run_report.overlaps:
+            typer.echo(
+                f"project {title}: {first} and {second} share volume, so the assembly is not rendered. "
+                "Move the parts apart to render it",
+                err=True,
+            )
+        for first, second in run_report.base_overlaps:
+            typer.echo(
+                f"project {title}: {first} and {second} share volume at {against}, "
+                "so the assembly there is not compared. Compare with a ref without the overlap to include it",
+                err=True,
+            )
+        if against is not None:
+            if len(runs) > 1:
+                typer.echo(f"\n### {title}\n")
+            typer.echo(markdown_table(run_report.comparisons))
+
+
 def report(results: "list[CheckResult]") -> None:
     """Print warnings and problems. Problems exit with 1."""
     for result in results:

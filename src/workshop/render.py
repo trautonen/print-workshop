@@ -1,0 +1,548 @@
+"""Renders parts and assemblies from fixed views, so that renders of every project look alike.
+
+Every scene comes from STEP files, also for the working tree. A round trip through STEP changes the order of the
+vertices, so only renders of two STEP files can be compared byte for byte.
+"""
+
+import ctypes
+import hashlib
+import itertools
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from enum import StrEnum
+from io import BytesIO
+from pathlib import Path
+
+import numpy as np
+import trimesh
+from build123d import import_step
+from build123d.topology import Shape
+from numpy.typing import NDArray
+from PIL import Image, ImageDraw, ImageFont
+
+from workshop.build import build_model, output_folder
+from workshop.errors import WorkshopError
+from workshop.export import part_shapes, write_assembly, write_step
+from workshop.fonts import FONT_PATH
+from workshop.joint_checks import MAX_SHARED_VOLUME, shared_volume
+from workshop.meshes import mesh_shape
+from workshop.model import ASSEMBLY_NAME
+from workshop.printers import LOCAL_SETTINGS_FILE, printer_for
+from workshop.projects import SETTINGS_FILE, Project
+
+try:
+    # The render extra is optional, so a plain `uv sync` has no pyvista to resolve. The handler below reports it.
+    import pyvista as pv  # pyright: ignore[reportMissingImports]
+except ModuleNotFoundError as error:
+    raise WorkshopError(
+        "package pyvista and vtk: they are missing. Install them with: uv sync --extra render"
+    ) from error
+
+RENDERS_FOLDER = "renders"
+INDEX_FILE = "renders.json"
+IMAGE_SIZE = (1200, 900)  # Width and height in pixels.
+BACKGROUND_COLOUR = "#ffffff"
+MARGIN = 0.08  # Of the image, on each side along the limiting dimension.
+BODY_COLOUR = "#d4d4d0"
+INLAY_COLOURS = ("#1f5fa8", "#c0392b", "#2e8b57")
+HARDWARE_COLOUR = "#7d8590"
+EDGE_COLOUR = "#2b2b2b"
+EDGE_FEATURE_ANGLE = 30.0  # In degrees. Edges between faces that turn by more than this are drawn.
+EDGE_LINE_WIDTH = 1.5
+AMBIENT_LIGHT = 0.35
+# Each light is (position, intensity) in camera coordinates, aimed at the focal point, so that every view is lit alike.
+LIGHTS = (((-1.0, 1.0, 1.0), 0.75), ((1.0, 0.3, 1.0), 0.3))
+
+type Vector = tuple[float, float, float]
+
+
+@dataclass(frozen=True)
+class View:
+    direction: Vector
+    """From the centre of the model to the camera."""
+    up: Vector
+
+
+VIEWS = {
+    "iso": View((-1, -1, 1), (0, 0, 1)),
+    "iso_under": View((1, 1, -1), (0, 0, 1)),
+    "front": View((0, -1, 0), (0, 0, 1)),
+    "top": View((0, 0, 1), (0, 1, 0)),
+    "right": View((1, 0, 0), (0, 0, 1)),
+    "bottom": View((0, 0, -1), (0, -1, 0)),
+}
+DEFAULT_VIEWS = ("iso", "iso_under", "front", "top")
+
+COMPARISON_SCALE = 0.5  # Of the renders in a comparison image.
+COMPARISON_LABEL_SIZE = 28
+COMPARISON_LABEL_WIDTH = 170
+COMPARISON_HEADER_HEIGHT = 50
+COMPARISON_COLUMNS = ("base", "head", "changed")
+COMPARISON_FADE = 0.35  # How much of the head's colour stays in the third column.
+COMPARISON_THRESHOLD = 8  # Per colour channel, out of 255, for a pixel to count as changed.
+COMPARISON_MARK_COLOUR = (255, 0, 255)
+
+EGL_MESSAGE = (
+    "system library EGL: it is missing, and rendering needs it. "
+    "Install the system packages libegl1 and libegl-mesa0 "
+    "(on Debian and Ubuntu: sudo apt-get install libegl1 libegl-mesa0)"
+)
+
+type Bounds = NDArray[np.float64]
+"""Two rows, the lowest and the highest corner of a box."""
+
+
+@dataclass(frozen=True)
+class Body:
+    shape: Shape
+    mesh: trimesh.Trimesh
+    colour: str
+
+
+@dataclass(frozen=True)
+class Scene:
+    """What one image group shows: a part with its inlays, or the assembly."""
+
+    bodies: list[Body]
+
+    @property
+    def bounds(self) -> Bounds:
+        boxes = np.array([body.mesh.bounds for body in self.bodies], dtype=np.float64)
+        return np.vstack([boxes[:, 0].min(axis=0), boxes[:, 1].max(axis=0)])
+
+
+@dataclass(frozen=True)
+class Scenes:
+    parts: dict[str, Scene]
+    assembly: Scene | None
+
+    def overlaps(self) -> list[tuple[str, str]]:
+        """The pairs of different parts that share volume."""
+        pairs = []
+        for (first, scene), (second, other) in itertools.combinations(self.parts.items(), 2):
+            if (
+                boxes_overlap(scene.bounds, other.bounds)
+                and sum(
+                    shared_volume(body.shape, other_body.shape)
+                    for body in scene.bodies
+                    for other_body in other.bodies
+                    if boxes_overlap(body.mesh.bounds, other_body.mesh.bounds)
+                )
+                > MAX_SHARED_VOLUME
+            ):
+                pairs.append((first, second))
+        return pairs
+
+    def shown(self, with_assembly: bool) -> dict[str, Scene]:
+        scenes = dict(self.parts)
+        if with_assembly and self.assembly is not None:
+            scenes[ASSEMBLY_NAME] = self.assembly
+        return scenes
+
+
+class Status(StrEnum):
+    UNCHANGED = "unchanged"
+    CHANGED = "changed"
+    ADDED = "added"
+    REMOVED = "removed"
+
+
+@dataclass(frozen=True)
+class Comparison:
+    part: str
+    status: Status
+    image: str | None
+    """The file name of the comparison image, for a part that changed or was added."""
+
+
+@dataclass(frozen=True)
+class RunRenders:
+    images: dict[str, bytes]
+    """PNG files by name."""
+    comparisons: list[Comparison]
+    overlaps: list[tuple[str, str]]
+    """The pairs of parts that share volume. The assembly is not rendered then."""
+    base_overlaps: list[tuple[str, str]]
+    """The pairs of parts of the base that share volume. The assembly of the base is not compared then."""
+
+
+def egl_problem() -> str | None:
+    """Why VTK cannot render offscreen on this system, or None."""
+    if sys.platform != "linux":
+        return None
+    try:
+        egl = ctypes.CDLL("libEGL.so.1")
+    except OSError:
+        return EGL_MESSAGE
+    egl.eglGetDisplay.restype = ctypes.c_void_p
+    egl.eglGetDisplay.argtypes = [ctypes.c_void_p]
+    # Without the vendor library, VTK crashes instead of raising. eglInitialize is no use here, because it fails in
+    # containers where VTK renders.
+    return None if egl.eglGetDisplay(None) else EGL_MESSAGE
+
+
+def prepare_renderer() -> None:
+    """Checks the system before the first window exists, because VTK segfaults when EGL is missing."""
+    problem = egl_problem()
+    if problem:
+        raise WorkshopError(problem)
+    if sys.platform == "linux":
+        os.environ.setdefault("VTK_DEFAULT_OPENGL_WINDOW", "vtkEGLRenderWindow")
+
+
+def parse_views(text: str | None) -> list[str]:
+    if text is None:
+        return list(DEFAULT_VIEWS)
+    names = [name.strip() for name in text.split(",") if name.strip()]
+    for name in names:
+        if name not in VIEWS:
+            raise WorkshopError(f"view {name}: there is no such view. Change it in --views. Views: {', '.join(VIEWS)}")
+    if not names:
+        raise WorkshopError(f"option --views: it names no view. Give at least one. Views: {', '.join(VIEWS)}")
+    return list(dict.fromkeys(names))
+
+
+def boxes_overlap(first: Bounds, second: Bounds) -> bool:
+    return bool(np.all(first[0] < second[1]) and np.all(second[0] < first[1]))
+
+
+def union(first: Bounds, second: Bounds) -> Bounds:
+    return np.array([np.minimum(first[0], second[0]), np.maximum(first[1], second[1])])
+
+
+def load_scenes(folder: Path) -> Scenes:
+    """The scenes in the STEP files that `workshop build` writes. Parts are shown as modelled, not as printed."""
+    parts: dict[str, Scene] = {}
+    for file in sorted(folder.glob("*.step")):
+        if file.stem != ASSEMBLY_NAME:
+            parts[file.stem] = Scene(part_bodies(import_children(file)))
+    assembly_file = folder / f"{ASSEMBLY_NAME}.step"
+    if not assembly_file.is_file():
+        return Scenes(parts, None)
+    # The assembly lists each part followed by its inlays, then the hardware.
+    inlay_counts = {name: len(scene.bodies) - 1 for name, scene in parts.items()}
+    children = import_children(assembly_file)
+    bodies: list[Body] = []
+    index = 0
+    while index < len(children):
+        label = children[index].label
+        if label in inlay_counts:
+            end = index + 1 + inlay_counts[label]
+            bodies += part_bodies(children[index:end])
+            index = end
+        else:
+            bodies.append(Body(children[index], mesh_shape(children[index]), HARDWARE_COLOUR))
+            index += 1
+    return Scenes(parts, Scene(bodies))
+
+
+def import_children(file: Path) -> list[Shape]:
+    children = list(import_step(file).children)
+    if not children:
+        raise WorkshopError(f"STEP file {file.name}: it holds no shapes. Run `workshop build` again to write it")
+    return children
+
+
+def part_bodies(shapes: Sequence[Shape]) -> list[Body]:
+    """The body of a part, then its inlays in order."""
+    colours = [BODY_COLOUR, *(INLAY_COLOURS[index % len(INLAY_COLOURS)] for index in range(len(shapes) - 1))]
+    return [Body(shape, mesh_shape(shape), colour) for shape, colour in zip(shapes, colours, strict=True)]
+
+
+def frame_camera(camera: pv.Camera, view: View, bounds: Bounds) -> None:
+    """Looks at the centre of the box in parallel projection, so that the box fills the image up to the margin."""
+    centre = bounds.mean(axis=0)
+    forward = -np.array(view.direction, dtype=float)
+    forward /= np.linalg.norm(forward)
+    right = np.cross(forward, view.up)
+    right /= np.linalg.norm(right)
+    up = np.cross(right, forward)
+    corners = np.array(list(itertools.product(*zip(bounds[0], bounds[1], strict=True)))) - centre
+    half_width = np.abs(corners @ right).max()
+    half_height = np.abs(corners @ up).max()
+    aspect = IMAGE_SIZE[0] / IMAGE_SIZE[1]
+    camera.parallel_projection = True
+    camera.focal_point = tuple(centre)
+    camera.position = tuple(centre - forward * 4 * max(np.linalg.norm(bounds[1] - bounds[0]), 1.0))
+    camera.up = tuple(up)
+    camera.parallel_scale = max(half_height, half_width / aspect) / (1 - 2 * MARGIN)
+
+
+def mesh_for_plotter(mesh: trimesh.Trimesh) -> pv.PolyData:
+    return pv.PolyData.from_regular_faces(np.asarray(mesh.vertices), np.asarray(mesh.faces))
+
+
+def render_scene(scene: Scene, views: Sequence[str], bounds: Bounds) -> dict[str, bytes]:
+    """PNG files by view, framed to `bounds`."""
+    prepare_renderer()
+    plotter = pv.Plotter(off_screen=True, window_size=list(IMAGE_SIZE), lighting="none")
+    try:
+        plotter.background_color = pv.Color(BACKGROUND_COLOUR)
+        for position, intensity in LIGHTS:
+            plotter.add_light(
+                pv.Light(position=position, focal_point=(0, 0, 0), intensity=intensity, light_type="camera light")
+            )
+        for body in scene.bodies:
+            surface = mesh_for_plotter(body.mesh)
+            plotter.add_mesh(
+                surface, color=body.colour, smooth_shading=False, ambient=AMBIENT_LIGHT, diffuse=1.0, specular=0.0
+            )
+            edges = surface.extract_feature_edges(
+                feature_angle=EDGE_FEATURE_ANGLE,
+                boundary_edges=True,
+                non_manifold_edges=False,
+                feature_edges=True,
+                manifold_edges=False,
+            )
+            plotter.add_mesh(edges, color=EDGE_COLOUR, line_width=EDGE_LINE_WIDTH, lighting=False)
+        images = {}
+        for name in views:
+            frame_camera(plotter.camera, VIEWS[name], bounds)
+            plotter.reset_camera_clipping_range()
+            # Without this, screenshot returns the previous view again.
+            plotter.render()
+            images[name] = encode_png(np.asarray(plotter.screenshot(return_img=True), dtype=np.uint8))
+        return images
+    finally:
+        plotter.close()
+
+
+def encode_png(pixels: NDArray[np.uint8]) -> bytes:
+    buffer = BytesIO()
+    Image.fromarray(pixels).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def decode_png(content: bytes) -> NDArray[np.uint8]:
+    with Image.open(BytesIO(content)) as image:
+        return np.asarray(image.convert("RGB"))
+
+
+def write_renders(folder: Path, images: dict[str, bytes]) -> list[Path]:
+    """Writes the files by name and an index with their hashes. Touches no other file in the folder."""
+    folder.mkdir(parents=True, exist_ok=True)
+    files = []
+    for name, content in sorted(images.items()):
+        path = folder / name
+        path.write_bytes(content)
+        files.append(path)
+    index = folder / INDEX_FILE
+    hashes = {name: hashlib.sha256(content).hexdigest() for name, content in sorted(images.items())}
+    index.write_text(json.dumps(hashes, indent=2) + "\n", encoding="utf-8")
+    return [*files, index]
+
+
+def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None = None) -> RunRenders:
+    """The renders of the STEP files in `head_folder`, and with `base_folder` their comparison with the files there."""
+    head = load_scenes(head_folder)
+    base = None if base_folder is None else load_scenes(base_folder)
+    overlaps = head.overlaps()
+    base_overlaps = [] if base is None else base.overlaps()
+    head_scenes = head.shown(not overlaps)
+    head_renders = {name: render_scene(scene, views, scene.bounds) for name, scene in head_scenes.items()}
+    images = {
+        f"{name}.{view}.png": content for name, renders in head_renders.items() for view, content in renders.items()
+    }
+    comparisons = []
+    if base is not None:
+        base_scenes = base.shown(not overlaps and not base_overlaps)
+        for name in sorted(head_scenes.keys() | base_scenes.keys()):
+            comparison, image = compare_scene(
+                name, base_scenes.get(name), head_scenes.get(name), views, head_renders.get(name)
+            )
+            comparisons.append(comparison)
+            if image is not None:
+                images[image[0]] = image[1]
+    return RunRenders(images, comparisons, overlaps, base_overlaps)
+
+
+def compare_scene(
+    name: str, base: Scene | None, head: Scene | None, views: Sequence[str], head_renders: dict[str, bytes] | None
+) -> tuple[Comparison, tuple[str, bytes] | None]:
+    """The comparison of one scene, with the file name and content of its image when there is a difference to show."""
+    if head is None or head_renders is None:
+        return Comparison(name, Status.REMOVED, None), None
+    file_name = f"compare.{name}.png"
+    if base is None:
+        rows = [(view, None, head_renders[view]) for view in views]
+        return Comparison(name, Status.ADDED, file_name), (file_name, compare_image(rows))
+    # Both sides get the same frame, so that a part that only got shorter shows the change.
+    bounds = union(base.bounds, head.bounds)
+    base_renders = render_scene(base, views, bounds)
+    framed_head = head_renders if np.array_equal(bounds, head.bounds) else render_scene(head, views, bounds)
+    if all(base_renders[view] == framed_head[view] for view in views):
+        return Comparison(name, Status.UNCHANGED, None), None
+    rows = [(view, base_renders[view], framed_head[view]) for view in views]
+    return Comparison(name, Status.CHANGED, file_name), (file_name, compare_image(rows))
+
+
+def compare_image(rows: Sequence[tuple[str, bytes | None, bytes]]) -> bytes:
+    """The comparison sheet as a PNG file, with one row per view: the base, the head, and the changed pixels."""
+    cell_width = round(IMAGE_SIZE[0] * COMPARISON_SCALE)
+    cell_height = round(IMAGE_SIZE[1] * COMPARISON_SCALE)
+    width = COMPARISON_LABEL_WIDTH + len(COMPARISON_COLUMNS) * cell_width
+    sheet = Image.new("RGB", (width, COMPARISON_HEADER_HEIGHT + len(rows) * cell_height), BACKGROUND_COLOUR)
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.truetype(str(FONT_PATH), COMPARISON_LABEL_SIZE)
+    for column, title in enumerate(COMPARISON_COLUMNS):
+        draw.text((COMPARISON_LABEL_WIDTH + column * cell_width + 10, 8), title, fill="black", font=font)
+    for row, (view, base_content, head_content) in enumerate(rows):
+        head_pixels = decode_png(head_content)
+        base_pixels = np.full_like(head_pixels, 255) if base_content is None else decode_png(base_content)
+        top = COMPARISON_HEADER_HEIGHT + row * cell_height
+        draw.text((10, top + 8), view, fill="black", font=font)
+        for column, pixels in enumerate((base_pixels, head_pixels, changed_pixels(base_pixels, head_pixels))):
+            cell = Image.fromarray(pixels).resize((cell_width, cell_height), Image.Resampling.LANCZOS)
+            sheet.paste(cell, (COMPARISON_LABEL_WIDTH + column * cell_width, top))
+    return encode_png(np.asarray(sheet, dtype=np.uint8))
+
+
+def changed_pixels(base: NDArray[np.uint8], head: NDArray[np.uint8]) -> NDArray[np.uint8]:
+    """The head faded toward white, with the pixels that differ from the base in magenta."""
+    changed = (np.abs(base.astype(int) - head.astype(int)) > COMPARISON_THRESHOLD).any(axis=2)
+    faded = (255 - (255 - head.astype(float)) * COMPARISON_FADE).astype(np.uint8)
+    faded[changed] = COMPARISON_MARK_COLOUR
+    return faded
+
+
+def markdown_table(comparisons: Sequence[Comparison]) -> str:
+    """The table for the Renders section of a pull request."""
+    lines = ["| Part | Status | Comparison |", "| --- | --- | --- |"]
+    lines += [f"| {item.part} | {item.status} | {item.image or '-'} |" for item in comparisons]
+    return "\n".join(lines)
+
+
+def write_head_steps(repository: Path, project: Project, config: Path | None, folder: Path) -> None:
+    """Builds the working tree's model and writes the STEP files that renders and base builds are compared on."""
+    model = build_model(project, config, printer_for(repository, project.folder))
+    for part in model.parts:
+        write_step(part_shapes(part), part.name, folder / f"{part.name}.step")
+    write_assembly(model, folder)
+
+
+def run_git(repository: Path, *arguments: str) -> str:
+    completed = subprocess.run(["git", "-C", str(repository), *arguments], capture_output=True, text=True, check=False)
+    if completed.returncode:
+        raise WorkshopError(
+            f"git {arguments[0]}: {completed.stderr.strip()}. Check that the ref given to --against exists"
+        )
+    return completed.stdout.strip()
+
+
+@contextmanager
+def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
+    """A temporary worktree of the commit that `ref` names, which is removed afterwards."""
+    commit = run_git(repository, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+    with tempfile.TemporaryDirectory() as temporary:
+        folder = Path(temporary) / "base"
+        run_git(repository, "worktree", "add", "--detach", str(folder), commit)
+        try:
+            yield folder
+        finally:
+            # The build leaves an untracked .venv and build/ behind, so removing it needs --force.
+            subprocess.run(
+                ["git", "-C", str(repository), "worktree", "remove", "--force", str(folder)],
+                capture_output=True,
+                check=False,
+            )
+            subprocess.run(["git", "-C", str(repository), "worktree", "prune"], capture_output=True, check=False)
+
+
+def build_base(repository: Path, base: Path, project: Project, config: Path | None, ref: str) -> Path | None:
+    """Builds the project in the base checkout with the base's own code and returns its output folder.
+
+    Returns None when the base has no such project, and when a config file of the repository has no counterpart in the
+    base.
+    """
+    project_folder = project.folder.relative_to(repository)
+    if not (base / project_folder / SETTINGS_FILE).is_file():
+        return None
+    base_config = None
+    if config is not None:
+        config = config.resolve()
+        try:
+            base_config = base / config.relative_to(repository)
+        except ValueError:
+            base_config = config
+        if not base_config.is_file():
+            return None
+    command = ["uv", "run", "--no-dev", "workshop", "build", project.settings.name]
+    if base_config is not None:
+        command += ["--config", str(base_config)]
+    # The checkout has to use its own environment, never the working tree's.
+    environment = {
+        key: value for key, value in os.environ.items() if key not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")
+    }
+    for relative in (Path(LOCAL_SETTINGS_FILE), project_folder / LOCAL_SETTINGS_FILE):
+        if (repository / relative).is_file():
+            shutil.copyfile(repository / relative, base / relative)
+    completed = subprocess.run(command, cwd=base, env=environment, capture_output=True, text=True, check=False)
+    folder = output_folder(base, project, config)
+    # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
+    # a build that crashed earlier has no assembly.
+    if not (folder / f"{ASSEMBLY_NAME}.step").is_file():
+        raise WorkshopError(
+            f"project {project.settings.name}: the build at {ref} failed. "
+            f"Fix the build at that ref or give another ref to --against:\n{completed.stderr.strip()}"
+        )
+    return folder
+
+
+@dataclass(frozen=True)
+class RunReport:
+    project: Project
+    config: Path | None
+    files: list[Path]
+    comparisons: list[Comparison]
+    overlaps: list[tuple[str, str]]
+    base_overlaps: list[tuple[str, str]]
+
+
+def render_runs(
+    repository: Path,
+    runs: Sequence[tuple[Project, Path | None]],
+    views: Sequence[str],
+    against: str | None,
+) -> Iterator[RunReport]:
+    """Renders each run into the `renders` folder of its output folder, and compares with `against` when given."""
+    if against is None:
+        yield from render_each(repository, runs, views, None, None)
+        return
+    for project, _ in runs:
+        if project.is_private:
+            raise WorkshopError(
+                f"project {project.settings.name}: it is private, and a checkout of {against} has no private/ folder. "
+                "Render it without --against"
+            )
+    with base_checkout(repository, against) as base:
+        yield from render_each(repository, runs, views, base, against)
+
+
+def render_each(
+    repository: Path,
+    runs: Sequence[tuple[Project, Path | None]],
+    views: Sequence[str],
+    base: Path | None,
+    ref: str | None,
+) -> Iterator[RunReport]:
+    for project, config in runs:
+        with tempfile.TemporaryDirectory() as temporary:
+            head_folder = Path(temporary) / "head"
+            head_folder.mkdir()
+            write_head_steps(repository, project, config, head_folder)
+            base_folder = None
+            if base is not None and ref is not None:
+                base_folder = build_base(repository, base, project, config, ref)
+                if base_folder is None:
+                    base_folder = Path(temporary) / "empty"
+                    base_folder.mkdir()
+            renders = render_run(head_folder, views, base_folder)
+        files = write_renders(output_folder(repository, project, config) / RENDERS_FOLDER, renders.images)
+        yield RunReport(project, config, files, renders.comparisons, renders.overlaps, renders.base_overlaps)
