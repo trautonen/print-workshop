@@ -94,7 +94,7 @@ BODY = Pos(0, 0, 15) * Box(20, 20, 10)
 @pytest.fixture
 def hardware(repository: Path) -> Catalogue:
     (repository / "hardware").mkdir()
-    (repository / "hardware/screws.toml").write_text(SIZES)
+    (repository / "hardware/sizes.toml").write_text(SIZES)
     (repository / "hardware/fits.toml").write_text(FITS)
     return load_catalogue(repository, Filament.PLA)
 

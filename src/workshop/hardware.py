@@ -21,7 +21,7 @@ from workshop.filament import Filament
 from workshop.projects import find_repository
 from workshop.toml_files import read_file
 
-SIZES_FILE = "hardware/screws.toml"
+SIZES_FILE = "hardware/sizes.toml"
 FITS_FILE = "hardware/fits.toml"
 STOCK_FILE = "hardware/stock.local.toml"
 
