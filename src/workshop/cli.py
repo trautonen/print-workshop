@@ -19,6 +19,10 @@ if TYPE_CHECKING:
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
 ConfigFile = Annotated[Path | None, typer.Option("--config", help="TOML file for a parametric project.")]
+PrinterName = Annotated[
+    str | None,
+    typer.Option("--printer", help="Name of a printer in printers/. Overrides every settings.local.toml."),
+]
 
 
 @contextmanager
@@ -135,12 +139,12 @@ def describe_project(name: ProjectName) -> None:
 
 @app.command("build")
 @error_messages()
-def build(name: ProjectName, config: ConfigFile = None) -> None:
+def build(name: ProjectName, config: ConfigFile = None, printer: PrinterName = None) -> None:
     """Write STEP, STL and 3MF files to build/, and check them."""
     from workshop.build import build_project
 
     repository = find_repository(Path.cwd())
-    files, results = build_project(repository, get_project(repository, name), config)
+    files, results = build_project(repository, get_project(repository, name), config, printer)
     for file in files:
         typer.echo(file.relative_to(repository))
     report(results)
@@ -152,6 +156,7 @@ def check(
     name: Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")] = None,
     config: ConfigFile = None,
     check_all: Annotated[bool, typer.Option("--all", help="Every public project, with each of its examples.")] = False,
+    printer: PrinterName = None,
 ) -> None:
     """Check the meshes of a project without writing files."""
     from workshop.build import check_project, example_configs
@@ -173,7 +178,7 @@ def check(
     results = []
     for project, file in runs:
         typer.echo(f"Checking {project.settings.name}{f' {file.stem}' if file else ''}")
-        results += check_project(repository, project, file)
+        results += check_project(repository, project, file, printer)
     report(results)
 
 

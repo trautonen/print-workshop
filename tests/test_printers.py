@@ -78,11 +78,35 @@ def test_stops_when_no_printer_is_set(repository: Path, command: str):
     assert not (repository / "build").exists()
 
 
+@pytest.mark.parametrize("command", ["build", "check"])
+@pytest.mark.parametrize("settings_folder", ["repository", "project", None])
+def test_the_printer_option_overrides_every_local_settings_file(
+    repository: Path, command: str, settings_folder: str | None
+):
+    # The template's plate is 40 mm wide, so it does not fit the tiny printer and does fit the test printer.
+    (repository / "printers/tiny.toml").write_text(SMALL_PRINTER.replace("50", "10"))
+    run("new", "cable-clip")
+    (repository / "settings.local.toml").unlink()
+    if settings_folder is not None:
+        folder = repository if settings_folder == "repository" else repository / "projects/cable-clip"
+        (folder / "settings.local.toml").write_text('printer = "tiny"\n')
+
+    assert run(command, "cable-clip", "--printer", "test").exit_code == 0
+    assert run(command, "cable-clip", "--printer", "tiny").exit_code == 1
+
+
 def test_an_unknown_printer_lists_the_known_ones(repository: Path):
     (repository / "settings.local.toml").write_text('printer = "prusa"\n')
 
     with pytest.raises(WorkshopError, match=r"\btest\b"):
         printer_for(repository, repository / "projects/box")
+
+
+def test_an_unknown_printer_option_lists_the_known_ones_despite_valid_local_settings(repository: Path):
+    (repository / "settings.local.toml").write_text('printer = "test"\n')
+
+    with pytest.raises(WorkshopError, match=r"\btest\b"):
+        printer_for(repository, repository / "projects/box", "prusa")
 
 
 def test_a_wrong_printer_file_names_the_field(repository: Path):
