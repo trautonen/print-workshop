@@ -49,7 +49,8 @@ def write_part(mesh: PartMesh, folder: Path) -> list[Path]:
 
 def write_assembly(model: Model, folder: Path) -> Path:
     shapes = [shape for part in model.parts for shape in part_shapes(part)]
-    shapes += [labelled(hardware.shape, hardware.name) for hardware in model.hardware]
+    hardware = [*model.hardware, *(item for joint in model.joints for item in joint.hardware())]
+    shapes += [labelled(item.shape, item.name) for item in hardware]
     path = folder / f"{ASSEMBLY_NAME}.step"
     write_step(shapes, ASSEMBLY_NAME, path)
     return path
