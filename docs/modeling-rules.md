@@ -33,7 +33,9 @@ def build() -> Model:
     )
 ```
 
-A parametric project takes its Pydantic model as the only argument: `build(config: DrawerConfig)`.
+A parametric project takes its Pydantic model as the first argument: `build(config: BoxConfig)`.
+
+A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: BoxConfig, printer: Printer)`. It gets the printer that the local settings choose. No project assumes a certain printer.
 
 - Parts are modeled where they sit in the assembly. `print_rotation` turns each one onto the plate.
 - `inlays` are the bodies that can print in a second colour.

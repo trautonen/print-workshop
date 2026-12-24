@@ -1,6 +1,7 @@
 """Loads a project's code and config, and builds, checks and exports its model."""
 
 import importlib
+import inspect
 import json
 import sys
 import tomllib
@@ -13,7 +14,7 @@ from workshop.errors import WorkshopError
 from workshop.export import write_assembly, write_part
 from workshop.meshes import mesh_part
 from workshop.model import Model
-from workshop.printers import printer_for
+from workshop.printers import Printer, printer_for
 from workshop.projects import Project, describe_validation_error
 
 BUILD_FOLDER = "build"
@@ -64,12 +65,15 @@ def load_config(project: Project, path: Path | None) -> BaseModel | None:
         raise WorkshopError(f"{path}: {error}") from error
 
 
-def build_model(project: Project, config: Path | None) -> Model:
+def build_model(project: Project, config: Path | None, printer: Printer) -> Model:
+    """Calls the project's build function with its config, and with the printer if it has a parameter of that name."""
     parameters = load_config(project, config)
     build = import_from_project(project, project.settings.entry)
     if not callable(build):
         raise WorkshopError(f"{project.settings.name}: {project.settings.entry} is not a function")
-    model = build() if parameters is None else build(parameters)
+    arguments = [] if parameters is None else [parameters]
+    options = {"printer": printer} if "printer" in inspect.signature(build).parameters else {}
+    model = build(*arguments, **options)
     if not isinstance(model, Model):
         raise WorkshopError(f"{project.settings.name}: {project.settings.entry} must return a Model")
     return model
@@ -83,7 +87,7 @@ def output_folder(repository: Path, project: Project, config: Path | None) -> Pa
 def build_project(repository: Path, project: Project, config: Path | None) -> tuple[list[Path], list[CheckResult]]:
     """Writes the files and checks the same meshes. The files are written even when a check fails."""
     printer = printer_for(repository, project.folder)
-    model = build_model(project, config)
+    model = build_model(project, config, printer)
     folder = output_folder(repository, project, config)
     folder.mkdir(parents=True, exist_ok=True)
     files, results = [], []
@@ -97,7 +101,8 @@ def build_project(repository: Path, project: Project, config: Path | None) -> tu
 def check_project(repository: Path, project: Project, config: Path | None) -> list[CheckResult]:
     """Builds the model in memory, so that the result never depends on old files."""
     printer = printer_for(repository, project.folder)
-    return [result for part in build_model(project, config).parts for result in check_part(mesh_part(part), printer)]
+    model = build_model(project, config, printer)
+    return [result for part in model.parts for result in check_part(mesh_part(part), printer)]
 
 
 def describe_parameters(project: Project) -> str:

@@ -1,0 +1,58 @@
+# Gridfinity
+
+Baseplates for a rectangular area of any size, and boxes and labels that fit them. One config file describes a baseplate and its boxes:
+
+```sh
+uv run workshop build gridfinity --config projects/gridfinity/examples/widened_cells.toml
+```
+
+The baseplate fills the area with 42 mm cells and widens the last column and row by the leftover space. It is split into tiles that fit the printer and lock together.
+
+## Config
+
+`[base]` describes the baseplate:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `area` | required | Width and length in mm of the space for the baseplate, such as the inside of a drawer or a box |
+| `edge_sides` | `["right", "back"]` | Sides where the widened cells are |
+| `clearance` | `0.5` | How much smaller than the area the baseplate is, in mm |
+| `magnets` | `"none"` | `"corners"` makes holes for 6.5 x 2.4 mm magnets in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
+| `filament` | `"pla"` | `"pla"` or `"petg"`. PETG boxes are made 0.8 % larger in X and Y, because PETG shrinks more |
+
+Each `[[box]]` makes one box:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `size` | required | Cells in X, cells in Y, and height in units of 7 mm |
+| `name` | `box 1`, `box 2`, ... | Name in the slicer |
+| `edge` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner |
+| `stacking_lip` | `true` | Lip that another box stands on |
+| `label` | none | Text, with symbols such as `{screw socket hex}`, `{nut}` and `{washer}` |
+| `label_shelf` | `true` with a label | Shelf at the back that carries the label |
+| `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf |
+| `label_filament` | the box's filament | Filament of a separate label |
+| `shelf_depth` | `12` | In mm |
+| `text_height` | `5` | Height of the capitals in mm |
+| `wall` | `1.2` | 0.8 to 2.0 mm |
+| `filament` | the base's filament | `"pla"` or `"petg"` |
+
+A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `countersunk`, `pan`, `flange` and `hex`. Drives are `hex`, `torx`, `phillips`, `pozidriv`, `slot` and `square`. A hex head takes no drive.
+
+## Print settings
+
+- 0.4 mm nozzle. The walls and labels are whole numbers of 0.4 mm lines.
+- Boxes print as they stand, labels face down. Neither needs supports.
+- Give the text of a box or label its own filament for a second colour.
+- The seam is painted along the back corners of each box.
+
+## Labels
+
+Text uses Arial Bold from macOS, so configs with labels build only on a Mac.
+
+## Credits
+
+- [Gridfinity](https://www.youtube.com/watch?v=ra_9zU-mnl8) by Zack Freedman, MIT
+- [Gridfinity Rebuilt](https://github.com/kennetek/gridfinity-rebuilt-openscad) by Kenneth Hodson, MIT: the standard's dimensions
+- [Cullenect Labels](https://github.com/CullenJWebb/Cullenect-Labels) by Cullen J Webb, MIT: the snap-in label
+- [GridFlock](https://github.com/yawkat/GridFlock) by Jonas Konrad, MIT or CC BY 4.0: the connectors between tiles

@@ -50,12 +50,18 @@ class Nozzle(BaseModel):
     reach_y: Range
     max_height: PositiveFloat
 
+    @property
+    def reach_width(self) -> float:
+        return self.reach_x[1] - self.reach_x[0]
+
+    @property
+    def reach_length(self) -> float:
+        return self.reach_y[1] - self.reach_y[0]
+
     def fits(self, width: float, length: float, height: float) -> bool:
         """Whether a part of this size fits, as it stands or turned by 90 degrees."""
-        reach_width = self.reach_x[1] - self.reach_x[0]
-        reach_length = self.reach_y[1] - self.reach_y[0]
-        stands = width <= reach_width and length <= reach_length
-        turned = length <= reach_width and width <= reach_length
+        stands = width <= self.reach_width and length <= self.reach_length
+        turned = length <= self.reach_width and width <= self.reach_length
         return height <= self.max_height and (stands or turned)
 
 
