@@ -133,20 +133,20 @@ def check_hardware() -> None:
 @app.command("describe")
 @error_messages()
 def describe_project(name: ProjectName) -> None:
-    """Print the parameters of a project as a JSON Schema."""
-    from workshop.build import describe_parameters
+    """Print the config of a project as a JSON Schema."""
+    from workshop.build import describe_config
 
-    typer.echo(describe_parameters(get_project(find_repository(Path.cwd()), name)))
+    typer.echo(describe_config(get_project(find_repository(Path.cwd()), name)))
 
 
 @app.command("build")
 @error_messages()
-def build(name: ProjectName, config: ConfigFile = None, printer: PrinterName = None) -> None:
+def build(name: ProjectName, config_file: ConfigFile = None, printer: PrinterName = None) -> None:
     """Write STEP, STL and 3MF files to build/, and check them."""
     from workshop.build import build_project
 
     repository = find_repository(Path.cwd())
-    files, results = build_project(repository, get_project(repository, name), config, printer)
+    files, results = build_project(repository, get_project(repository, name), config_file, printer)
     for file in files:
         typer.echo(file.relative_to(repository))
     report(results)
@@ -156,27 +156,27 @@ def build(name: ProjectName, config: ConfigFile = None, printer: PrinterName = N
 @error_messages()
 def check(
     name: Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")] = None,
-    config: ConfigFile = None,
+    config_file: ConfigFile = None,
     check_all: Annotated[bool, typer.Option("--all", help="Every public project, with each of its examples.")] = False,
     printer: PrinterName = None,
 ) -> None:
     """Check the meshes and screw joints of a project without writing files."""
-    from workshop.build import check_project, example_configs
+    from workshop.build import check_project, example_config_files
 
     if check_all == (name is not None):
         raise WorkshopError("give either a project name or --all")
     repository = find_repository(Path.cwd())
     runs: list[tuple[Project, Path | None]] = []
     if name is not None:
-        runs.append((get_project(repository, name), config))
+        runs.append((get_project(repository, name), config_file))
     else:
         projects, broken = find_projects(repository)
         for project in broken:
             raise WorkshopError(describe_broken_project(repository, project))
         for project in projects:
             if not project.is_private:
-                configs = example_configs(project) if project.settings.parameters else [None]
-                runs += [(project, file) for file in configs]
+                config_files = example_config_files(project) if project.settings.config else [None]
+                runs += [(project, file) for file in config_files]
     results = []
     for project, file in runs:
         typer.echo(f"Checking {project.settings.name}{f' {file.stem}' if file else ''}")

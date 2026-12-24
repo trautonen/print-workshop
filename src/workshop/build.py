@@ -36,43 +36,43 @@ def import_from_project(project: Project, import_path: str) -> object:
 
 
 def config_model(project: Project) -> type[BaseModel] | None:
-    if project.settings.parameters is None:
+    if project.settings.config is None:
         return None
-    model = import_from_project(project, project.settings.parameters)
+    model = import_from_project(project, project.settings.config)
     if not (isinstance(model, type) and issubclass(model, BaseModel)):
-        raise WorkshopError(f"{project.settings.name}: {project.settings.parameters} is not a Pydantic model")
+        raise WorkshopError(f"{project.settings.name}: {project.settings.config} is not a Pydantic model")
     return model
 
 
-def example_configs(project: Project) -> list[Path]:
+def example_config_files(project: Project) -> list[Path]:
     return sorted((project.folder / "examples").glob("*.toml"))
 
 
-def load_config(project: Project, path: Path | None) -> BaseModel | None:
+def load_config(project: Project, config_file: Path | None) -> BaseModel | None:
     model = config_model(project)
     name = project.settings.name
     if model is None:
-        if path is not None:
+        if config_file is not None:
             raise WorkshopError(f"{name} takes no config file")
         return None
-    if path is None:
-        examples = ", ".join(f"examples/{example.name}" for example in example_configs(project)) or "none"
+    if config_file is None:
+        examples = ", ".join(f"examples/{example.name}" for example in example_config_files(project)) or "none"
         raise WorkshopError(f"{name} needs a config file: --config <file.toml>. Its examples: {examples}")
     try:
-        return model.model_validate(tomllib.loads(path.read_text(encoding="utf-8")))
+        return model.model_validate(tomllib.loads(config_file.read_text(encoding="utf-8")))
     except ValidationError as error:
-        raise WorkshopError("\n".join(f"{path}: {line}" for line in describe_validation_error(error))) from error
+        raise WorkshopError("\n".join(f"{config_file}: {line}" for line in describe_validation_error(error))) from error
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
-        raise WorkshopError(f"{path}: {error}") from error
+        raise WorkshopError(f"{config_file}: {error}") from error
 
 
-def build_model(project: Project, config: Path | None, printer: Printer) -> Model:
+def build_model(project: Project, config_file: Path | None, printer: Printer) -> Model:
     """Calls the project's build function with its config, and with the printer if it has a parameter of that name."""
-    parameters = load_config(project, config)
+    config = load_config(project, config_file)
     build = import_from_project(project, project.settings.entry)
     if not callable(build):
         raise WorkshopError(f"{project.settings.name}: {project.settings.entry} is not a function")
-    arguments = [] if parameters is None else [parameters]
+    arguments = [] if config is None else [config]
     options = {"printer": printer} if "printer" in inspect.signature(build).parameters else {}
     model = build(*arguments, **options)
     if not isinstance(model, Model):
@@ -80,18 +80,18 @@ def build_model(project: Project, config: Path | None, printer: Printer) -> Mode
     return model
 
 
-def output_folder(repository: Path, project: Project, config: Path | None) -> Path:
+def output_folder(repository: Path, project: Project, config_file: Path | None) -> Path:
     folder = repository / BUILD_FOLDER / project.settings.name
-    return folder if config is None else folder / config.stem
+    return folder if config_file is None else folder / config_file.stem
 
 
 def build_project(
-    repository: Path, project: Project, config: Path | None, printer_name: str | None = None
+    repository: Path, project: Project, config_file: Path | None, printer_name: str | None = None
 ) -> tuple[list[Path], list[CheckResult]]:
     """Writes the files and checks the same meshes. The files are written even when a check fails."""
     printer = printer_for(repository, project.folder, printer_name)
-    model = build_model(project, config, printer)
-    folder = output_folder(repository, project, config)
+    model = build_model(project, config_file, printer)
+    folder = output_folder(repository, project, config_file)
     folder.mkdir(parents=True, exist_ok=True)
     files, results = [], []
     for part in model.parts:
@@ -103,15 +103,15 @@ def build_project(
 
 
 def check_project(
-    repository: Path, project: Project, config: Path | None, printer_name: str | None = None
+    repository: Path, project: Project, config_file: Path | None, printer_name: str | None = None
 ) -> list[CheckResult]:
     """Builds the model in memory, so that the result never depends on old files."""
     printer = printer_for(repository, project.folder, printer_name)
-    model = build_model(project, config, printer)
+    model = build_model(project, config_file, printer)
     results = [result for part in model.parts for result in check_part(mesh_part(part), printer)]
     return results + check_joints(model)
 
 
-def describe_parameters(project: Project) -> str:
+def describe_config(project: Project) -> str:
     model = config_model(project)
     return json.dumps({} if model is None else model.model_json_schema(), indent=2)

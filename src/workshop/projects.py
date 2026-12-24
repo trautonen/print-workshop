@@ -24,7 +24,7 @@ class ProjectSettings(BaseModel):
     name: Annotated[str, StringConstraints(pattern=PROJECT_NAME_PATTERN)]
     description: str
     entry: ImportPath
-    parameters: ImportPath | None = None
+    config: ImportPath | None = None
 
 
 @dataclass(frozen=True)
