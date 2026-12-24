@@ -1,5 +1,4 @@
 import zipfile
-from collections.abc import Callable
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -7,6 +6,7 @@ import numpy as np
 import pytest
 import trimesh
 from build123d import Box, Compound, Pos, import_step
+from conftest import PRINTER_SIZED_BLOCK, AddDemo
 from typer.testing import CliRunner
 
 import workshop.build
@@ -24,11 +24,6 @@ PRINTER = Printer(
     nozzle=(Nozzle(name="only", reach_x=(0, 200), reach_y=(0, 200), max_height=200),),
 )
 NAMESPACE = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
-SETTINGS = """\
-name = "demo"
-description = "A block"
-entry = "demo:build"
-"""
 BLOCK = """\
 from build123d import Box, Cylinder
 from workshop.model import Hardware, Model, Part
@@ -47,28 +42,6 @@ class Size(BaseModel):
 def build(config: Size) -> Model:
     return Model(parts=[Part("block", Box(config.width, 10, 5))])
 """
-PRINTER_SIZED_BLOCK = """\
-from build123d import Box
-from workshop.model import Model, Part
-from workshop.printers import Printer
-
-def build(printer: Printer) -> Model:
-    return Model(parts=[Part("block", Box(printer.plate.width, 10, 5))])
-"""
-
-AddDemo = Callable[..., Path]
-
-
-@pytest.fixture
-def add_demo(repository: Path) -> AddDemo:
-    def add(code: str, *, extra_settings: str = "") -> Path:
-        folder = repository / "projects/demo"
-        (folder / "src").mkdir(parents=True)
-        (folder / "project.toml").write_text(SETTINGS + extra_settings)
-        (folder / "src/demo.py").write_text(code)
-        return folder
-
-    return add
 
 
 def run(*arguments: str):

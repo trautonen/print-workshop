@@ -1,5 +1,6 @@
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,21 @@ reach_x = [20, 200]
 reach_y = [0, 150]
 max_height = 200
 """
+DEMO_SETTINGS = """\
+name = "demo"
+description = "A block"
+entry = "demo:build"
+"""
+PRINTER_SIZED_BLOCK = """\
+from build123d import Box
+from workshop.model import Model, Part
+from workshop.printers import Printer
+
+def build(printer: Printer) -> Model:
+    return Model(parts=[Part("block", Box(printer.plate.width, 10, 5))])
+"""
+
+AddDemo = Callable[..., Path]
 
 
 @pytest.fixture
@@ -42,3 +58,17 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.setattr(sys, "modules", dict(sys.modules))
     return tmp_path
+
+
+@pytest.fixture
+def add_demo(repository: Path) -> AddDemo:
+    """A function that creates the project `demo` with the given code and returns its folder."""
+
+    def add(code: str, *, extra_settings: str = "", private: bool = False) -> Path:
+        folder = repository / ("private" if private else "projects") / "demo"
+        (folder / "src").mkdir(parents=True)
+        (folder / "project.toml").write_text(DEMO_SETTINGS + extra_settings)
+        (folder / "src/demo.py").write_text(code)
+        return folder
+
+    return add
