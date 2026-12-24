@@ -61,6 +61,8 @@ uv run pre-commit install          # Once, to run the checks on every commit.
 uv run pre-commit run --all-files
 ```
 
+`.agent-kit/catalogue/checks.json` declares CI checks in check-only form except the gitleaks secret scan, which runs only in pre-commit and CI.
+
 `uv run workshop publish-check` looks for private data, such as home-directory paths and photo locations, in every file git would publish.
 
 ## Private projects
