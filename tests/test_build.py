@@ -9,6 +9,7 @@ import trimesh
 from build123d import Box, Compound, Pos, import_step
 from typer.testing import CliRunner
 
+import workshop.build
 from workshop.checks import CheckResult, Level, check_part
 from workshop.cli import app
 from workshop.errors import WorkshopError
@@ -254,15 +255,17 @@ def test_check_all_covers_every_example(add_demo: AddDemo):
     assert "too_wide" in result.stdout
 
 
-def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo):
+def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch):
     folder = add_demo(SIZED_BLOCK, extra_settings='parameters = "demo:Size"\n')
     (folder / "examples").mkdir()
     (folder / "examples/fits.toml").write_text("width = 30\n")
+    checked = []
+    monkeypatch.setattr(workshop.build, "check_project", lambda *arguments: checked.append(arguments))
 
     result = run("check", "--all", "--config", str(folder / "examples/fits.toml"))
 
     assert result.exit_code != 0
-    assert "Checking" not in result.stdout
+    assert checked == []
 
 
 def test_new_project_builds_and_passes_its_checks(repository: Path):
