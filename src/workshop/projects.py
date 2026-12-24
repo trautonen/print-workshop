@@ -73,7 +73,9 @@ def describe_validation_error(error: ValidationError) -> list[str]:
         place = ""
         for key in detail["loc"]:
             place += f" {key + 1}" if isinstance(key, int) else f"{': ' if place else ''}{key}"
-        lines.append(f"{place}: {detail['msg']}" if place else detail["msg"])
+        # ErrorDetails types ctx as NotRequired, so the check narrows it for the type checker.
+        message = str(detail["ctx"]["error"]) if detail["type"] == "value_error" and "ctx" in detail else detail["msg"]
+        lines.append(f"{place}: {message}" if place else message)
     return lines
 
 

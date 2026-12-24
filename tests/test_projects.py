@@ -3,11 +3,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel, ValidationError, field_validator, model_validator
 from typer.testing import CliRunner
 
 from workshop.cli import app
 from workshop.errors import WorkshopError
-from workshop.projects import find_projects, find_repository
+from workshop.projects import describe_validation_error, find_projects, find_repository
 
 SETTINGS = """\
 name = "{name}"
@@ -135,3 +136,34 @@ def test_new_private_needs_the_private_folder(repository: Path):
 
     assert result.exit_code == 1
     assert not (repository / "private").exists()
+
+
+def test_shows_a_validator_message_as_it_was_raised():
+    class Box(BaseModel):
+        wall: float
+
+        @field_validator("wall")
+        @classmethod
+        def check_wall(cls, wall: float) -> float:
+            if wall <= 0:
+                raise ValueError("wall must be thicker than 0. Set a positive wall")
+            return wall
+
+    class Grid(BaseModel):
+        boxes: list[Box]
+
+        @model_validator(mode="after")
+        def check_boxes(self) -> "Grid":
+            if not self.boxes:
+                raise ValueError("grid has no boxes. Add at least one box")
+            return self
+
+    with pytest.raises(ValidationError) as wrong_wall:
+        Grid.model_validate({"boxes": [{"wall": 1}, {"wall": 0}]})
+    with pytest.raises(ValidationError) as no_boxes:
+        Grid.model_validate({"boxes": []})
+
+    assert describe_validation_error(wrong_wall.value) == [
+        "boxes 2: wall: wall must be thicker than 0. Set a positive wall"
+    ]
+    assert describe_validation_error(no_boxes.value) == ["grid has no boxes. Add at least one box"]
