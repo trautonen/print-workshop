@@ -1,6 +1,4 @@
-"""The workshop command line: listing, creating, building, checking and rendering projects, and the hardware
-catalogue.
-"""
+"""The command line: listing, creating, building, checking and rendering projects, and the hardware catalogue."""
 
 import json
 from collections.abc import Iterator
@@ -49,7 +47,7 @@ app.add_typer(hardware_commands, name="hardware")
 
 @app.callback()
 def main() -> None:
-    """Build, check and publish 3D-printable parts."""
+    """Build, check, render and publish 3D-printable parts."""
 
 
 @app.command("list")
@@ -171,12 +169,12 @@ def check(
     repository = find_repository(Path.cwd())
     results = []
     for project, file in select_runs(repository, name, config, check_all):
-        typer.echo(f"Checking {run_label(project, file)}")
+        typer.echo(f"Checking {describe_run(project, file)}")
         results += check_project(repository, project, file, printer)
     report(results)
 
 
-def run_label(project: Project, config: Path | None) -> str:
+def describe_run(project: Project, config: Path | None) -> str:
     """The name of the project, followed by the stem of the config file when there is one."""
     return f"{project.settings.name} {config.stem}" if config else project.settings.name
 
@@ -186,7 +184,9 @@ def select_runs(repository: Path, name: str | None, config: Path | None, select_
     from workshop.build import example_configs
 
     if select_all == (name is not None):
-        raise WorkshopError("arguments: give either a project name or --all. Pass exactly one of them")
+        raise WorkshopError(
+            "arguments: a project name and --all are both given or both missing. Pass exactly one of them"
+        )
     if select_all and config is not None:
         raise WorkshopError(
             "option --config: it cannot be combined with --all, which uses the example configs of each project. "
@@ -222,9 +222,16 @@ def render(
             help="Compare with a git ref. Write comparison images and print a Markdown table to stdout.",
         ),
     ] = None,
-    printer: PrinterName = None,
+    printer: Annotated[
+        str | None,
+        typer.Option(
+            "--printer",
+            help="Name of a printer in printers/. Overrides every settings.local.toml. With --against, the base uses "
+            "this printer only when its build command has the option. Otherwise it uses the local settings.",
+        ),
+    ] = None,
 ) -> None:
-    """Write PNG renders of every part and the assembly to build/<project>/renders/."""
+    """Write PNG renders of every part and the assembly to build/."""
     from workshop.render import markdown_table, parse_views, prepare_renderer, render_runs
 
     view_names = parse_views(views)
@@ -232,27 +239,27 @@ def render(
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config, render_all)
     for run_report in render_runs(repository, runs, view_names, against, printer):
-        label = run_label(run_report.project, run_report.config)
+        run_name = describe_run(run_report.project, run_report.config)
         # The Markdown table is the output of a comparison, so the file names go to stderr then.
         for file in run_report.files:
             typer.echo(file.relative_to(repository), err=against is not None)
-        if run_report.overlaps:
+        if run_report.renders.overlaps:
             typer.echo(
-                f"project {label}: parts share volume, so the assembly is not rendered. "
-                f"Move the parts apart to render it. Overlapping pairs: {join_pairs(run_report.overlaps)}",
+                f"project {run_name}: parts share volume, so the assembly is not rendered. "
+                f"Move the parts apart to render it. Overlapping pairs: {join_pairs(run_report.renders.overlaps)}",
                 err=True,
             )
-        if run_report.base_overlaps:
+        if run_report.renders.base_overlaps:
             typer.echo(
-                f"project {label}: parts share volume at {against}, so the assembly there is not compared. "
+                f"project {run_name}: parts share volume at {against}, so the assembly there is not compared. "
                 "Compare with a ref without the overlap to include it. "
-                f"Overlapping pairs: {join_pairs(run_report.base_overlaps)}",
+                f"Overlapping pairs: {join_pairs(run_report.renders.base_overlaps)}",
                 err=True,
             )
         if against is not None:
             if len(runs) > 1:
-                typer.echo(f"\n### {label}\n")
-            typer.echo(markdown_table(run_report.comparisons))
+                typer.echo(f"\n### {run_name}\n")
+            typer.echo(markdown_table(run_report.renders.comparisons, view_names))
 
 
 def join_pairs(pairs: "list[PartPair]") -> str:

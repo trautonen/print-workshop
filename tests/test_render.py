@@ -1,22 +1,24 @@
 import re
 import shutil
 import subprocess
+import sys
 from collections.abc import Sequence
 from contextlib import nullcontext
 from itertools import batched, combinations
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
-from build123d import Box, Cylinder, Pos, import_step
-from conftest import PRINTER_SIZED_BLOCK, AddDemo
+from build123d import Box, Cylinder, Pos
+from conftest import PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, write_wide_printer
 from typer.testing import CliRunner
 
 from workshop.build import output_folder
 from workshop.cli import app
 from workshop.errors import WorkshopError
 from workshop.model import Hardware, Model, Part
+from workshop.printers import printer_for
 from workshop.projects import Project, get_project
 
 if TYPE_CHECKING:
@@ -74,16 +76,15 @@ def statuses(renders: "RunRenders") -> "dict[str, Status]":
     return {item.part: item.status for item in renders.comparisons}
 
 
+def table_statuses(text: str) -> dict[str, str]:
+    """The status of each part in the Markdown table in `text`."""
+    _header, _separator, *rows = [line.strip("|").split("|") for line in text.splitlines() if line.startswith("|")]
+    return {part.strip(): status.strip() for part, status, _ in rows}
+
+
 def named_blocks(*names: str, distance: float = 20) -> Model:
     """A row of 10 mm cubes with the given part names and `distance` between their centres, by default apart."""
     return Model(parts=[Part(name, Pos(distance * index, 0, 0) * Box(10, 10, 10)) for index, name in enumerate(names)])
-
-
-def write_wide_printer(repository: Path) -> None:
-    """Adds a printer with a plate of 300 mm to the repository, which names the narrower test printer locally."""
-    (repository / "printers/wide.toml").write_text(
-        (repository / "printers/test.toml").read_text().replace("200", "300")
-    )
 
 
 def git(folder: Path, *arguments: str) -> str:
@@ -94,6 +95,13 @@ def git(folder: Path, *arguments: str) -> str:
     return completed.stdout.strip()
 
 
+def commit_repository(repository: Path) -> None:
+    """Creates a git repository in the folder and commits every file in it."""
+    git(repository, "init", "--quiet")
+    git(repository, "add", "--all")
+    git(repository, "commit", "--quiet", "--message", "base")
+
+
 def fake_build_process(
     project: Project,
     files: Sequence[str] = (),
@@ -102,20 +110,25 @@ def fake_build_process(
     model: Model | None = None,
     takes_printer: bool = False,
     commands: list[list[str]] | None = None,
+    environments: list[dict[str, str]] | None = None,
 ) -> SimpleNamespace:
     """A stand-in for the subprocess module that writes files instead of building.
 
-    A build writes empty files with the given names, or the steps of `model` when it is given. The help command lists
-    `--printer` when `takes_printer` is set. Every command is appended to `commands`.
-    A real base build would sync a uv environment in the checkout.
+    A build writes empty files with the given names, or the steps of `model` when it is given. They go into the output
+    folder of the config file after `--config`, or into the folder without a config when the command names none. The
+    help command lists `--printer` when `takes_printer` is set. Every command is appended to `commands`, and the
+    environment it receives to `environments`. A real base build would sync a uv environment in the checkout.
     """
 
-    def run(command: list[str], *, cwd: Path, **_: object) -> "subprocess.CompletedProcess[str]":
+    def run(command: list[str], *, cwd: Path, env: dict[str, str], **_: object) -> "subprocess.CompletedProcess[str]":
         if commands is not None:
             commands.append(command)
+        if environments is not None:
+            environments.append(env)
         if command[-1] == "--help":
             return subprocess.CompletedProcess(command, 0, stdout="--printer\n" if takes_printer else "--config\n")
-        folder = output_folder(cwd, project, None)
+        config = Path(command[command.index("--config") + 1]) if "--config" in command else None
+        folder = output_folder(cwd, project, config)
         folder.mkdir(parents=True, exist_ok=True)
         if model is not None:
             write_model(model, folder)
@@ -126,17 +139,34 @@ def fake_build_process(
     return SimpleNamespace(run=run)
 
 
+def copy_demo_to_base(repository: Path, tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Project, Path]:
+    """Copies the demo project into a new base folder and returns the repository, the project and the base folder."""
+    root = repository.resolve()
+    project = get_project(root, "demo")
+    base = tmp_path_factory.mktemp("base")
+    shutil.copytree(project.folder, base / "projects/demo")
+    return root, project, base
+
+
 @pytest.fixture
 def demo_with_base(
     repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory
 ) -> tuple[Path, Project, Path]:
     """The repository, its demo project, and a base folder that holds the same project."""
-    root = repository.resolve()
     add_demo(BLOCK)
-    project = get_project(root, "demo")
-    base = tmp_path_factory.mktemp("base")
-    shutil.copytree(project.folder, base / "projects/demo")
-    return root, project, base
+    return copy_demo_to_base(repository, tmp_path_factory)
+
+
+@pytest.fixture
+def sized_demo_with_base(
+    repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory
+) -> tuple[Path, Project, Path]:
+    """The repository, its parametric demo project with two examples, and a base folder that holds the same project."""
+    folder = add_demo(SIZED_BLOCK, extra_settings='parameters = "demo:Size"\n')
+    (folder / "examples").mkdir()
+    (folder / "examples/small.toml").write_text("width = 30\n")
+    (folder / "examples/large.toml").write_text("width = 40\n")
+    return copy_demo_to_base(repository, tmp_path_factory)
 
 
 def test_rendering_twice_gives_identical_files_and_keeps_other_files(repository: Path, add_demo: AddDemo):
@@ -153,6 +183,16 @@ def test_rendering_twice_gives_identical_files_and_keeps_other_files(repository:
     assert second.exit_code == 0, second.output
     assert {"block.iso.png", "assembly.top.png", "renders.json"} <= files.keys()
     assert {file.name: file.read_bytes() for file in renders.iterdir()} == files
+
+
+def test_render_without_views_writes_an_image_of_the_part_for_each_default_view(repository: Path, add_demo: AddDemo):
+    add_demo(BLOCK)
+
+    result = CliRunner().invoke(app, ["render", "demo"])
+
+    assert result.exit_code == 0, result.output
+    images = {file.name for file in (repository / "build/demo/renders").glob("block.*.png")}
+    assert images == {f"block.{view}.png" for view in render.DEFAULT_VIEWS}
 
 
 def test_rendering_with_a_printer_name_draws_the_model_for_that_printer(repository: Path, add_demo: AddDemo):
@@ -183,14 +223,38 @@ def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged
     assert not any(name.startswith("compare.") for name in same.images)
 
 
-def test_parts_that_share_volume_get_no_assembly_renders(tmp_path: Path):
-    write_model(named_blocks("first", "second", distance=5), tmp_path / "head")
+def test_comparison_reports_a_part_that_is_scaled_evenly_as_changed(tmp_path: Path):
+    write_model(Model(parts=[Part("cube", Box(10, 10, 10))]), tmp_path / "base")
+    write_model(Model(parts=[Part("cube", Box(12, 12, 12))]), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS)
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert renders.overlaps == [("first", "second")]
-    assert {"first.iso.png", "second.top.png"} <= renders.images.keys()
-    assert not any(name.startswith("assembly.") for name in renders.images)
+    assert statuses(renders)["cube"] == render.Status.CHANGED
+
+
+def test_the_comparison_image_marks_changed_pixels_only_in_its_third_column(tmp_path: Path):
+    write_model(block_model(5), tmp_path / "base")
+    write_model(block_model(8), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
+
+    marks = (render.decode_png(renders.images["compare.block.png"]) == render.COMPARISON_MARK_COLOUR).all(axis=2)
+    cell_width = round(render.IMAGE_SIZE[0] * render.COMPARISON_SCALE)
+    lefts = [render.COMPARISON_VIEW_NAME_WIDTH + index * cell_width for index in range(len(render.COMPARISON_COLUMNS))]
+    assert [bool(marks[:, left : left + cell_width].any()) for left in lefts] == [False, False, True]
+
+
+def test_the_assembly_shows_a_part_and_its_inlay_in_their_own_colours_and_the_screw_in_another(tmp_path: Path):
+    block = Part("block", Box(20, 10, 5), inlays={"label": Pos(0, 0, 2.5) * Box(8, 4, 1)})
+    write_model(Model(parts=[block], hardware=[Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))]), tmp_path / "model")
+
+    scenes = render.load_scenes(tmp_path / "model")
+
+    part_colours = [body.colour for body in scenes.parts["block"].bodies]
+    *assembly_part_colours, screw_colour = [body.colour for body in scenes.assembly.bodies]
+    assert len(set(part_colours)) == 2
+    assert assembly_part_colours == part_colours
+    assert screw_colour not in part_colours
 
 
 def test_render_prints_one_overlap_notice_for_the_head_and_one_for_the_base(
@@ -234,12 +298,42 @@ def test_a_comparison_prints_only_the_table_to_stdout_and_the_file_names_to_stde
     result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
 
     assert result.exit_code == 0, result.output
-    lines = [line for line in result.stdout.splitlines() if line]
-    assert all(line.startswith("|") for line in lines)
-    assert {"block", "assembly"} <= {line.split("|")[1].strip() for line in lines}
+    assert all(line.startswith("|") for line in result.stdout.splitlines() if line)
+    assert table_statuses(result.stdout).keys() == {"block", "assembly"}
     written = {file.name for file in (root / "build/demo/renders").iterdir()}
     assert "compare.block.png" in written
     assert written <= {Path(line).name for line in result.stderr.splitlines()}
+
+
+def test_the_comparison_table_names_the_views_that_its_statuses_cover(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    _, project, base = demo_with_base
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5)))
+
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "top", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    assert set(re.findall(r"\w+", result.stdout)) & render.VIEWS.keys() == {"top"}
+
+
+def test_each_comparison_table_of_several_runs_has_a_heading_that_names_its_example(
+    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    _, project, base = sized_demo_with_base
+    small_block = Model(parts=[Part("block", Box(30, 10, 5))])
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=small_block))
+
+    result = CliRunner().invoke(app, ["render", "--all", "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    large, small = re.split(r"^#+ ", result.stdout, flags=re.MULTILINE)[1:]
+    assert "large" in large.splitlines()[0]
+    assert table_statuses(large)["block"] == render.Status.CHANGED
+    assert "small" in small.splitlines()[0]
+    assert table_statuses(small)["block"] == render.Status.UNCHANGED
 
 
 def test_a_private_project_cannot_be_compared_and_writes_nothing(
@@ -256,15 +350,6 @@ def test_a_private_project_cannot_be_compared_and_writes_nothing(
     assert not (repository / "build").exists()
 
 
-def test_parts_that_do_not_overlap_get_assembly_renders(tmp_path: Path):
-    write_model(named_blocks("first", "second", distance=20), tmp_path / "head")
-
-    renders = render.render_run(tmp_path / "head", VIEWS)
-
-    assert renders.overlaps == []
-    assert {"assembly.iso.png", "assembly.top.png"} <= renders.images.keys()
-
-
 def test_the_head_assembly_is_rendered_when_only_the_base_parts_share_volume(tmp_path: Path):
     write_model(named_blocks("first", "second", distance=5), tmp_path / "base")
     write_model(named_blocks("first", "second", distance=20), tmp_path / "head")
@@ -277,6 +362,15 @@ def test_the_head_assembly_is_rendered_when_only_the_base_parts_share_volume(tmp
     assembly = next(item for item in renders.comparisons if item.part == "assembly")
     assert assembly.status == render.Status.ADDED
     assert assembly.image in renders.images
+
+
+def test_the_base_assembly_is_not_compared_when_only_the_head_parts_share_volume(tmp_path: Path):
+    write_model(named_blocks("first", "second", distance=20), tmp_path / "base")
+    write_model(named_blocks("first", "second", distance=5), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders).keys() == {"first", "second"}
 
 
 def test_comparison_reports_parts_that_only_one_side_has(tmp_path: Path):
@@ -315,10 +409,8 @@ def test_render_rejects_an_unknown_view_and_an_empty_list_of_views(repository: P
 
 
 def test_base_checkout_holds_the_ref_and_is_removed_with_its_untracked_files(repository: Path):
-    git(repository, "init", "--quiet")
     (repository / "tracked.txt").write_text("base")
-    git(repository, "add", "--all")
-    git(repository, "commit", "--quiet", "--message", "base")
+    commit_repository(repository)
     git(repository, "tag", "base")
     (repository / "tracked.txt").write_text("head")
     git(repository, "commit", "--quiet", "--all", "--message", "head")
@@ -337,6 +429,29 @@ def test_base_checkout_holds_the_ref_and_is_removed_with_its_untracked_files(rep
     assert len(worktrees) == 1
 
 
+def test_base_checkout_keeps_the_record_of_a_worktree_whose_folder_is_moved_away(repository: Path):
+    root = repository.resolve()
+    commit_repository(root)
+    git(root, "worktree", "add", "--quiet", "--detach", str(root / "other"))
+    (root / "other").rename(root / "moved")
+
+    with render.base_checkout(root, "HEAD"):
+        pass
+
+    assert f"worktree {root / 'other'}" in git(root, "worktree", "list", "--porcelain").splitlines()
+
+
+def test_a_comparison_with_a_ref_that_does_not_exist_fails_and_writes_nothing(repository: Path, add_demo: AddDemo):
+    add_demo(BLOCK)
+    commit_repository(repository)
+
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "missing"])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert not (repository / "build").exists()
+
+
 def test_base_build_is_skipped_when_the_base_has_no_such_project(
     repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory
 ):
@@ -347,6 +462,47 @@ def test_base_build_is_skipped_when_the_base_has_no_such_project(
     assert render.build_base(root, base, get_project(root, "demo"), None, "main") is None
 
 
+def test_a_project_that_the_base_does_not_have_is_reported_as_added(
+    repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+):
+    add_demo(BLOCK)
+    base = tmp_path_factory.mktemp("base")
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    renders = {file.name for file in (repository / "build/demo/renders").iterdir()}
+    assert {"compare.block.png", "compare.assembly.png"} <= renders
+
+
+def test_base_build_is_skipped_when_the_project_in_the_same_folder_has_another_name(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = demo_with_base
+    settings_file = base / "projects/demo/project.toml"
+    settings_file.write_text(settings_file.read_text().replace('name = "demo"', 'name = "earlier-demo"'))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5)))
+
+    assert render.build_base(root, base, project, None, "main") is None
+
+
+@pytest.mark.parametrize("settings", ['name = "demo"\nunknown_field = 1\n', "name = \n", "name = 1\n"])
+def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, settings: str
+):
+    root, project, base = demo_with_base
+    (base / "projects/demo/project.toml").write_text(settings)
+    commands: list[list[str]] = []
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
+
+    with pytest.raises(WorkshopError):
+        render.build_base(root, base, project, None, "main")
+
+    assert len(commands) == 1
+
+
 def test_base_build_is_skipped_when_the_base_lacks_the_config_file(demo_with_base: tuple[Path, Project, Path]):
     root, project, base = demo_with_base
     config = project.folder / "examples/new.toml"
@@ -354,6 +510,46 @@ def test_base_build_is_skipped_when_the_base_lacks_the_config_file(demo_with_bas
     config.write_text("width = 30\n")
 
     assert render.build_base(root, base, project, config, "main") is None
+
+
+def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_file(
+    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = sized_demo_with_base
+    config = "projects/demo/examples/small.toml"
+    commands: list[list[str]] = []
+    fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake)
+
+    result = CliRunner().invoke(app, ["render", "demo", "--config", config, "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    assert (root / "build/demo/small/renders/block.iso.png").is_file()
+    assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
+    [command] = commands
+    assert command[command.index("--config") + 1] == str(base / config)
+
+
+def test_both_sides_of_a_comparison_are_built_with_the_same_config_file_from_outside_the_repository(
+    sized_demo_with_base: tuple[Path, Project, Path],
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    _, project, base = sized_demo_with_base
+    config = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
+    config.write_text("width = 30\n")
+    commands: list[list[str]] = []
+    fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake)
+
+    result = CliRunner().invoke(app, ["render", "demo", "--config", str(config), "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
+    [command] = commands
+    assert command[command.index("--config") + 1] == str(config)
 
 
 def test_base_build_fails_when_it_writes_no_assembly(
@@ -377,18 +573,6 @@ def test_base_build_that_exits_1_but_wrote_its_files_is_used(
     assert folder == output_folder(base, project, None)
 
 
-def test_head_steps_use_the_printer_that_is_named_instead_of_the_local_settings(
-    repository: Path, add_demo: AddDemo, tmp_path: Path
-):
-    add_demo(PRINTER_SIZED_BLOCK)
-    write_wide_printer(repository)
-    project = get_project(repository.resolve(), "demo")
-
-    render.write_head_steps(repository.resolve(), project, None, tmp_path, "wide")
-
-    assert pytest.approx(300) == import_step(tmp_path / "block.step").bounding_box().size.X
-
-
 @pytest.mark.parametrize("takes_printer", [True, False])
 def test_the_printer_goes_to_the_base_build_only_when_it_takes_the_option(
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, takes_printer: bool
@@ -407,3 +591,74 @@ def test_the_printer_goes_to_the_base_build_only_when_it_takes_the_option(
         assert command[-2:] == ["--printer", "wide"]
     else:
         assert "--printer" not in command
+
+
+def test_a_comparison_with_a_named_printer_draws_the_head_for_that_printer(
+    repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+):
+    add_demo(PRINTER_SIZED_BLOCK)
+    root, project, base = copy_demo_to_base(repository, tmp_path_factory)
+    write_wide_printer(root)
+    wide_block = Model(parts=[Part("block", Box(300, 10, 5))])
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=wide_block, takes_printer=True))
+
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main", "--printer", "wide"])
+
+    assert result.exit_code == 0, result.output
+    assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
+
+
+def test_commands_in_the_base_do_not_get_the_python_environment_of_the_working_tree(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = demo_with_base
+    write_wide_printer(root)
+    monkeypatch.setenv("VIRTUAL_ENV", "/working-tree/.venv")
+    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", "/working-tree/.venv")
+    monkeypatch.setenv("UNRELATED", "kept")
+    commands: list[list[str]] = []
+    environments: list[dict[str, str]] = []
+    fake = fake_build_process(
+        project, model=block_model(5), takes_printer=True, commands=commands, environments=environments
+    )
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake)
+
+    list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
+
+    assert [command[-1] == "--help" for command in commands] == [True, False]
+    for environment in environments:
+        assert environment["UNRELATED"] == "kept"
+        assert not {"VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT"} & environment.keys()
+
+
+@pytest.mark.parametrize("variable", ["FORCE_COLOR", "PY_COLORS", "GITHUB_ACTIONS"])
+def test_the_printer_option_of_the_base_is_found_when_colour_is_forced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str
+):
+    def run_help(command: list[str], **options: Any) -> "subprocess.CompletedProcess[str]":
+        """Runs the command line of the test environment, because uv would sync an environment in the base."""
+        arguments = command[command.index("workshop") + 1 :]
+        return subprocess.run([sys.executable, "-c", "from workshop.cli import app; app()", *arguments], **options)
+
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setenv(variable, "1")
+    monkeypatch.setattr(render, "subprocess", SimpleNamespace(run=run_help))
+
+    assert render.base_takes_printer(tmp_path) is True
+
+
+@pytest.mark.parametrize("settings_folder", [".", "projects/demo"])
+def test_the_base_build_gets_the_printer_of_the_untracked_local_settings(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, settings_folder: str
+):
+    root, project, base = demo_with_base
+    write_wide_printer(root)
+    shutil.copytree(root / "printers", base / "printers")
+    (root / settings_folder / "settings.local.toml").write_text('printer = "wide"\n')
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5)))
+
+    render.build_base(root, base, project, None, "main")
+
+    assert printer_for(base, base / "projects/demo").plate.width == 300

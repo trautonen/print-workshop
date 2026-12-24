@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -60,14 +61,12 @@ AMBIENT_LIGHT = 0.35
 # Each light is (position, intensity) in camera coordinates, aimed at the focal point, so that every view is lit alike.
 LIGHTS = (((-1.0, 1.0, 1.0), 0.75), ((1.0, 0.3, 1.0), 0.3))
 
-type Vector = tuple[float, float, float]
-
 
 @dataclass(frozen=True)
 class View:
-    direction: Vector
+    direction: tuple[float, float, float]
     """From the centre of the model to the camera."""
-    up: Vector
+    up: tuple[float, float, float]
 
 
 VIEWS = {
@@ -81,8 +80,8 @@ VIEWS = {
 DEFAULT_VIEWS = ("iso", "iso_under", "front", "top")
 
 COMPARISON_SCALE = 0.5  # Of the renders in a comparison image.
-COMPARISON_LABEL_SIZE = 28
-COMPARISON_LABEL_WIDTH = 170
+COMPARISON_FONT_SIZE = 28
+COMPARISON_VIEW_NAME_WIDTH = 170
 COMPARISON_HEADER_HEIGHT = 50
 COMPARISON_COLUMNS = ("base", "head", "changed")
 COMPARISON_FADE = 0.35  # How much of the head's colour stays in the third column.
@@ -163,7 +162,7 @@ class Comparison:
     part: str
     status: Status
     image: str | None
-    """The file name of the comparison image, for a part that changed or was added."""
+    """The file name of the comparison image, for a part or the assembly that changed or was added."""
 
 
 @dataclass(frozen=True)
@@ -175,6 +174,14 @@ class RunRenders:
     """The pairs of parts that share volume. The assembly is not rendered then."""
     base_overlaps: list[PartPair]
     """The pairs of parts of the base that share volume. The assembly of the base is not compared then."""
+
+
+@dataclass(frozen=True)
+class RunReport:
+    project: Project
+    config: Path | None
+    files: list[Path]
+    renders: RunRenders
 
 
 def egl_problem() -> str | None:
@@ -391,12 +398,12 @@ def compare_image(rows: Sequence[tuple[str, bytes | None, bytes]]) -> bytes:
     """The comparison sheet as a PNG file, with one row per view: the base, the head, and the changed pixels."""
     cell_width = round(IMAGE_SIZE[0] * COMPARISON_SCALE)
     cell_height = round(IMAGE_SIZE[1] * COMPARISON_SCALE)
-    width = COMPARISON_LABEL_WIDTH + len(COMPARISON_COLUMNS) * cell_width
+    width = COMPARISON_VIEW_NAME_WIDTH + len(COMPARISON_COLUMNS) * cell_width
     sheet = Image.new("RGB", (width, COMPARISON_HEADER_HEIGHT + len(rows) * cell_height), BACKGROUND_COLOUR)
     draw = ImageDraw.Draw(sheet)
-    font = ImageFont.truetype(str(FONT_PATH), COMPARISON_LABEL_SIZE)
+    font = ImageFont.truetype(str(FONT_PATH), COMPARISON_FONT_SIZE)
     for column, title in enumerate(COMPARISON_COLUMNS):
-        draw.text((COMPARISON_LABEL_WIDTH + column * cell_width + 10, 8), title, fill="black", font=font)
+        draw.text((COMPARISON_VIEW_NAME_WIDTH + column * cell_width + 10, 8), title, fill="black", font=font)
     for row, (view, base_content, head_content) in enumerate(rows):
         head_pixels = decode_png(head_content)
         base_pixels = np.full_like(head_pixels, 255) if base_content is None else decode_png(base_content)
@@ -404,7 +411,7 @@ def compare_image(rows: Sequence[tuple[str, bytes | None, bytes]]) -> bytes:
         draw.text((10, top + 8), view, fill="black", font=font)
         for column, pixels in enumerate((base_pixels, head_pixels, changed_pixels(base_pixels, head_pixels))):
             cell = Image.fromarray(pixels).resize((cell_width, cell_height), Image.Resampling.LANCZOS)
-            sheet.paste(cell, (COMPARISON_LABEL_WIDTH + column * cell_width, top))
+            sheet.paste(cell, (COMPARISON_VIEW_NAME_WIDTH + column * cell_width, top))
     return encode_png(np.asarray(sheet, dtype=np.uint8))
 
 
@@ -416,9 +423,9 @@ def changed_pixels(base: NDArray[np.uint8], head: NDArray[np.uint8]) -> NDArray[
     return faded
 
 
-def markdown_table(comparisons: Sequence[Comparison]) -> str:
-    """The table for the Renders section of a pull request."""
-    lines = ["| Part | Status | Comparison |", "| --- | --- | --- |"]
+def markdown_table(comparisons: Sequence[Comparison], views: Sequence[str]) -> str:
+    """The table for the Renders section of a pull request. It names the views that the statuses cover."""
+    lines = [f"| Part | Status in {', '.join(views)} | Comparison |", "| --- | --- | --- |"]
     lines += [f"| {item.part} | {item.status} | {item.image or '-'} |" for item in comparisons]
     return "\n".join(lines)
 
@@ -463,7 +470,6 @@ def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
                 capture_output=True,
                 check=False,
             )
-            subprocess.run(["git", "-C", str(repository), "worktree", "prune"], capture_output=True, check=False)
 
 
 def base_environment() -> dict[str, str]:
@@ -476,12 +482,25 @@ def base_takes_printer(base: Path) -> bool:
     completed = subprocess.run(
         ["uv", "run", "--no-dev", "workshop", "build", "--help"],
         cwd=base,
-        env=base_environment(),
+        # A forced colour setting puts escape codes inside the option names, except on a dumb terminal.
+        env=base_environment() | {"TERM": "dumb"},
         capture_output=True,
         text=True,
         check=False,
     )
     return completed.returncode == 0 and "--printer" in completed.stdout
+
+
+def has_another_name(settings_file: Path, name: str) -> bool:
+    """Whether the settings file gives its project another name than `name`.
+
+    A file without a readable name does not count, because only the base's own build can judge its settings.
+    """
+    try:
+        base_name = tomllib.loads(settings_file.read_text(encoding="utf-8")).get("name")
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return False
+    return isinstance(base_name, str) and base_name != name
 
 
 def build_base(
@@ -494,11 +513,12 @@ def build_base(
 ) -> Path | None:
     """Builds the project in the base checkout with the base's own code and returns its output folder.
 
-    Passes `base_printer_name` to the build when it is given. Returns None when the base has no such project, and when a
-    config file of the repository has no counterpart in the base.
+    Passes `base_printer_name` to the build when it is given. Returns None when the base has no project in the same
+    folder or gives it another name, and when a config file of the repository has no counterpart in the base.
     """
     project_folder = project.folder.relative_to(repository)
-    if not (base / project_folder / SETTINGS_FILE).is_file():
+    base_settings_file = base / project_folder / SETTINGS_FILE
+    if not base_settings_file.is_file() or has_another_name(base_settings_file, project.settings.name):
         return None
     base_config = None
     if config is not None:
@@ -529,40 +549,30 @@ def build_base(
     return folder
 
 
-@dataclass(frozen=True)
-class RunReport:
-    project: Project
-    config: Path | None
-    files: list[Path]
-    comparisons: list[Comparison]
-    overlaps: list[PartPair]
-    base_overlaps: list[PartPair]
-
-
 def render_runs(
     repository: Path,
     runs: Sequence[Run],
     views: Sequence[str],
-    against: str | None,
+    ref: str | None,
     printer_name: str | None,
 ) -> Iterator[RunReport]:
-    """Renders each run into the `renders` folder of its output folder, and compares with `against` when given.
+    """Renders each run into the `renders` folder of its output folder, and compares with `ref` when given.
 
     The `printer_name` overrides the local settings in the working tree. The base build gets it too when its
     `build` command has the option.
     """
-    if against is None:
+    if ref is None:
         yield from render_each(repository, runs, views, None, None, printer_name, None)
         return
     for project, _ in runs:
         if project.is_private:
             raise WorkshopError(
-                f"project {project.settings.name}: it is private, and a checkout of {against} has no private/ folder. "
+                f"project {project.settings.name}: it is private, and a checkout of {ref} has no private/ folder. "
                 "Render it without --against"
             )
-    with base_checkout(repository, against) as base:
+    with base_checkout(repository, ref) as base:
         base_printer_name = printer_name if printer_name is not None and base_takes_printer(base) else None
-        yield from render_each(repository, runs, views, base, against, printer_name, base_printer_name)
+        yield from render_each(repository, runs, views, base, ref, printer_name, base_printer_name)
 
 
 def render_each(
@@ -587,4 +597,4 @@ def render_each(
                     base_folder.mkdir()
             renders = render_run(head_folder, views, base_folder)
         files = write_renders(output_folder(repository, project, config) / RENDERS_FOLDER, renders.images)
-        yield RunReport(project, config, files, renders.comparisons, renders.overlaps, renders.base_overlaps)
+        yield RunReport(project, config, files, renders)
