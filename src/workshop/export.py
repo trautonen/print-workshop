@@ -61,10 +61,13 @@ def part_shapes(part: Part) -> list[Shape]:
 
 
 def labelled(shape: Shape, label: str) -> Shape:
-    """A copy, so that the project's own shape keeps its label and its place in any assembly."""
-    result = copy.copy(shape)
-    result.label = label
-    return result
+    """A deep copy with the label, so that the project's own shape keeps its label and its place in any assembly.
+
+    A STEP file stores one name per underlying shape, so copies that share it would all get the last name.
+    """
+    labelled_shape = copy.deepcopy(shape)
+    labelled_shape.label = label
+    return labelled_shape
 
 
 def write_step(shapes: Sequence[Shape], label: str, path: Path) -> None:

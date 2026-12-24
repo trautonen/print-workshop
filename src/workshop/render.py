@@ -231,7 +231,7 @@ def union(first: Bounds, second: Bounds) -> Bounds:
 
 
 def load_scenes(folder: Path) -> Scenes:
-    """The scenes in the STEP files that `workshop build` writes. Parts are shown as modelled, not as printed."""
+    """The scenes in the STEP files in the folder. Parts are shown as modelled, not as printed."""
     parts: dict[str, Scene] = {}
     for file in sorted(folder.glob("*.step")):
         if file.stem != ASSEMBLY_NAME:
@@ -239,27 +239,29 @@ def load_scenes(folder: Path) -> Scenes:
     assembly_file = folder / f"{ASSEMBLY_NAME}.step"
     if not assembly_file.is_file():
         return Scenes(parts, None)
-    # The assembly lists each part followed by its inlays, then the hardware.
-    inlay_counts = {name: len(scene.bodies) - 1 for name, scene in parts.items()}
+    # The assembly lists each part followed by its inlays, then the hardware. Hardware may share a name with a part, so
+    # only the first body with that name is the part.
+    body_counts = {name: len(scene.bodies) for name, scene in parts.items()}
     children = import_children(assembly_file)
     bodies: list[Body] = []
     index = 0
     while index < len(children):
-        label = children[index].label
-        if label in inlay_counts:
-            end = index + 1 + inlay_counts[label]
-            bodies += part_bodies(children[index:end])
-            index = end
-        else:
+        body_count = body_counts.pop(children[index].label, None)
+        if body_count is None:
             bodies.append(Body(children[index], mesh_shape(children[index]), HARDWARE_COLOUR))
             index += 1
+        else:
+            bodies += part_bodies(children[index : index + body_count])
+            index += body_count
     return Scenes(parts, Scene(bodies))
 
 
 def import_children(file: Path) -> list[Shape]:
     children = list(import_step(file).children)
     if not children:
-        raise WorkshopError(f"STEP file {file.name}: it holds no shapes. Run `workshop build` again to write it")
+        raise WorkshopError(
+            f"STEP file {file.name}: it holds no shapes. Check the shapes that the project's build function returns"
+        )
     return children
 
 
@@ -444,12 +446,12 @@ def write_model_steps(model: Model, folder: Path) -> None:
 
 
 def run_git(repository: Path, *arguments: str) -> str:
-    completed = subprocess.run(["git", "-C", str(repository), *arguments], capture_output=True, text=True, check=False)
-    if completed.returncode:
+    process = subprocess.run(["git", "-C", str(repository), *arguments], capture_output=True, text=True, check=False)
+    if process.returncode:
         raise WorkshopError(
-            f"git {arguments[0]}: {completed.stderr.strip()}. Check that the ref given to --against exists"
+            f"git {arguments[0]}: {process.stderr.strip()}. Check that the ref given to --against exists"
         )
-    return completed.stdout.strip()
+    return process.stdout.strip()
 
 
 @contextmanager
@@ -477,7 +479,7 @@ def base_environment() -> dict[str, str]:
 
 def base_takes_printer(base: Path) -> bool:
     """Whether the `build` command of the base checkout has the `--printer` option, which refs from before it lack."""
-    completed = subprocess.run(
+    process = subprocess.run(
         ["uv", "run", "--no-dev", "workshop", "build", "--help"],
         cwd=base,
         # A forced colour setting puts escape codes inside the option names, except on a dumb terminal.
@@ -486,7 +488,7 @@ def base_takes_printer(base: Path) -> bool:
         text=True,
         check=False,
     )
-    return completed.returncode == 0 and "--printer" in completed.stdout
+    return process.returncode == 0 and "--printer" in process.stdout
 
 
 def readable_base_settings(settings_file: Path) -> dict[str, object] | None:
@@ -570,14 +572,14 @@ def build_base(
     base_printers.mkdir(exist_ok=True)
     for name in set(printer_names(repository)) - set(printer_names(base)):
         shutil.copyfile(repository / PRINTERS_FOLDER / f"{name}.toml", base_printers / f"{name}.toml")
-    completed = subprocess.run(command, cwd=base, env=base_environment(), capture_output=True, text=True, check=False)
+    process = subprocess.run(command, cwd=base, env=base_environment(), capture_output=True, text=True, check=False)
     folder = output_folder(base, project, base_config)
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
     if not (folder / f"{ASSEMBLY_NAME}.step").is_file():
         raise WorkshopError(
             f"project {project.settings.name}: the build at {ref} failed. "
-            f"Fix the build at that ref or give another ref to --against:\n{completed.stderr.strip()}"
+            f"Fix the build at that ref or give another ref to --against:\n{process.stderr.strip()}"
         )
     return folder
 

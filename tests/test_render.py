@@ -60,6 +60,10 @@ def load_vtk_modules(tmp_path_factory: pytest.TempPathFactory) -> None:
     render.render_run(folder, ["iso"])
 
 
+def run(*arguments: str):
+    return CliRunner().invoke(app, list(arguments))
+
+
 def write_model(model: Model, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     render.write_model_steps(model, folder)
@@ -94,10 +98,10 @@ def named_blocks(*names: str, distance: float = 20) -> Model:
 
 def git(folder: Path, *arguments: str) -> str:
     identity = ["-c", "user.name=test", "-c", "user.email=test@localhost", "-c", "commit.gpgsign=false"]
-    completed = subprocess.run(
+    process = subprocess.run(
         ["git", "-C", str(folder), *identity, *arguments], capture_output=True, text=True, check=True
     )
-    return completed.stdout.strip()
+    return process.stdout.strip()
 
 
 def worktrees(repository: Path) -> list[str]:
@@ -191,25 +195,26 @@ def test_rendering_twice_gives_identical_files_and_keeps_other_files(repository:
     renders = repository / "build/demo/renders"
     arguments = ["render", "demo", "--views", ",".join(VIEWS)]
 
-    first = CliRunner().invoke(app, arguments)
+    first = run(*arguments)
     assert first.exit_code == 0, first.output
     renders.joinpath("notes.txt").write_text("kept")
     files = {file.name: file.read_bytes() for file in renders.iterdir()}
-    second = CliRunner().invoke(app, arguments)
+    second = run(*arguments)
 
     assert second.exit_code == 0, second.output
     assert {"block.iso.png", "assembly.top.png", "renders.json"} <= files.keys()
     assert {file.name: file.read_bytes() for file in renders.iterdir()} == files
 
 
-def test_render_without_views_writes_an_image_of_the_part_for_each_default_view(repository: Path, add_demo: AddDemo):
+def test_render_without_views_writes_a_different_image_for_each_default_view(repository: Path, add_demo: AddDemo):
     add_demo(BLOCK)
 
-    result = CliRunner().invoke(app, ["render", "demo"])
+    result = run("render", "demo")
 
     assert result.exit_code == 0, result.output
-    images = {file.name for file in (repository / "build/demo/renders").glob("block.*.png")}
-    assert images == {f"block.{view}.png" for view in render.DEFAULT_VIEWS}
+    images = {file.name: file.read_bytes() for file in (repository / "build/demo/renders").glob("block.*.png")}
+    assert images.keys() == {f"block.{view}.png" for view in render.DEFAULT_VIEWS}
+    assert len(set(images.values())) == len(images)
 
 
 def test_rendering_with_a_printer_name_draws_the_model_for_that_printer(repository: Path, add_demo: AddDemo):
@@ -217,10 +222,10 @@ def test_rendering_with_a_printer_name_draws_the_model_for_that_printer(reposito
     write_wide_printer(repository)
     image = repository / "build/demo/renders/block.top.png"
 
-    local = CliRunner().invoke(app, ["render", "demo", "--views", "top"])
+    local = run("render", "demo", "--views", "top")
     assert local.exit_code == 0, local.output
     local_image = image.read_bytes()
-    wide = CliRunner().invoke(app, ["render", "demo", "--views", "top", "--printer", "wide"])
+    wide = run("render", "demo", "--views", "top", "--printer", "wide")
 
     assert wide.exit_code == 0, wide.output
     assert image.read_bytes() != local_image
@@ -240,9 +245,10 @@ def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged
     assert not any(name.startswith("compare.") for name in same.images)
 
 
-def test_comparison_reports_a_part_that_is_scaled_evenly_as_changed(tmp_path: Path):
-    write_model(Model(parts=[Part("cube", Box(10, 10, 10))]), tmp_path / "base")
-    write_model(Model(parts=[Part("cube", Box(12, 12, 12))]), tmp_path / "head")
+@pytest.mark.parametrize(("base_size", "head_size"), [(10, 12), (12, 10)])
+def test_comparison_reports_a_part_that_is_scaled_evenly_as_changed(tmp_path: Path, base_size: float, head_size: float):
+    write_model(Model(parts=[Part("cube", Box(base_size, base_size, base_size))]), tmp_path / "base")
+    write_model(Model(parts=[Part("cube", Box(head_size, head_size, head_size))]), tmp_path / "head")
 
     renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
@@ -261,16 +267,45 @@ def test_the_comparison_image_marks_changed_pixels_only_in_its_third_column(tmp_
     assert [bool(marks[:, left : left + cell_width].any()) for left in lefts] == [False, False, True]
 
 
-def test_the_assembly_shows_a_part_and_its_inlay_in_their_own_colours_and_the_screw_in_another(tmp_path: Path):
-    block = Part("block", Box(20, 10, 5), inlays={"label": Pos(0, 0, 2.5) * Box(8, 4, 1)})
+def test_the_assembly_shows_a_part_and_its_two_inlays_in_their_own_colours_and_the_screw_in_another(tmp_path: Path):
+    inlays = {"left": Pos(-6, 0, 2.5) * Box(4, 4, 1), "right": Pos(6, 0, 2.5) * Box(4, 4, 1)}
+    block = Part("block", Box(20, 10, 5), inlays=inlays)
     write_model(Model(parts=[block], hardware=[Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))]), tmp_path / "model")
 
     scenes = render.load_scenes(tmp_path / "model")
 
     part_colours = [body.colour for body in scenes.parts["block"].bodies]
     *assembly_part_colours, screw_colour = [body.colour for body in scenes.assembly.bodies]
-    assert len(set(part_colours)) == 2
+    assert len(set(part_colours)) == 3
     assert assembly_part_colours == part_colours
+    assert screw_colour not in part_colours
+
+
+def test_the_assembly_shows_bodies_made_from_one_shape_object_in_their_own_colours(tmp_path: Path):
+    box = Box(10, 10, 10)
+    first = Part("first", box, inlays={"label": Pos(0, 0, 5) * Box(4, 4, 1)})
+    second = Part("second", Pos(20, 0, 0) * box)
+    write_model(Model(parts=[first, second], hardware=[Hardware("card", Pos(40, 0, 0) * box)]), tmp_path / "model")
+
+    scenes = render.load_scenes(tmp_path / "model")
+
+    part_colours = [body.colour for name in ("first", "second") for body in scenes.parts[name].bodies]
+    *assembly_part_colours, card_colour = [body.colour for body in scenes.assembly.bodies]
+    assert assembly_part_colours == part_colours
+    assert card_colour not in part_colours
+
+
+def test_the_assembly_shows_hardware_named_like_a_part_in_the_colour_of_hardware(tmp_path: Path):
+    hinge = Part("hinge", Box(10, 10, 10), inlays={"label": Pos(0, 0, 5) * Box(4, 4, 1)})
+    hardware = [Hardware("hinge", Pos(20, 0, 0) * Box(5, 5, 5)), Hardware("screw", Pos(40, 0, 0) * Cylinder(1, 8))]
+    write_model(Model(parts=[hinge], hardware=hardware), tmp_path / "model")
+
+    scenes = render.load_scenes(tmp_path / "model")
+
+    part_colours = [body.colour for body in scenes.parts["hinge"].bodies]
+    *assembly_part_colours, hinge_colour, screw_colour = [body.colour for body in scenes.assembly.bodies]
+    assert assembly_part_colours == part_colours
+    assert hinge_colour not in part_colours
     assert screw_colour not in part_colours
 
 
@@ -293,8 +328,8 @@ def test_render_prints_one_overlap_notice_for_the_head_and_one_for_the_base(
         named = [part_name.findall(line) for line in stderr.splitlines()]
         return [list(batched(parts, 2, strict=True)) for parts in named if len(parts) > 1]
 
-    alone = CliRunner().invoke(app, ["render", "demo", "--views", "iso"])
-    compared = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+    alone = run("render", "demo", "--views", "iso")
+    compared = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert alone.exit_code == 0, alone.output
     assert overlap_notices(alone.stderr) == [head_pairs]
@@ -312,7 +347,7 @@ def test_a_comparison_prints_only_the_table_to_stdout_and_the_file_names_to_stde
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(8)))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert all(line.startswith("|") for line in result.stdout.splitlines() if line)
@@ -330,7 +365,7 @@ def test_the_comparison_table_names_the_views_that_its_statuses_cover(
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5)))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "top", "--against", "main"])
+    result = run("render", "demo", "--views", "top", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert set(re.findall(r"\w+", result.stdout)) & render.VIEWS.keys() == {"top"}
@@ -344,7 +379,7 @@ def test_each_comparison_table_of_several_runs_has_a_heading_that_names_its_exam
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=small_block))
 
-    result = CliRunner().invoke(app, ["render", "--all", "--views", "iso", "--against", "main"])
+    result = run("render", "--all", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     large, small = re.split(r"^#+ ", result.stdout, flags=re.MULTILINE)[1:]
@@ -361,7 +396,7 @@ def test_a_private_project_cannot_be_compared_and_writes_nothing(
     base = tmp_path_factory.mktemp("base")
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
@@ -380,6 +415,28 @@ def test_the_head_assembly_is_rendered_when_only_the_base_parts_share_volume(tmp
     assembly = next(item for item in renders.comparisons if item.part == "assembly")
     assert assembly.status == render.Status.ADDED
     assert assembly.image in renders.images
+
+
+def test_the_assembly_is_rendered_when_a_part_sits_inside_the_cavity_of_another(tmp_path: Path):
+    cavity = Pos(0, 0, 1) * Box(16, 16, 18)
+    parts = [Part("body", Box(20, 20, 20) - cavity), Part("insert", Box(10, 10, 10))]
+    write_model(Model(parts=parts), tmp_path / "model")
+
+    renders = render.render_run(tmp_path / "model", ["iso"])
+
+    assert renders.overlaps == []
+    assert "assembly.iso.png" in renders.images
+
+
+def test_the_assembly_is_not_rendered_when_only_an_inlay_of_a_part_shares_volume_with_another(tmp_path: Path):
+    first = Part("first", Box(10, 10, 10), inlays={"label": Pos(6, 0, 0) * Box(4, 4, 4)})
+    second = Part("second", Pos(11, 0, 0) * Box(10, 10, 10))
+    write_model(Model(parts=[first, second]), tmp_path / "model")
+
+    renders = render.render_run(tmp_path / "model", ["iso"])
+
+    assert renders.overlaps == [("first", "second")]
+    assert renders.images.keys() == {"first.iso.png", "second.iso.png"}
 
 
 def test_the_base_assembly_is_not_compared_when_only_the_head_parts_share_volume(tmp_path: Path):
@@ -409,7 +466,7 @@ def test_comparison_reports_parts_that_only_one_side_has(tmp_path: Path):
 def test_render_rejects_an_unknown_view_and_an_empty_list_of_views(repository: Path, add_demo: AddDemo, views: str):
     add_demo(BLOCK)
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", views])
+    result = run("render", "demo", "--views", views)
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
@@ -459,7 +516,7 @@ def test_a_comparison_with_a_ref_that_does_not_exist_fails_and_writes_nothing(re
     add_demo(BLOCK)
     commit_repository(repository)
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "missing"])
+    result = run("render", "demo", "--views", "iso", "--against", "missing")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
@@ -473,7 +530,7 @@ def test_a_project_that_the_base_does_not_have_is_reported_as_added(
     base = tmp_path_factory.mktemp("base")
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
@@ -493,7 +550,7 @@ def test_a_project_with_another_name_in_the_base_is_reported_as_added_with_a_not
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
@@ -512,7 +569,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_adde
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
@@ -538,7 +595,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--config", str(config), "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--config", str(config), "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
@@ -567,7 +624,7 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
@@ -585,7 +642,7 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build_
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--config", config, "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--config", config, "--views", "iso", "--against", "main")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
@@ -604,7 +661,7 @@ def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_noti
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--config", config, "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--config", config, "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
@@ -623,7 +680,7 @@ def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake)
 
-    result = CliRunner().invoke(app, ["render", "demo", "--config", config, "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--config", config, "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert (root / "build/demo/small/renders/block.iso.png").is_file()
@@ -645,7 +702,7 @@ def test_both_sides_of_a_comparison_are_built_with_the_same_config_file_from_out
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake)
 
-    result = CliRunner().invoke(app, ["render", "demo", "--config", str(config), "--views", "iso", "--against", "main"])
+    result = run("render", "demo", "--config", str(config), "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
@@ -704,7 +761,7 @@ def test_a_comparison_with_a_named_printer_draws_the_head_for_that_printer(
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=wide_block, takes_printer=True))
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main", "--printer", "wide"])
+    result = run("render", "demo", "--views", "iso", "--against", "main", "--printer", "wide")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
@@ -775,7 +832,7 @@ def test_the_base_build_finds_a_printer_that_only_the_working_tree_has(
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake)
 
-    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main", "--printer", "wide"])
+    result = run("render", "demo", "--views", "iso", "--against", "main", "--printer", "wide")
 
     assert result.exit_code == 0, result.output
     assert [printer.plate.width for printer in printers] == [300]
