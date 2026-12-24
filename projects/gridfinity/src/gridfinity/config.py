@@ -42,7 +42,9 @@ class BaseplateConfig(BaseModel):
     def check_area(self) -> Self:
         smallest = CELL_SIZE + self.clearance
         if min(self.area) < smallest:
-            raise ValueError(f"area must be at least {smallest:g} mm on each side, for one cell and the clearance")
+            raise ValueError(
+                f"area has no room for one cell and the clearance. Make area at least {smallest:g} mm on each side"
+            )
         return self
 
     @model_validator(mode="after")
@@ -72,7 +74,7 @@ class BoxConfig(BaseModel):
     @model_validator(mode="after")
     def check_label(self) -> Self:
         if self.label is not None and self.label_shelf is False:
-            raise ValueError("a label needs a shelf. Remove label or label_shelf = false")
+            raise ValueError("a label needs a shelf. Remove label or set label_shelf = true")
         return self
 
 

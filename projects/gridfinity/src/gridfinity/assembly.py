@@ -35,21 +35,17 @@ def build(config: GridfinityConfig, printer: Printer) -> Model:
         Part(f"tile_{number}", build_tile(baseplate, tile))
         for number, tile in enumerate(plate_tiles(baseplate.grid, printer), start=1)
     ]
-    boxes = [box_part(number, shape, baseplate.magnets) for number, shape in enumerate(shapes, start=1)]
-    labels = [
-        label_part(number, shape, shape.label)
-        for number, shape in enumerate(shapes, start=1)
-        if shape.holds_insert and shape.label
-    ]
+    boxes = [box_part(shape, baseplate.magnets) for shape in shapes]
+    labels = [label_part(shape, shape.label) for shape in shapes if shape.holds_insert and shape.label]
     return Model(parts=[*tiles, *boxes, *labels])
 
 
-def box_part(number: int, shape: BoxShape, magnets: Magnets) -> Part:
+def box_part(shape: BoxShape, magnets: Magnets) -> Part:
     filament = shape.filament
     tag = filament_tag(filament)
     body, text = build_box(shape, magnets)
     return Part(
-        f"box_{number}_{filament}",
+        f"box_{shape.number}_{filament}",
         body,
         inlays={} if text is None else {f"text {tag}": text},
         title=f"{shape.name} {tag}",
@@ -59,14 +55,14 @@ def box_part(number: int, shape: BoxShape, magnets: Magnets) -> Part:
     )
 
 
-def label_part(number: int, shape: BoxShape, label: str) -> Part:
+def label_part(shape: BoxShape, label: str) -> Part:
     """The label insert of a box, with its face on z = 0. It prints face down."""
     filament = shape.label_filament
     tag = filament_tag(filament)
     body, text = build_label(shape, label)
     to_origin = Pos(0, -(shape.shelf_front_y + shape.label_back_y) / 2, -shape.shelf_top_z)
     return Part(
-        f"label_{number}_{filament}",
+        f"label_{shape.number}_{filament}",
         to_origin * body,
         print_rotation=(0, 180, 0),
         inlays={f"text {tag}": to_origin * text},

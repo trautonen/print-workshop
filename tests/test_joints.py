@@ -1,3 +1,4 @@
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -171,7 +172,7 @@ def test_reports_a_screw_that_runs_into_plastic(joint: Joint):
 def test_reports_screws_that_run_into_each_other(joint: Joint, wood_joint: Joint):
     crossing = replace(wood_joint, name="side", at=Location((-10, 0, 7), (0, 90, 0)))
     blocks = [Part("lid", LID), Part("body", BODY)]
-    assert "corner: problem: the screw runs into the side screw" in problems(Model(blocks, joints=[joint, crossing]))
+    assert re.search(r"corner.*side", problems(Model(blocks, joints=[joint, crossing])))
 
 
 def test_reports_a_screw_that_runs_into_a_device(joint: Joint):
@@ -181,7 +182,7 @@ def test_reports_a_screw_that_runs_into_a_device(joint: Joint):
 
 def test_reports_a_nut_that_cannot_be_pushed_in(joint: Joint):
     wide_body = Pos(0, 0, 15) * Box(100, 100, 10)
-    assert "the nut can't be pushed in, body is in the way" in problems(model(joint, body=wide_body))
+    assert re.search(r"nut.*pushed.*body", problems(model(joint, body=wide_body)))
     assert joint.nut_trap is not None
     assert problems(model(replace(joint, nut_trap=replace(joint.nut_trap, slot_length=60)), body=wide_body)) == ""
 
@@ -201,12 +202,12 @@ def test_reports_a_tip_that_comes_out(joint: Joint, hardware: Catalogue):
 def test_needs_plastic_around_the_hole(joint: Joint, wall: float, is_enough: bool):
     hole_radius = 1.7
     lid = Pos(0, 10 - hole_radius - wall, 5) * Box(20, 20, 10)
-    assert ("around the hole in lid" not in problems(model(joint, lid=lid))) == is_enough
+    assert ("hole in lid" not in problems(model(joint, lid=lid))) == is_enough
 
 
 def test_needs_plastic_around_the_nut(joint: Joint):
     body = Pos(0, 10 - 4.4, 15) * Box(20, 20, 10)
-    assert "around the nut in body" in problems(model(joint, body=body))
+    assert "nut in body" in problems(model(joint, body=body))
 
 
 def test_reports_a_head_or_nut_without_plastic_to_rest_on(joint: Joint, hardware: Catalogue):
@@ -219,9 +220,7 @@ def test_reports_a_head_or_nut_without_plastic_to_rest_on(joint: Joint, hardware
 def test_reports_a_head_that_a_screwdriver_cannot_reach(joint: Joint):
     good = model(joint)
     cover = Part("cover", Pos(0, 0, -6) * Box(20, 20, 2))
-    assert "the screwdriver can't reach the head, cover is in the way" in problems(
-        replace(good, parts=[*good.parts, cover])
-    )
+    assert re.search(r"screwdriver.*cover", problems(replace(good, parts=[*good.parts, cover])))
 
 
 def test_stops_for_a_joint_that_cannot_hold(joint: Joint, wood_joint: Joint, hardware: Catalogue):
@@ -265,4 +264,4 @@ def test_the_commands_check_the_joints(repository: Path, hardware: Catalogue, co
     add_project(repository, length=30)
     result = CliRunner().invoke(app, [command, "demo"])
     assert result.exit_code == 1
-    assert "corner: problem: the tip comes out of body" in result.output
+    assert re.search(r"corner.*tip.*body", result.output)

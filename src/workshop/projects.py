@@ -46,7 +46,7 @@ def find_repository(start: Path) -> Path:
     for candidate in (folder, *folder.parents):
         if is_repository(candidate):
             return candidate
-    raise WorkshopError(f"{start} is not inside the {REPOSITORY_NAME} repository")
+    raise WorkshopError(f"{start} is not inside the {REPOSITORY_NAME} repository. Run workshop from a folder in it")
 
 
 def is_repository(folder: Path) -> bool:
@@ -93,7 +93,10 @@ def find_projects(repository: Path) -> tuple[list[Project], list[BrokenProject]]
                 continue
             if settings.name in projects:
                 first = projects[settings.name].folder.relative_to(repository)
-                raise WorkshopError(f"{first} and {folder.relative_to(repository)} have the same name, {settings.name}")
+                raise WorkshopError(
+                    f"project {settings.name}: {first} and {folder.relative_to(repository)} have this name. "
+                    f"Rename one of them in its {SETTINGS_FILE}"
+                )
             projects[settings.name] = Project(folder, settings, is_private=parent == PRIVATE_FOLDER)
     return sorted(projects.values(), key=lambda project: project.settings.name), broken
 
@@ -107,7 +110,7 @@ def get_project(repository: Path, name: str) -> Project:
         if project.folder.name == name:
             raise WorkshopError(describe_broken_project(repository, project))
     names = ", ".join(project.settings.name for project in projects) or "none"
-    raise WorkshopError(f"there is no project named {name}. Projects: {names}")
+    raise WorkshopError(f'there is no project named "{name}". Projects: {names}')
 
 
 def describe_broken_project(repository: Path, project: BrokenProject) -> str:

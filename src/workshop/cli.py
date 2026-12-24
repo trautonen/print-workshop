@@ -164,7 +164,7 @@ def check(
     from workshop.build import check_project, example_config_files
 
     if check_all == (name is not None):
-        raise WorkshopError("give either a project name or --all")
+        raise WorkshopError("check takes a project name or --all, not both or neither. Give one of them")
     repository = find_repository(Path.cwd())
     runs: list[tuple[Project, Path | None]] = []
     if name is not None:

@@ -38,6 +38,8 @@ class BoxShape:
     A box is centred on the origin and stands on z = 0, with its front at negative Y.
     """
 
+    number: int
+    """The place of the box in the config, counted from 1."""
     name: str
     grid: Grid
     height_units: int
@@ -56,6 +58,7 @@ class BoxShape:
         columns, rows, height_units = config.size
         filament = config.filament or default_filament
         return cls(
+            number=number,
             name=config.name or f"box {number}",
             grid=baseplate.box_grid(columns, rows, config.widened),
             height_units=height_units,

@@ -43,7 +43,7 @@ def check_joint(joint: Joint, model: Model) -> list[CheckResult]:
         *seat_problems(joint, near_screw),
         *screwdriver_problems(joint, parts),
     ]
-    return [CheckResult(joint.name, Level.PROBLEM, message) for message in messages]
+    return [CheckResult("joint", joint.name, Level.PROBLEM, message) for message in messages]
 
 
 def crop(shape: Shape, joint: Joint) -> list[Solid]:
@@ -66,17 +66,20 @@ def hardware_collisions(joint: Joint, parts: dict[str, list[Shape]], other_hardw
         for name in parts_in_the_way(item.shape, parts):
             if kind == "screw" and joint.nut_trap is None and name == joint.tip_part:
                 continue  # Its thread cuts into this part.
-            messages.append(f"the {kind} runs into {name}")
+            messages.append(f"the {kind} runs into {name}. Move the joint or make room for the {kind} in {name}")
         for other in other_hardware:
             if shared_volume(item.shape, other.shape) > MAX_SHARED_VOLUME:
-                messages.append(f"the {kind} runs into the {other.name}")
+                messages.append(f"the {kind} runs into the {other.name}. Move the joint or the {other.name}")
     return messages
 
 
 def pilot_hole_collisions(joint: Joint, parts: dict[str, list[Shape]]) -> list[str]:
     """The message about a screw without a nut that runs into the tip part outside its pilot hole."""
     if joint.nut_trap is None and joint.tip_part in parts_in_the_way(joint.screw_shape(joint.tip_hole_diameter), parts):
-        return [f"the screw runs into {joint.tip_part} outside its pilot hole"]
+        return [
+            f"the screw runs into {joint.tip_part} outside its pilot hole. "
+            f"Move the joint or cut the pilot hole in {joint.tip_part} with tip_cut"
+        ]
     return []
 
 
@@ -90,24 +93,31 @@ def nut_problems(joint: Joint, parts: dict[str, list[Shape]]) -> list[str]:
     length = joint.nut_trap.slot_length + nut.across_flats
     path = joint.at * joint.nut_path(joint.nut_trap, nut.across_flats, nut.thickness, length)
     if blocking := parts_in_the_way(path, parts):
-        messages.append(f"the nut can't be pushed in, {' and '.join(blocking)} is in the way")
+        messages.append(
+            f"the nut cannot be pushed in because {' and '.join(blocking)} is in the way. "
+            "Change nut_trap.slot or nut_trap.seat, or move the joint"
+        )
     missing = joint.nut_trap.seat + nut.thickness - joint.tip_z
     if missing > 1e-6:
-        messages.append(f"the screw is {missing:.1f} mm too short to reach through its nut")
+        messages.append(
+            f"the screw is {missing:.1f} mm too short to reach through its nut. "
+            "Use a longer screw or a smaller nut_trap.seat"
+        )
     return messages
 
 
 def tip_problems(joint: Joint, near_screw: dict[str, list[Solid]]) -> list[str]:
     """The message about a tip that comes out of the tip part."""
     if not joint.tip_may_show and not is_inside(near_screw[joint.tip_part], joint.at, 0, 0, joint.tip_z + TIP_COVER):
-        return [f"the tip comes out of {joint.tip_part}. Use a shorter screw, or set tip_may_show"]
+        return [f"the tip comes out of {joint.tip_part}. Use a shorter screw or set tip_may_show"]
     return []
 
 
 def wall_problems(joint: Joint, near_screw: dict[str, list[Solid]]) -> list[str]:
     """The messages about plastic that is too thin round the hole or the nut."""
     return [
-        f"only {wall:.1f} mm of plastic around the {place} in {name}, at least {MIN_WALL:g} mm is needed"
+        f"only {wall:.1f} mm of plastic is round the {place} in {name}. "
+        f"Make {name} thicker there or move the joint, so that at least {MIN_WALL:g} mm remains"
         for name, place, wall in thin_walls(joint, near_screw)
     ]
 
@@ -116,11 +126,17 @@ def seat_problems(joint: Joint, near_screw: dict[str, list[Solid]]) -> list[str]
     """The messages about a head or nut with no plastic to rest on."""
     messages = []
     if not has_seat(near_screw[joint.head_part], joint, joint.head_seat_radius, joint.head_seat_z + SEAT_PROBE):
-        messages.append(f"the head has no plastic to rest on in {joint.head_part}")
+        messages.append(
+            f"the head has no plastic to rest on in {joint.head_part}. "
+            f"Add plastic under the head in {joint.head_part} or move the joint"
+        )
     if joint.nut_trap and not has_seat(
         near_screw[joint.tip_part], joint, joint.nut_seat_radius, joint.nut_trap.seat - SEAT_PROBE
     ):
-        messages.append(f"the nut has no plastic to rest on in {joint.tip_part}")
+        messages.append(
+            f"the nut has no plastic to rest on in {joint.tip_part}. "
+            f"Add plastic where the nut rests in {joint.tip_part} or change nut_trap.seat"
+        )
     return messages
 
 
@@ -128,7 +144,10 @@ def screwdriver_problems(joint: Joint, parts: dict[str, list[Shape]]) -> list[st
     """The message about a head that a screwdriver cannot reach."""
     driver = joint.at * cylinder(joint.screw.head_diameter, joint.head_top_z - SCREWDRIVER_LENGTH, joint.head_top_z)
     if blocking := parts_in_the_way(driver, parts):
-        return [f"the screwdriver can't reach the head, {' and '.join(blocking)} is in the way"]
+        return [
+            f"the screwdriver cannot reach the head because {' and '.join(blocking)} is in the way. "
+            "Move the joint or make room above the head"
+        ]
     return []
 
 

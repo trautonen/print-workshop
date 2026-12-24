@@ -61,7 +61,8 @@ def split_evenly(sizes: list[float], limit: float) -> list[range]:
     """The fewest groups of neighbours that each fit the limit, with the largest group as small as possible."""
     if max(sizes) > limit:
         raise WorkshopError(
-            f"a baseplate cell of {max(sizes):g} mm does not fit the printer, which has room for {limit:g} mm"
+            f"baseplate: a cell of {max(sizes):g} mm does not fit the printer, which has room for {limit:g} mm. "
+            "Use a smaller area or no widened side in that direction"
         )
     splits = (split_into(count, sizes, limit) for count in range(1, len(sizes) + 1))
     return next(split for split in splits if split is not None)

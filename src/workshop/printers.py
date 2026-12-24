@@ -22,7 +22,7 @@ LOCAL_SETTINGS_FILE = "settings.local.toml"
 
 def check_range(reach: tuple[float, float]) -> tuple[float, float]:
     if reach[0] >= reach[1]:
-        raise ValueError("the first value must be smaller than the second")
+        raise ValueError("the range does not end after it starts. Make the first value smaller than the second")
     return reach
 
 
@@ -74,9 +74,15 @@ class Printer(BaseModel):
     def check_reach(self) -> Self:
         for nozzle in self.nozzles:
             if nozzle.reach_x[1] > self.plate.width:
-                raise ValueError(f"reach_x of the {nozzle.name} nozzle ends outside the plate")
+                raise ValueError(
+                    f"reach_x of the {nozzle.name} nozzle ends outside the plate. "
+                    f"End it at the plate width of {self.plate.width:g} or less"
+                )
             if nozzle.reach_y[1] > self.plate.length:
-                raise ValueError(f"reach_y of the {nozzle.name} nozzle ends outside the plate")
+                raise ValueError(
+                    f"reach_y of the {nozzle.name} nozzle ends outside the plate. "
+                    f"End it at the plate length of {self.plate.length:g} or less"
+                )
         return self
 
 
@@ -95,18 +101,16 @@ def printer_for(repository: Path, project_folder: Path, name: str | None = None)
         if file.is_file():
             settings = read_file(repository, file, LocalSettings)
             return load_known_printer(repository, settings.printer, str(file.relative_to(repository)))
-    names = printer_names(repository)
-    choices = "\n".join(f'printer = "{printer_name}"' for printer_name in names)
     raise WorkshopError(
-        f"no printer is set. Pass --printer with one of: {', '.join(names)}.\n"
-        f"Or create {LOCAL_SETTINGS_FILE} in the repository with one of:\n{choices}"
+        f'no printer is set. Pass --printer, or write printer = "<name>" into {LOCAL_SETTINGS_FILE} in the repository. '
+        f"Printers: {', '.join(printer_names(repository))}"
     )
 
 
 def load_known_printer(repository: Path, name: str, source: str) -> Printer:
     """The printer of this name in printers/. The error for an unknown name names the source of the name."""
     if name not in printer_names(repository):
-        raise WorkshopError(f"{source}: there is no printer {name}. Printers: {', '.join(printer_names(repository))}")
+        raise WorkshopError(f'{source}: there is no printer "{name}". Printers: {", ".join(printer_names(repository))}')
     return load_printer(repository, name)
 
 

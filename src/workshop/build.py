@@ -29,9 +29,14 @@ def import_from_project(project: Project, import_path: str) -> object:
     module_name, name = import_path.split(":")
     module = importlib.import_module(module_name)
     if module.__file__ is None or not Path(module.__file__).resolve().is_relative_to(source):
-        raise WorkshopError(f"{project.settings.name}: another package is already named {module_name}")
+        raise WorkshopError(
+            f"project {project.settings.name}: another package is already named {module_name}. "
+            "Rename the package in src/ and in project.toml"
+        )
     if not hasattr(module, name):
-        raise WorkshopError(f"{project.settings.name}: {module_name} has no {name}")
+        raise WorkshopError(
+            f"project {project.settings.name}: {module_name} has no {name}. Correct the path in project.toml"
+        )
     return getattr(module, name)
 
 
@@ -40,7 +45,10 @@ def config_model(project: Project) -> type[BaseModel] | None:
         return None
     model = import_from_project(project, project.settings.config)
     if not (isinstance(model, type) and issubclass(model, BaseModel)):
-        raise WorkshopError(f"{project.settings.name}: {project.settings.config} is not a Pydantic model")
+        raise WorkshopError(
+            f"project {project.settings.name}: {project.settings.config} is not a Pydantic model. "
+            "Set config in project.toml to a Pydantic model"
+        )
     return model
 
 
@@ -53,11 +61,13 @@ def load_config(project: Project, config_file: Path | None) -> BaseModel | None:
     name = project.settings.name
     if model is None:
         if config_file is not None:
-            raise WorkshopError(f"{name} takes no config file")
+            raise WorkshopError(f"project {name}: the project takes no config file. Leave out --config")
         return None
     if config_file is None:
         examples = ", ".join(f"examples/{example.name}" for example in example_config_files(project)) or "none"
-        raise WorkshopError(f"{name} needs a config file: --config <file.toml>. Its examples: {examples}")
+        raise WorkshopError(
+            f"project {name}: the project needs a config file. Pass one with --config. Examples: {examples}"
+        )
     try:
         return model.model_validate(tomllib.loads(config_file.read_text(encoding="utf-8")))
     except ValidationError as error:
@@ -71,12 +81,18 @@ def build_model(project: Project, config_file: Path | None, printer: Printer) ->
     config = load_config(project, config_file)
     build = import_from_project(project, project.settings.entry)
     if not callable(build):
-        raise WorkshopError(f"{project.settings.name}: {project.settings.entry} is not a function")
+        raise WorkshopError(
+            f"project {project.settings.name}: {project.settings.entry} is not a function. "
+            "Set entry in project.toml to the build function"
+        )
     arguments = [] if config is None else [config]
     options = {"printer": printer} if "printer" in inspect.signature(build).parameters else {}
     model = build(*arguments, **options)
     if not isinstance(model, Model):
-        raise WorkshopError(f"{project.settings.name}: {project.settings.entry} must return a Model")
+        raise WorkshopError(
+            f"project {project.settings.name}: {project.settings.entry} does not return a Model. "
+            "Return a Model from workshop.model"
+        )
     return model
 
 

@@ -72,7 +72,7 @@ def labelled(shape: Shape, label: str) -> Shape:
 
 def write_step(shapes: Sequence[Shape], label: str, path: Path) -> None:
     if not export_step(Compound(children=shapes, label=label), path):
-        raise WorkshopError(f"could not write {path.name}")
+        raise WorkshopError(f"{path.name}: the file could not be written. Check that build/ is writable and has room")
 
 
 def write_stl(mesh: trimesh.Trimesh, path: Path) -> None:

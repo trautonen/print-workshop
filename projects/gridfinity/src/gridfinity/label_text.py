@@ -103,19 +103,22 @@ def check_text(shape: BoxShape, label: str, line: TextLine, area: TextArea) -> N
     width, length = size.X, size.Y
     if width > area.text_width:
         raise WorkshopError(
-            f"{shape.name}: label {label!r} is {width:.1f} mm wide at {shape.text_height:g} mm text "
-            f"height, the {area.name} has room for {area.text_width:.1f} mm. Shorten the label or use a wider box."
+            f'box {shape.number}: label "{label}" is {width:.1f} mm wide at {shape.text_height:g} mm text '
+            f"height, but the {area.name} has room for {area.text_width:.1f} mm. "
+            "Shorten the label or use a wider box"
         )
     needed_length = line.length + 2 * TEXT_MARGIN
     if needed_length > area.length:
         raise WorkshopError(
-            f"{shape.name}: {shape.text_height:g} mm text needs {needed_length:.1f} mm, "
-            f"the visible {area.name} is {area.length:.1f} mm. Use a smaller text_height or a deeper shelf_depth."
+            f"box {shape.number}: {shape.text_height:g} mm text needs {needed_length:.1f} mm, "
+            f"but the visible {area.name} is {area.length:.1f} mm. "
+            "Use a smaller text_height or a deeper shelf_depth"
         )
     if area.front_margin is not None and area.front_margin + length + TEXT_MARGIN > area.length:
         raise WorkshopError(
-            f"{shape.name}: {shape.text_height:g} mm text {area.front_margin:g} mm from the front of the {area.name} "
-            f"comes within {TEXT_MARGIN:g} mm of its back. Use a smaller text_height or a deeper shelf_depth."
+            f"box {shape.number}: {shape.text_height:g} mm text {area.front_margin:g} mm from the front of the "
+            f"{area.name} comes within {TEXT_MARGIN:g} mm of its back. "
+            "Use a smaller text_height or a deeper shelf_depth"
         )
 
 

@@ -77,11 +77,11 @@ class ScrewSize(Entry):
         if self.head == "countersunk":
             required, other = other, required
         if getattr(self, required) is None:
-            raise ValueError(f"a {self.head} head needs {required}")
+            raise ValueError(f"a {self.head} head needs {required}. Add {required}")
         if getattr(self, other) is not None:
-            raise ValueError(f"a {self.head} head takes no {other}")
+            raise ValueError(f"a {self.head} head takes no {other}. Remove {other}")
         if self.head_diameter <= self.diameter:
-            raise ValueError("head_diameter must be larger than diameter")
+            raise ValueError("head_diameter is not larger than diameter. Make head_diameter larger")
         return self
 
     @property
@@ -147,7 +147,7 @@ class Catalogue:
     def screw(self, screw_type: str, *, diameter: float, length: float) -> Screw:
         types = sorted({known_type for known_type, _ in self.screws})
         if screw_type not in types:
-            raise WorkshopError(f"there is no screw type {screw_type}. Types: {', '.join(types)}")
+            raise WorkshopError(f'there is no screw type "{screw_type}". Types: {", ".join(types)}')
         size = self.screws.get((screw_type, diameter))
         if size is None:
             diameters = [known for known_type, known in self.screws if known_type == screw_type]
@@ -188,7 +188,7 @@ class Catalogue:
     def clearance(self, fit: str) -> float:
         """Clearance per side."""
         if fit not in self.fits:
-            raise WorkshopError(f"there is no fit {fit}. Fits: {', '.join(self.fits)}")
+            raise WorkshopError(f'there is no fit "{fit}". Fits: {", ".join(self.fits)}')
         return self.fits[fit].filament.get(self.filament, self.fits[fit].clearance_per_side)
 
     def fitted(self, size: float, fit: str) -> float:
@@ -243,7 +243,7 @@ def index_screws[T: (ScrewSize, OwnedLengths)](file: str, entries: Iterable[T]) 
     for entry in entries:
         key = (entry.type, entry.diameter)
         if key in indexed:
-            raise WorkshopError(f"{file}: {entry.type} {entry.diameter:g} is listed twice")
+            raise WorkshopError(f"{file}: {entry.type} {entry.diameter:g} is listed twice. Remove one entry")
         indexed[key] = entry
     return indexed
 
@@ -252,7 +252,7 @@ def index_diameters[T: (Nut, Washer)](kind: str, entries: Iterable[T]) -> dict[f
     indexed: dict[float, T] = {}
     for entry in entries:
         if entry.diameter in indexed:
-            raise WorkshopError(f"{SIZES_FILE}: {kind} {entry.diameter:g} is listed twice")
+            raise WorkshopError(f"{SIZES_FILE}: {kind} {entry.diameter:g} is listed twice. Remove one entry")
         indexed[entry.diameter] = entry
     return indexed
 
