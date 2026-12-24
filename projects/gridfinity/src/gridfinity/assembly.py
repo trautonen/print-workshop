@@ -9,71 +9,78 @@ from functools import partial
 
 from build123d import Pos
 
+from workshop.filament import Filament
 from workshop.model import Model, Part
 from workshop.printers import Printer
 
-from .config import GridfinityConfig
-from .gridfinity import (
-    Base,
-    BoxShape,
-    box_seam,
-    build_box,
-    build_label,
-    build_tile,
-    check_box,
-    filament_scale,
-    filament_tag,
-    plate_tiles,
-    seam_mask,
-)
+from .baseplate import build_tile, plate_tiles
+from .box import build_box, check_box
+from .box_shape import BoxShape
+from .cells import Baseplate
+from .config import GridfinityConfig, Magnets
+from .label_insert import build_label
+from .parameters import EXTRA_SHRINKAGE_PERCENT
+from .seam import seam_mask
 
 
 def build(config: GridfinityConfig, printer: Printer) -> Model:
-    base = Base.from_config(config.base)
-    shapes = [BoxShape.from_spec(spec, base) for spec in config.box]
-    for shape in shapes:
-        check_box(shape)
-    tiles = [
-        Part(f"tile_{number}", build_tile(base, columns, rows))
-        for number, (columns, rows) in enumerate(plate_tiles(base, printer), start=1)
+    baseplate = Baseplate.from_config(config.base)
+    shapes = [
+        BoxShape.from_config(number, box, baseplate, config.base.filament)
+        for number, box in enumerate(config.box, start=1)
     ]
-    boxes = [box_part(number, spec, base) for number, spec in enumerate(config.box, start=1)]
+    for shape in shapes:
+        check_box(shape, baseplate.grid)
+    tiles = [
+        Part(f"tile_{number}", build_tile(baseplate, tile))
+        for number, tile in enumerate(plate_tiles(baseplate.grid, printer), start=1)
+    ]
+    boxes = [box_part(number, shape, baseplate.magnets) for number, shape in enumerate(shapes, start=1)]
     labels = [
-        label_part(number, spec, base)
-        for number, (spec, shape) in enumerate(zip(config.box, shapes, strict=True), start=1)
-        if shape.is_insert and shape.label
+        label_part(number, shape, shape.label)
+        for number, shape in enumerate(shapes, start=1)
+        if shape.holds_insert and shape.label
     ]
     return Model(parts=[*tiles, *boxes, *labels])
 
 
-def box_part(number: int, spec: dict, base: Base) -> Part:
-    shape = BoxShape.from_spec(spec, base)
-    tag = filament_tag(shape.filament)
-    body, text = build_box(spec, base)
+def box_part(number: int, shape: BoxShape, magnets: Magnets) -> Part:
+    filament = shape.filament
+    tag = filament_tag(filament)
+    body, text = build_box(shape, magnets)
     return Part(
-        f"box_{number}_{shape.filament}",
+        f"box_{number}_{filament}",
         body,
         inlays={} if text is None else {f"text {tag}": text},
-        title=f"{spec.get('name', f'box {number}')} {tag}",
+        title=f"{shape.name} {tag}",
         body_label=f"box {tag}",
-        xy_scale=filament_scale(shape.filament),
-        seam=partial(seam_mask, seam=box_seam(shape.width, shape.length)),
+        xy_scale=filament_scale(filament),
+        seam=partial(seam_mask, width=shape.width, length=shape.length),
     )
 
 
-def label_part(number: int, spec: dict, base: Base) -> Part:
+def label_part(number: int, shape: BoxShape, label: str) -> Part:
     """The label insert of a box, with its face on z = 0. It prints face down."""
-    shape = BoxShape.from_spec(spec, base)
-    tag = filament_tag(shape.label_filament)
-    body, text = build_label(shape)
-    bounds = body.bounding_box()
-    centre = Pos(0, -(bounds.min.Y + bounds.max.Y) / 2, -shape.shelf_top)
+    filament = shape.label_filament
+    tag = filament_tag(filament)
+    body, text = build_label(shape, label)
+    to_origin = Pos(0, -(shape.shelf_front_y + shape.label_back_y) / 2, -shape.shelf_top_z)
     return Part(
-        f"label_{number}_{shape.label_filament}",
-        centre * body,
+        f"label_{number}_{filament}",
+        to_origin * body,
         print_rotation=(0, 180, 0),
-        inlays={f"text {tag}": centre * text},
-        title=f"{spec.get('name', f'box {number}')} label {tag}",
+        inlays={f"text {tag}": to_origin * text},
+        title=f"{shape.name} label {tag}",
         body_label=f"label {tag}",
-        xy_scale=filament_scale(shape.label_filament),
+        xy_scale=filament_scale(filament),
     )
+
+
+def filament_tag(filament: Filament) -> str:
+    """Marks the filament in the names that the slicer shows."""
+    return f"({filament.upper()})"
+
+
+def filament_scale(filament: Filament) -> float:
+    """X and Y scale that makes a part of this filament print at the size of the model."""
+    return 1 + EXTRA_SHRINKAGE_PERCENT[filament] / 100

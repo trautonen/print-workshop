@@ -6,7 +6,7 @@ Baseplates for a rectangular area of any size, and boxes and labels that fit the
 uv run workshop build gridfinity --config projects/gridfinity/examples/widened_cells.toml
 ```
 
-The baseplate fills the area with 42 mm cells and widens the last column and row by the leftover space. It is split into tiles that fit the printer and lock together.
+The baseplate fills the area with 42 mm cells and widens one outer column and row by the leftover space. It is split into tiles that fit the printer and lock together.
 
 ## Config
 
@@ -15,7 +15,7 @@ The baseplate fills the area with 42 mm cells and widens the last column and row
 | Key | Default | Meaning |
 |---|---|---|
 | `area` | required | Width and length in mm of the space for the baseplate, such as the inside of a drawer or a box |
-| `edge_sides` | `["right", "back"]` | Sides where the widened cells are |
+| `edge_sides` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty |
 | `clearance` | `0.5` | How much smaller than the area the baseplate is, in mm |
 | `magnets` | `"none"` | `"corners"` makes holes for 6.5 x 2.4 mm magnets in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
 | `filament` | `"pla"` | `"pla"` or `"petg"`. PETG boxes are made 0.8 % larger in X and Y, because PETG shrinks more |
@@ -24,7 +24,7 @@ Each `[[box]]` makes one box:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `size` | required | Cells in X, cells in Y, and height in units of 7 mm |
+| `size` | required | Cells in X, cells in Y, and height in units of 7 mm. The box must fit the baseplate |
 | `name` | `box 1`, `box 2`, ... | Name in the slicer |
 | `edge` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner |
 | `stacking_lip` | `true` | Lip that another box stands on |

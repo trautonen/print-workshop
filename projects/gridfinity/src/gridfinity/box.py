@@ -1,0 +1,146 @@
+"""Boxes, centred on the origin and standing on z = 0, with their front at negative Y."""
+
+import math
+
+from build123d import Align, Axis, Cylinder, Part, Plane, Polygon, Pos, extrude, fillet
+from build123d.topology import Shape
+
+from workshop.errors import WorkshopError
+
+from .box_shape import BoxShape
+from .cells import Cell, Grid, Point
+from .config import Magnets
+from .label_insert import finger_notch, label_pocket, pocket_ribs
+from .label_text import label_text
+from .parameters import (
+    BOX_CLEARANCE_PER_SIDE,
+    BOX_CORNER_RADIUS,
+    CUT_OVERSHOOT,
+    FLOOR_FILLET_RADIUS,
+    FLOOR_TOP_Z,
+    FOOT_PROFILE,
+    HEIGHT_UNIT,
+    LABEL_CORNER_RADIUS,
+    LEDGE_BELOW_RIM,
+    LEDGE_INSET,
+    LIP_PROFILE,
+    MAGNET_HOLE_DEPTH,
+    MAGNET_HOLE_DIAMETER,
+    MIN_CAVITY_CORNER_RADIUS,
+    SHELF_FRONT_HEIGHT,
+    SHELF_UNDERSIDE_ANGLE,
+)
+from .profiles import profile_stack, rounded_slab
+
+FLOOR_FILLET_TOP_Z = FLOOR_TOP_Z + FLOOR_FILLET_RADIUS
+
+
+def check_box(shape: BoxShape, plate: Grid) -> None:
+    """Stop with a message when the box does not fit the baseplate, or its floor, shelf or text does not fit the box."""
+    if not shape.grid.fits_on(plate):
+        raise WorkshopError(
+            f"{shape.name}: a box of {shape.grid.size_text} cells does not fit the baseplate of {plate.size_text} cells"
+        )
+    if shape.rim_z < FLOOR_FILLET_TOP_Z:
+        raise WorkshopError(
+            f"{shape.name}: {shape.height_units} height units leave no room for the rounded floor. "
+            f"Use at least {math.ceil(FLOOR_FILLET_TOP_Z / HEIGHT_UNIT)} height units."
+        )
+    if shape.has_shelf:
+        check_shelf(shape)
+    if shape.label:
+        label_text(shape, shape.label)
+
+
+def check_shelf(shape: BoxShape) -> None:
+    if shape.shelf_front_y <= shape.wall_thickness - shape.length / 2:
+        raise WorkshopError(
+            f"{shape.name}: a {shape.shelf_depth:g} mm label shelf is deeper than the box. Use a smaller shelf_depth."
+        )
+    if shape.holds_insert and shape.label_length <= 2 * LABEL_CORNER_RADIUS:
+        raise WorkshopError(
+            f"{shape.name}: a {shape.shelf_depth:g} mm shelf has no room for a label insert. Use a deeper shelf_depth."
+        )
+    missing_height = FLOOR_FILLET_TOP_Z - shape.shelf_wall_z
+    if missing_height > 0:
+        raise WorkshopError(
+            f"{shape.name}: {shape.height_units} height units is too short for a {shape.shelf_depth:g} mm label "
+            f"shelf, its underside would end {missing_height:.1f} mm below the top of the floor fillet. "
+            f"Use at least {math.ceil((shape.rim_z + missing_height) / HEIGHT_UNIT)} height units, "
+            "a shallower shelf_depth, or no label shelf."
+        )
+
+
+def build_box(shape: BoxShape, magnets: Magnets) -> tuple[Shape, Shape | None]:
+    """The body, and the text that is inlaid in its shelf."""
+    inside = cavity(shape)
+    if shape.has_shelf:
+        inside = inside - label_shelf(shape)
+    body = box_outside(shape) - magnet_holes(shape, magnets) - inside
+    if shape.holds_insert:
+        return body - label_pocket(shape) + pocket_ribs(shape) - finger_notch(shape), None
+    if shape.label:
+        text = label_text(shape, shape.label)
+        return body - text, text
+    return body, None
+
+
+def box_outside(shape: BoxShape) -> Shape:
+    foot_top_z = FOOT_PROFILE[-1][0]
+    walls = rounded_slab(shape.width, shape.length, BOX_CORNER_RADIUS, foot_top_z, shape.top_z)
+    return walls + [foot(cell) for cell in shape.cells]
+
+
+def foot(cell: Cell) -> Shape:
+    width, length = cell.width - 2 * BOX_CLEARANCE_PER_SIDE, cell.length - 2 * BOX_CLEARANCE_PER_SIDE
+    return Pos(cell.center_x, cell.center_y) * profile_stack(width, length, BOX_CORNER_RADIUS, FOOT_PROFILE)
+
+
+def magnet_holes(shape: BoxShape, magnets: Magnets) -> list[Shape]:
+    hole = Cylinder(MAGNET_HOLE_DIAMETER / 2, MAGNET_HOLE_DEPTH, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    return [Pos(x, y) * hole for x, y in magnet_centers(shape, magnets)]
+
+
+def magnet_centers(shape: BoxShape, magnets: Magnets) -> list[Point]:
+    match magnets:
+        case Magnets.NONE:
+            return []
+        case Magnets.CORNERS:
+            return Cell(0, 0, shape.grid.width, shape.grid.length).magnet_centers
+        case Magnets.ALL:
+            return [center for cell in shape.cells for center in cell.magnet_centers]
+
+
+def cavity(shape: BoxShape) -> Shape:
+    """The space inside the walls, which narrows under the lip and is open at the top."""
+    wall = shape.wall_thickness
+    width, length = shape.width - 2 * wall, shape.length - 2 * wall
+    corner_radius = max(BOX_CORNER_RADIUS - wall, MIN_CAVITY_CORNER_RADIUS)
+    # The lip leaves the wall at 45 degrees, so the narrowing starts as far below the ledge as it goes inwards.
+    lip_start_z = -LEDGE_BELOW_RIM - (LEDGE_INSET - wall)  # above the rim, as in the lip's profile
+    straight_top_z = shape.rim_z + (lip_start_z if shape.has_lip else CUT_OVERSHOOT)
+    straight = rounded_slab(width, length, corner_radius, FLOOR_TOP_Z, straight_top_z)
+    straight = fillet(straight.edges().group_by(Axis.Z)[0], FLOOR_FILLET_RADIUS)
+    if not shape.has_lip:
+        return straight
+    profile = [(lip_start_z, wall), *LIP_PROFILE]
+    lip = profile_stack(shape.width, shape.length, BOX_CORNER_RADIUS, profile, shape.rim_z)
+    above = rounded_slab(shape.width, shape.length, BOX_CORNER_RADIUS, shape.top_z, shape.top_z + CUT_OVERSHOOT)
+    return straight + lip + above
+
+
+def label_shelf(shape: BoxShape) -> Part:
+    """A shelf along the back wall, with an underside that prints without supports."""
+    back_y = shape.length / 2
+    slope = math.tan(math.radians(SHELF_UNDERSIDE_ANGLE))
+    front_bottom_z = shape.shelf_top_z - SHELF_FRONT_HEIGHT
+    outline = [
+        (shape.shelf_front_y, shape.shelf_top_z),
+        (back_y, shape.shelf_top_z),
+        (back_y, shape.shelf_wall_z - shape.wall_thickness * slope),
+        (shape.shelf_front_y, front_bottom_z),
+    ]
+    if shape.holds_insert:
+        # Up to the rim behind the ledge, so a box without a lip still has the pocket's back wall and rib.
+        outline[1:2] = [(shape.ledge_y, shape.shelf_top_z), (shape.ledge_y, shape.rim_z), (back_y, shape.rim_z)]
+    return extrude(Plane.YZ * Polygon(*outline), shape.width / 2, both=True)
