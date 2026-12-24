@@ -25,9 +25,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked pre-commit run --all-files --show-diff-on-failure
       - name: Build and check every example
-        run: |
-          echo 'printer = "x2d"' > settings.local.toml
-          uv run --locked workshop check --all
+        run: uv run --locked workshop check --all --printer x2d
       # The pre-commit hook sees only staged changes, so the history is scanned here.
       - name: Scan the full history for secrets
         run: >-
