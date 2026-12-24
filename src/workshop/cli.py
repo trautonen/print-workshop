@@ -1,3 +1,5 @@
+"""The workshop command line: listing, creating, building and checking projects, and the hardware catalogue."""
+
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager

@@ -2,6 +2,10 @@
 
 What the part is for.
 
+```sh
+uv run workshop build $name
+```
+
 ## Print settings
 
 ## Assembly

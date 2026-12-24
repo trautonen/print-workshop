@@ -1,0 +1,25 @@
+"""A bracket with one hole.
+
+The origin is the centre of the bracket's underside. X is its width, Y its length and Z points up.
+"""
+
+from build123d import Axis, Circle, RectangleRounded, Sketch, chamfer, extrude
+from build123d.topology import Shape
+
+from .parameters import (
+    BRACKET_CORNER_RADIUS,
+    BRACKET_EDGE_CHAMFER,
+    BRACKET_LENGTH,
+    BRACKET_THICKNESS,
+    BRACKET_WIDTH,
+    HOLE_DIAMETER,
+)
+
+
+def build_bracket() -> Shape:
+    """A rounded bracket with a hole."""
+    outline = RectangleRounded(BRACKET_WIDTH, BRACKET_LENGTH, BRACKET_CORNER_RADIUS)
+    outline_with_hole = Sketch((outline - Circle(HOLE_DIAMETER / 2)).faces())
+    bracket = extrude(outline_with_hole, BRACKET_THICKNESS)
+    top_outer_edges = bracket.faces().sort_by(Axis.Z)[-1].outer_wire().edges()
+    return chamfer(top_outer_edges, BRACKET_EDGE_CHAMFER)

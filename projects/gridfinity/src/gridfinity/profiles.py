@@ -1,21 +1,24 @@
-"""Rounded slabs, and stacks of them that follow a profile, centred on the Z axis."""
+"""Rounded slabs, and stacks of them that follow a profile, centred on the Z axis.
+
+X is the width, Y is the length, and Z points up.
+"""
 
 from itertools import pairwise
 
-from build123d import Part, Plane, RectangleRounded, Sketch, extrude, loft
+from build123d import Plane, RectangleRounded, Sketch, extrude, loft
 from build123d.topology import Shape
 
 from .parameters import Profile
 
 
-def rounded_slab(width: float, length: float, corner_radius: float, bottom_z: float, top_z: float) -> Part:
+def rounded_slab(width: float, length: float, corner_radius: float, bottom_z: float, top_z: float) -> Shape:
     return extrude(Plane.XY.offset(bottom_z) * RectangleRounded(width, length, corner_radius), top_z - bottom_z)
 
 
 def profile_stack(width: float, length: float, corner_radius: float, profile: Profile, bottom_z: float = 0.0) -> Shape:
     """One slab or sloped layer per step of the profile. Width, length and radius are those of the outer face."""
 
-    def outline(inset: float) -> RectangleRounded:
+    def outline(inset: float) -> Sketch:
         return RectangleRounded(width - 2 * inset, length - 2 * inset, corner_radius - inset)
 
     layers = []

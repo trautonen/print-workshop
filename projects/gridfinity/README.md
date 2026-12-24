@@ -17,7 +17,7 @@ The baseplate fills the area with 42 mm cells and widens one outer column and ro
 | `area` | required | Width and length in mm of the space for the baseplate, such as the inside of a drawer or a box |
 | `edge_sides` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty |
 | `clearance` | `0.5` | How much smaller than the area the baseplate is, in mm |
-| `magnets` | `"none"` | `"corners"` makes holes for 6.5 x 2.4 mm magnets in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
+| `magnets` | `"none"` | `"corners"` makes magnet holes in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
 | `filament` | `"pla"` | `"pla"` or `"petg"`. PETG boxes are made 0.8 % larger in X and Y, because PETG shrinks more |
 
 Each `[[box]]` makes one box:
@@ -45,6 +45,12 @@ A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `count
 - Boxes print as they stand, labels face down. Neither needs supports.
 - Give the text of a box or label its own filament for a second colour.
 - The seam is painted along the back corners of each box.
+
+## Assembly
+
+The tiles lock together with their dovetail connectors, and the boxes stand in the cells. A label insert snaps into its shelf and is lifted out by its tab.
+
+Hardware: one magnet per hole when `magnets` is `"corners"` or `"all"`. The magnet holes are 6.5 mm in diameter and 2.4 mm deep.
 
 ## Labels
 

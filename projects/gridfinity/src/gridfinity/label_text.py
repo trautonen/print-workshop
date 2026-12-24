@@ -1,9 +1,13 @@
-"""Text and symbols of a label, where they sit in the box."""
+"""Text and symbols of a label, where they sit in the box.
+
+The box is centred on the origin and stands on z = 0. X is the width, Y is the length with the front at negative Y, and
+Z points up.
+"""
 
 import re
 from dataclasses import dataclass
 
-from build123d import Align, Part, Pos, Text, extrude
+from build123d import Align, Pos, Sketch, Text, extrude
 from build123d.topology import Shape
 
 from workshop.errors import WorkshopError
@@ -47,7 +51,7 @@ class TextLine:
     with the same symbols or without any therefore share one baseline.
     """
 
-    outline: Shape
+    outline: Sketch
     bottom_y: float
     top_y: float
 
@@ -56,7 +60,7 @@ class TextLine:
         return self.top_y - self.bottom_y
 
 
-def label_text(shape: BoxShape, label: str) -> Part:
+def label_text(shape: BoxShape, label: str) -> Shape:
     """Text inlaid in the shelf, or in the face of the label insert, seen from above."""
     area = insert_text_area(shape) if shape.holds_insert else shelf_text_area(shape)
     line = text_line(label, shape.text_height)
@@ -68,7 +72,7 @@ def label_text(shape: BoxShape, label: str) -> Part:
     else:
         y = area.front_y + area.front_margin - bounds.min.Y
     # Upward whatever way an outline runs: a clockwise symbol face would otherwise extrude down.
-    text = extrude(as_sketch(line.outline), TEXT_DEPTH, dir=(0, 0, 1))
+    text = extrude(line.outline, TEXT_DEPTH, dir=(0, 0, 1))
     return Pos(-center_x, y, shape.shelf_top_z - TEXT_DEPTH) * text
 
 
@@ -120,7 +124,7 @@ def text_line(label: str, text_height: float) -> TextLine:
     bottom_y, top_y = capitals_and_descenders.min.Y, capitals_and_descenders.max.Y
     symbol_height = SYMBOL_HEIGHT_RATIO * text_height
     symbol_center_y = baseline_y + text_height / 2
-    pieces: list[Shape] = []
+    pieces: list[Sketch] = []
     left_x = 0.0
     for word in filter(None, (part.strip() for part in re.split(r"(\{[^}]*\})", label))):
         if word.startswith("{") and word.endswith("}"):
@@ -132,8 +136,8 @@ def text_line(label: str, text_height: float) -> TextLine:
         piece = Pos(left_x - piece.bounding_box().min.X) * piece
         pieces.append(piece)
         left_x = piece.bounding_box().max.X + SYMBOL_GAP_RATIO * text_height
-    return TextLine(pieces[0] + pieces[1:], bottom_y, top_y)
+    return TextLine(as_sketch(pieces[0] + pieces[1:]), bottom_y, top_y)
 
 
-def text_outline(text: str, text_height: float) -> Text:
+def text_outline(text: str, text_height: float) -> Sketch:
     return Text(text, text_height / CAP_HEIGHT_RATIO, font_path=str(FONT_PATH), align=(Align.MIN, Align.NONE))

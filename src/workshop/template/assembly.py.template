@@ -1,0 +1,10 @@
+"""Builds the bracket assembly."""
+
+from workshop.model import Model, Part
+
+from .bracket import build_bracket
+
+
+def build() -> Model:
+    """A model of the bracket."""
+    return Model(parts=[Part("bracket", build_bracket())])
