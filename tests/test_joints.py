@@ -172,7 +172,8 @@ def test_reports_a_screw_that_runs_into_plastic(joint: Joint):
 def test_reports_screws_that_run_into_each_other(joint: Joint, wood_joint: Joint):
     crossing = replace(wood_joint, name="side", at=Location((-10, 0, 7), (0, 90, 0)))
     blocks = [Part("lid", LID), Part("body", BODY)]
-    assert re.search(r"corner.*side", problems(Model(blocks, joints=[joint, crossing])))
+    results = check_joints(Model(blocks, joints=[joint, crossing]))
+    assert any(result.name == "corner" and "side screw" in result.message for result in results)
 
 
 def test_reports_a_screw_that_runs_into_a_device(joint: Joint):
@@ -207,7 +208,8 @@ def test_needs_plastic_around_the_hole(joint: Joint, wall: float, is_enough: boo
 
 def test_needs_plastic_around_the_nut(joint: Joint):
     body = Pos(0, 10 - 4.4, 15) * Box(20, 20, 10)
-    assert "nut in body" in problems(model(joint, body=body))
+    results = check_joints(model(joint, body=body))
+    assert any(re.search(r"\d mm .*nut in body", result.message) for result in results)
 
 
 def test_reports_a_head_or_nut_without_plastic_to_rest_on(joint: Joint, hardware: Catalogue):
