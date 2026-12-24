@@ -13,7 +13,10 @@ from workshop.projects import PRIVATE_FOLDER, PROJECT_NAME_PATTERN, PUBLIC_FOLDE
 TEMPLATE_FILES = {
     SETTINGS_FILE: "project.toml.template",
     "README.md": "README.md.template",
-    "src/$module.py": "module.py.template",
+    "src/$module/__init__.py": "__init__.py.template",
+    "src/$module/parameters.py": "parameters.py.template",
+    "src/$module/bracket.py": "bracket.py.template",
+    "src/$module/assembly.py": "assembly.py.template",
 }
 
 
