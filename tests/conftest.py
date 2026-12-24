@@ -37,8 +37,27 @@ from workshop.printers import Printer
 def build(printer: Printer) -> Model:
     return Model(parts=[Part("block", Box(printer.plate.width, 10, 5))])
 """
+SIZED_BLOCK = """\
+from build123d import Box
+from pydantic import BaseModel
+from workshop.model import Model, Part
+
+class Size(BaseModel):
+    width: float
+
+def build(config: Size) -> Model:
+    return Model(parts=[Part("block", Box(config.width, 10, 5))])
+"""
 
 AddDemo = Callable[..., Path]
+
+
+def write_wide_printer(repository: Path) -> None:
+    """Adds the printer `wide` to the repository, which is the test printer with a plate width of 300 mm.
+
+    The plate keeps its length. Both nozzles reach to 300 mm in X, and the right nozzle has a maximum height of 300 mm.
+    """
+    (repository / "printers/wide.toml").write_text(PRINTER.replace("200", "300"))
 
 
 @pytest.fixture

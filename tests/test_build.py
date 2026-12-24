@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import trimesh
 from build123d import Box, Compound, Pos, import_step
-from conftest import PRINTER_SIZED_BLOCK, AddDemo
+from conftest import PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, write_wide_printer
 from typer.testing import CliRunner
 
 import workshop.build
@@ -30,17 +30,6 @@ from workshop.model import Hardware, Model, Part
 
 def build() -> Model:
     return Model(parts=[Part("block", Box(20, 10, 5))], hardware=[Hardware("screw", Cylinder(1, 8))])
-"""
-SIZED_BLOCK = """\
-from build123d import Box
-from pydantic import BaseModel
-from workshop.model import Model, Part
-
-class Size(BaseModel):
-    width: float
-
-def build(config: Size) -> Model:
-    return Model(parts=[Part("block", Box(config.width, 10, 5))])
 """
 
 
@@ -206,8 +195,7 @@ def test_a_wrong_config_value_is_named(add_demo: AddDemo):
 
 def test_a_project_can_size_its_parts_for_the_chosen_printer(repository: Path, add_demo: AddDemo):
     add_demo(PRINTER_SIZED_BLOCK)
-    wide_printer = (repository / "printers/test.toml").read_text().replace("200", "300")
-    (repository / "printers/wide.toml").write_text(wide_printer)
+    write_wide_printer(repository)
     (repository / "settings.local.toml").write_text('printer = "wide"\n')
 
     assert run("build", "demo").exit_code == 0
@@ -228,6 +216,29 @@ def test_check_all_covers_every_example(add_demo: AddDemo):
     assert "too_wide" in result.stdout
 
 
+def test_check_all_leaves_out_a_private_project(add_demo: AddDemo):
+    add_demo(BLOCK.replace("Box(20,", "Box(300,"), private=True)
+
+    result = run("check", "--all")
+
+    assert result.exit_code == 0, result.output
+    assert "demo" not in result.output
+
+
+@pytest.mark.parametrize("arguments", [[], ["demo", "--all"]])
+def test_check_rejects_neither_or_both_of_a_name_and_all_and_checks_nothing(
+    add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch, arguments: list[str]
+):
+    add_demo(BLOCK)
+    checked = []
+    monkeypatch.setattr(workshop.build, "check_project", lambda *arguments: checked.append(arguments))
+
+    result = run("check", *arguments)
+
+    assert result.exit_code == 1
+    assert checked == []
+
+
 def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch):
     folder = add_demo(SIZED_BLOCK, extra_settings='parameters = "demo:Size"\n')
     (folder / "examples").mkdir()
@@ -237,7 +248,7 @@ def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo, m
 
     result = run("check", "--all", "--config", str(folder / "examples/fits.toml"))
 
-    assert result.exit_code != 0
+    assert result.exit_code == 1
     assert checked == []
 
 
