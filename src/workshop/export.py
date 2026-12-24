@@ -1,0 +1,128 @@
+"""Writes STEP, STL and 3MF files."""
+
+import copy
+import zipfile
+from collections.abc import Sequence
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+import numpy as np
+import trimesh
+from build123d import Compound, export_step
+from build123d.topology import Shape
+from numpy.typing import NDArray
+
+from workshop.errors import WorkshopError
+from workshop.meshes import PartMesh
+from workshop.model import ASSEMBLY_NAME, Model, Part, inlay_file_name
+
+XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n'
+SEAM_ENFORCER = "4"  # Bambu Studio's paint code for a whole triangle marked "enforce seam"
+CONTENT_TYPES = (
+    f"{XML_HEADER}"
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'
+)
+RELATIONSHIPS = (
+    f"{XML_HEADER}"
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Target="/3D/3dmodel.model" Id="rel0" '
+    'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'
+)
+
+
+def write_part(mesh: PartMesh, folder: Path) -> list[Path]:
+    """STEP as modelled, STL and 3MF as printed. Overwrites these files and touches no others."""
+    part = mesh.part
+    step, stl, project = (folder / f"{part.name}.{suffix}" for suffix in ("step", "stl", "3mf"))
+    write_step(part_shapes(part), part.name, step)
+    write_stl(mesh.body, stl)
+    inlay_files = []
+    for label, inlay in mesh.inlays.items():
+        path = folder / f"{inlay_file_name(part.name, label)}.stl"
+        write_stl(inlay, path)
+        inlay_files.append(path)
+    write_3mf(mesh, project)
+    return [step, stl, *inlay_files, project]
+
+
+def write_assembly(model: Model, folder: Path) -> Path:
+    shapes = [shape for part in model.parts for shape in part_shapes(part)]
+    shapes += [labelled(hardware.shape, hardware.name) for hardware in model.hardware]
+    path = folder / f"{ASSEMBLY_NAME}.step"
+    write_step(shapes, ASSEMBLY_NAME, path)
+    return path
+
+
+def part_shapes(part: Part) -> list[Shape]:
+    return [labelled(part.shape, part.name), *(labelled(shape, label) for label, shape in part.inlays.items())]
+
+
+def labelled(shape: Shape, label: str) -> Shape:
+    """A copy, so that the project's own shape keeps its label and its place in any assembly."""
+    result = copy.copy(shape)
+    result.label = label
+    return result
+
+
+def write_step(shapes: Sequence[Shape], label: str, path: Path) -> None:
+    if not export_step(Compound(children=shapes, label=label), path):
+        raise WorkshopError(f"could not write {path.name}")
+
+
+def write_stl(mesh: trimesh.Trimesh, path: Path) -> None:
+    mesh.export(path)
+
+
+def write_3mf(mesh: PartMesh, path: Path) -> None:
+    """One object whose bodies can each get their own filament.
+
+    Holds geometry, names and seam painting only. Bambu Studio reads the names of the bodies from
+    Metadata/model_settings.config and otherwise names them after the object.
+    """
+    part = mesh.part
+    title = attribute(part.title or part.name)
+    bodies = [(part.body_label or part.name, mesh.body, mesh.painted)]
+    bodies += [(label, inlay, np.zeros(len(inlay.faces), dtype=bool)) for label, inlay in mesh.inlays.items()]
+    assembly_id = len(bodies) + 1
+    objects = "".join(
+        object_xml(number, name, body, painted) for number, (name, body, painted) in enumerate(bodies, start=1)
+    )
+    components = "".join(f'<component objectid="{number}"/>' for number in range(1, assembly_id))
+    model = (
+        f"{XML_HEADER}"
+        '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+        f"<resources>{objects}"
+        f'<object id="{assembly_id}" name="{title}" type="model"><components>{components}</components></object>'
+        f'</resources><build><item objectid="{assembly_id}"/></build></model>'
+    )
+    names = "".join(
+        f'<part id="{number}" subtype="normal_part"><metadata key="name" value="{attribute(name)}"/></part>'
+        for number, (name, _, _) in enumerate(bodies, start=1)
+    )
+    settings = (
+        f"{XML_HEADER}"
+        f'<config><object id="{assembly_id}"><metadata key="name" value="{title}"/>{names}</object></config>'
+    )
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", CONTENT_TYPES)
+        archive.writestr("_rels/.rels", RELATIONSHIPS)
+        archive.writestr("3D/3dmodel.model", model)
+        archive.writestr("Metadata/model_settings.config", settings)
+
+
+def object_xml(number: int, name: str, body: trimesh.Trimesh, painted: NDArray[np.bool_]) -> str:
+    vertices = "".join(f'<vertex x="{x:.6f}" y="{y:.6f}" z="{z:.6f}"/>' for x, y, z in body.vertices)
+    triangles = "".join(
+        f'<triangle v1="{a}" v2="{b}" v3="{c}"' + (f' paint_seam="{SEAM_ENFORCER}"/>' if is_painted else "/>")
+        for (a, b, c), is_painted in zip(body.faces, painted, strict=True)
+    )
+    return (
+        f'<object id="{number}" name="{attribute(name)}" type="model"><mesh>'
+        f"<vertices>{vertices}</vertices><triangles>{triangles}</triangles></mesh></object>"
+    )
+
+
+def attribute(text: str) -> str:
+    return escape(text, {'"': "&quot;"})

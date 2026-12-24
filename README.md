@@ -13,14 +13,28 @@ uv run workshop --help
 
 uv installs Python 3.13 if it is missing.
 
+## Printer
+
+`workshop build` and `workshop check` report every part that does not fit your printer. Choose one from `printers/` in a file named `settings.local.toml`, which git ignores:
+
+```toml
+printer = "x2d"
+```
+
+A `settings.local.toml` in a project's folder overrides it for that project. To add a printer, add a file to `printers/`.
+
 ## Projects
 
 ```sh
 uv run workshop list
 uv run workshop new cable-clip     # add --private to create it in private/
+uv run workshop build cable-clip   # writes STEP, STL and 3MF files to build/
+uv run workshop check cable-clip   # checks the meshes without writing files
 ```
 
-Each project is a folder in `projects/` with a `project.toml` that describes it.
+A parametric project also needs `--config <file.toml>`. `workshop describe <project>` prints its parameters, and its `examples/` folder has files to start from.
+
+Each project is a folder in `projects/` with a `project.toml` that describes it. [docs/modeling-rules.md](docs/modeling-rules.md) explains how its code is laid out.
 
 ## Checks
 

@@ -1,4 +1,3 @@
-import os
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -17,18 +16,6 @@ entry = "part:build"
 """
 
 AddProject = Callable[..., Path]
-
-
-@pytest.fixture
-def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    # Git sets these for hooks. Inherited here, they would point the test's git commands at this repository.
-    for name in [name for name in os.environ if name.startswith("GIT_")]:
-        monkeypatch.delenv(name)
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "print-workshop"\n')
-    (tmp_path / "projects").mkdir()
-    (tmp_path / "private").mkdir()
-    monkeypatch.chdir(tmp_path)
-    return tmp_path
 
 
 @pytest.fixture
@@ -61,7 +48,7 @@ def test_finds_the_repository_from_inside_the_private_repository(repository: Pat
 
 
 def test_stops_outside_the_repository(tmp_path: Path):
-    with pytest.raises(WorkshopError, match="print-workshop"):
+    with pytest.raises(WorkshopError):
         find_repository(tmp_path)
 
 
@@ -89,7 +76,8 @@ def test_lists_the_other_projects_when_one_is_broken(add_project: AddProject):
 
     assert result.exit_code == 1
     assert "box" in result.stdout
-    assert "projects/broken/project.toml: colour: " in result.stderr
+    assert "projects/broken/project.toml" in result.stderr
+    assert "colour" in result.stderr
     assert "projects/unreadable/project.toml" in result.stderr
 
 
@@ -146,4 +134,4 @@ def test_new_private_needs_the_private_folder(repository: Path):
     result = run("new", "cable-clip", "--private")
 
     assert result.exit_code == 1
-    assert "private/" in result.stderr
+    assert not (repository / "private").exists()

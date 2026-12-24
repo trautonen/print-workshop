@@ -1,0 +1,19 @@
+# From Bambu Studio's profile of this printer, in mm. The values are the same for every nozzle size.
+# X runs from left to right and Y from front to back, both from the plate's front left corner.
+name = "Bambu Lab X2D"
+
+[plate]
+width = 256
+length = 256
+
+[[nozzle]]
+name = "Direct Drive"
+reach_x = [0, 256]
+reach_y = [0, 256]
+max_height = 261
+
+[[nozzle]]
+name = "Bowden"
+reach_x = [20.5, 256]
+reach_y = [0, 256]
+max_height = 256

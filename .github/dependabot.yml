@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A new version of the CAD kernel can change the geometry of every part, so both are upgraded by hand.
+    ignore:
+      - dependency-name: build123d
+      - dependency-name: cadquery-ocp-novtk
     groups:
       python:
         patterns: ["*"]
