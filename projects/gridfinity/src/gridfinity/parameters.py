@@ -14,7 +14,7 @@ EXTRA_SHRINKAGE_PERCENT = {Filament.PLA: 0.0, Filament.PETG: 0.8}
 # Gridfinity standard, from Gridfinity Rebuilt src/core/standard.scad.
 CELL_SIZE = 42.0
 HEIGHT_UNIT = 7.0
-BOX_CLEARANCE_PER_SIDE = 0.25  # between a box and the edge of its cells
+BOX_CLEARANCE_PER_SIDE = 0.25  # between a box and the edge of its cells. Fixed by the standard, so not a named fit
 BOX_CORNER_RADIUS = 3.75
 FOOT_PROFILE: Profile = [(0.0, 2.95), (0.8, 2.15), (2.6, 2.15), (4.75, 0.0)]
 # The straight 0.35 mm at the bottom leaves 0.25 mm under a box's 4.75 mm feet, so a box rests on the 45 degree faces,
@@ -46,7 +46,7 @@ CONNECTOR_HEAD_WIDTH = 10.0
 CONNECTOR_ROOT_DEPTH = 0.5  # inside the connector's own tile, to join it
 CONNECTOR_HEIGHT = 2.0
 CONNECTOR_SLOT_HEIGHT = 2.25
-CONNECTOR_CLEARANCE_PER_SIDE = 0.15
+CONNECTOR_CLEARANCE_PER_SIDE = 0.15  # GridFlock's default, so not a named fit
 
 # Box
 DEFAULT_WALL_THICKNESS = 1.2  # three lines
