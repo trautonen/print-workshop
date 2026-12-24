@@ -1,4 +1,4 @@
-# Modeling rules
+# Modelling rules
 
 How the code of a project in `projects/` or `private/` is laid out.
 
@@ -6,19 +6,46 @@ These rules come from build123d's own guidance (work in 2D before 3D, fillet lat
 
 ## Files
 
-A project starts as one file with its sections in the order below. It becomes a package when it has several distinct parts or passes about 400 lines.
+Every project is a package from its first commit.
 
-```
+```text
 src/sd_card_box/
-    __init__.py
-    parameters.py     every dimension, with its source
+    __init__.py       empty
+    parameters.py     every fixed value with its source, plus DEFAULT_, MIN_ and MAX_ limits
+    config.py         Pydantic models for parametric projects only
+    outlines.py       helper shapes shared by several parts
+    joints.py         screw joints that assembly passes to the parts they join
     body.py           one module per printed part
     lid.py
     latch.py          parts that only work together share a module
-    assembly.py       build(): puts the parts together
+    assembly.py       build(): places the parts and returns Model, with no feature geometry
 ```
 
-Imports go one way: `assembly` uses parts, parts use `parameters`. Parts never import each other. A dimension that two parts share lives in `parameters.py`.
+`config.py` takes its defaults and limits from `parameters.py`. Its models use `extra="forbid"` and `frozen=True`. The top model is named `<Project>Config`.
+
+The `entry` in `project.toml` points at `<module>.assembly:build`.
+
+The loader puts each project's `src/` on `sys.path`, and `workshop check --all` builds every project in one process. A top-level `parameters` module would be shared between projects through `sys.modules`. Keeping it inside the project's package gives it a distinct import name.
+
+The dependency order is `parameters`, `config`, helper modules, part modules, then `assembly`. A module imports only from earlier layers. A part module may import helper modules but never another part module. Fixed values that two parts share live in `parameters.py`.
+
+`joints.py` is a helper module. Its functions take the catalogue as an argument and return `Joint` objects. They make no geometry. Within the project, the module imports only from `parameters` and `config`. Every `Joint` lives there, also when both parts share one module such as `latch.py`.
+
+## Module contents
+
+Every module starts with a docstring. A module that makes geometry states its origin and what X, Y and Z mean in that docstring.
+
+Contents follow this order:
+
+1. Module docstring.
+2. Imports.
+3. Constants that are not dimensions, such as directions and alignments.
+4. Types.
+5. Public functions in the order that `assembly` calls them, with `check_*` before `build_*`.
+6. Helpers below their first caller.
+7. Lookup tables of functions.
+
+A 3D result is typed `Shape`, imported from `build123d.topology`. A 2D outline is typed `Sketch`. `Part` always means `workshop.model.Part`. Do not import build123d's `Part`, including under another name such as `Part as Solid`.
 
 ## What `build` returns
 
@@ -33,24 +60,24 @@ def build() -> Model:
     )
 ```
 
-A parametric project takes its Pydantic model as the first argument: `build(config: BoxConfig)`.
+A parametric project takes its Pydantic model as the first argument: `build(config: SdCardBoxConfig)`.
 
-A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: BoxConfig, printer: Printer)`. It gets the printer named by `--printer` on `workshop build` or `workshop check`, or else the one the local settings choose. No project assumes a certain printer.
+A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: SdCardBoxConfig, printer: Printer)`. It gets the printer named by `--printer` on `workshop build` or `workshop check`, or else the one the local settings choose. No project assumes a certain printer.
 
-- Parts are modeled where they sit in the assembly. `print_rotation` turns each one onto the plate.
+- Parts are modelled where they sit in the assembly. `print_rotation` turns each one onto the plate.
 - `inlays` are the bodies that can print in a second colour.
-- `hardware` holds cards, devices and other things that aren't printed. They appear in `assembly.step` for interference checks. They are never exported for printing or checked by `workshop check`.
+- `hardware` holds cards, devices and other things that are not printed. They appear in `assembly.step` for interference checks and are never exported for printing. The joint checks also test the screws, nuts and washers of joints, see [Screw joints](#screw-joints).
 - `xy_scale` enlarges a part in X and Y for filament shrinkage. `seam` paints where the seam goes. `bodies` states how many separate bodies the mesh has, if it is not one.
-- `joints` lists the screws that hold parts together, see [Screw joints](#screw-joints).
+- `joints` lists the screws that hold parts together, see [Screw joints](#screw-joints). `build` passes each `Joint` to the build functions of both parts it joins and lists the same objects in `joints`. The checks test the holes that the parts cut.
 - `Model`, `Part` and `Hardware` come from `workshop.model`. `workshop build` and `workshop check` do all exporting and checking.
 
 ## Rules
 
-1. *Parameters.* Every dimension is a named value in millimetres. A comment gives its source: measured, a standard, the hardware, or a printed fit test. Values that follow from others are calculated, not typed again.
+1. *Parameters.* Every dimension is a named value in millimetres. Every constant has a source comment: a measurement, a standard, the catalogue, a printed fit test, or `Chosen.`. A section comment may give the source for the values under it. Values that follow from others are calculated, not typed again.
 2. *Fits.* A clearance comes from a named fit in `hardware/fits.toml`, is stated per side, and is never added silently to a nominal size. If no fit is right, it is its own parameter with a comment that says why.
-3. *Two kinds of values.* Options that a user may change go in the Pydantic model with limits. Values that must stay fixed, such as the Gridfinity standard, are constants.
+3. *Two kinds of values.* Options that a user may change go in the Pydantic model with limits. Values that must stay fixed, such as the Gridfinity standard, are constants in `parameters.py`. That file also holds the `DEFAULT_`, `MIN_` and `MAX_` values that `config.py` uses.
 4. *Impossible combinations* stop the build before any geometry is made. The message says what to change.
-5. *Coordinates.* The module's first lines state the origin and what X, Y and Z mean. The origin sits on a mating face or an axis of symmetry.
+5. *Coordinates.* The origin sits on a mating face or an axis of symmetry. Document it as described in [Module contents](#module-contents).
 6. *One function per feature*, named after it: `build_lid`, `hinge_hole`, `label_shelf`. A function takes values and returns a shape. It does not change shared state.
 7. *No side effects.* Importing a module or calling `build` writes no files and prints nothing.
 8. *2D first.* Draw the profile, then extrude or revolve it. Round corners in 2D where possible.
@@ -66,15 +93,29 @@ A project whose parts depend on the size of the printer adds a parameter named `
 
 Pattern: *what it belongs to*, then *feature*, then *dimension*. The name should be clear without its comment.
 
+Use these terms with one meaning:
+
+- `plate` is the printer's build plate. `baseplate` is the Gridfinity base.
+- `hardware` is the non-printed objects in an assembly. `catalogue` is the sizes and fits from `hardware/`. One catalogue file (currently `hardware/screws.toml`) covers screws, nuts and washers.
+- `label` is a printed label. Names that the slicer shows end in `_name`. The current `Part` fields are `title` for the object and `body_label` for its main body.
+- The cut overshoot is `CUT_OVERSHOOT` (currently `OVERSHOOT` in `workshop.joints` and in the fit test plate project).
+- Names use British spelling for centre, except where they match build123d, such as `Align.CENTER`. Project names follow forms such as `centre_x`, `SLIDER_CENTRE_X` and `magnet_centres` (currently `center_x`, `center_y`, `from_center_x`, `from_center_y`, `symbol_center_y`, `center`, `centered_cells`, `magnet_centers`, `SLIDER_CENTER_X`, `PIN_CENTER_X`, `HINGE_CENTER_X`, `SD_CENTER_X` and `GAUGE_CENTER_Y`).
+- The project model key is `config` (currently `parameters`) in `project.toml`.
+- Gridfinity uses the `baseplate` table (currently `base`) and `widened` keys (currently `edge_sides` on the base and `edge` on a box).
+- A joint's nut trap is `Joint.nut_trap` (currently `Joint.nut`).
+- The publish-check configuration key is `allowed_emails` (currently `allowed-emails`).
+
+Examples use the current API field names.
+
 | Kind | Example | Rule |
 |---|---|---|
 | Fixed dimension | `LID_WALL_THICKNESS = 2.0` | Upper case, in `parameters.py`. Millimetres need no suffix. |
 | Angle, count | `SHELF_UNDERSIDE_ANGLE`, `SD_SLOT_COUNT` | Degrees. Name other units: `SPRING_FORCE_NEWTONS`. |
 | Round feature | `hinge_hole_diameter` | Say `diameter` or `radius`, never `size` or `d`. Prefer diameter, since that is what gets measured. |
-| Clearance | `BUTTON_CLEARANCE_PER_SIDE` | Always `_PER_SIDE`, so nobody has to guess whether it is doubled. |
+| Clearance | `BUTTON_CLEARANCE_PER_SIDE` | Always `_PER_SIDE`, so nobody has to guess whether it is doubled. A total gap is a `margin`. |
 | Measured object | `SD_CARD_WIDTH`, `SD_SLOT_WIDTH` | The real object and the space for it have different names. The second is calculated from the first. |
-| Position | `shelf_top_z`, `latch_center_x` | Ends in the axis. A distance does not: `shelf_depth`. |
-| Extents | `width` X, `length` Y, `height` Z | The same meaning in every project. `depth` is how far a hole or pocket goes in, and `thickness` is a wall or plate. |
+| Position | `shelf_top_z`, `latch_centre_x` | Ends in the axis. A distance does not: `shelf_depth`. |
+| Extents | `width` X, `length` Y, `height` Z | The same meaning in every project. `depth` is how far a hole or pocket goes in. `thickness` is a wall or plate. |
 | Side | `left`, `right`, `front`, `back` | As seen from the front, with the front at negative Y. |
 | Shape | `lid`, `hinge_hole`, `label_outline` | Named by what it is. `outline` is 2D. Not `part2`, `result` or `temp`. |
 | Yes or no | `has_lip`, `is_insert` | Reads as a statement. |
@@ -82,11 +123,11 @@ Pattern: *what it belongs to*, then *feature*, then *dimension*. The name should
 A good parameter block shows source and derivation:
 
 ```python
-HARDWARE = catalogue_for(__file__, Filament.PLA)
+CATALOGUE = catalogue_for(__file__, Filament.PLA)  # Fits for PLA from hardware/.
 
 SD_CARD_WIDTH = 24.0  # From the SD Association specification.
-SD_SLOT_WIDTH = HARDWARE.fitted(SD_CARD_WIDTH, "drop_in")
-TONGUE_CLEARANCE_PER_SIDE = HARDWARE.clearance("push_together")
+SD_SLOT_WIDTH = CATALOGUE.fitted(SD_CARD_WIDTH, "drop_in")  # The drop_in fit.
+TONGUE_CLEARANCE_PER_SIDE = CATALOGUE.clearance("push_together")  # The push_together fit.
 ```
 
 `fitted` adds the clearance on both sides, and `clearance` returns it for one side. Both come from `workshop.hardware`. When a fit prints too tight or too loose, correct it in `hardware/fits.toml`, not in the project.
@@ -114,33 +155,118 @@ slot = extrude(tongue_outline(TONGUE_CLEARANCE_PER_SIDE), TONGUE_HEIGHT + SLOT_E
 
 ```python
 screw_holes = [location * screw_hole for location in GridLocations(SCREW_SPACING_X, SCREW_SPACING_Y, 2, 2)]
-plate = plate - screw_holes
+body = body - screw_holes
 ```
 
 ### Screw joints
 
-A joint is described once. Its holes, its screw in the assembly and its checks all come from that description:
+A joint is described once in `joints.py`. Its holes, its screw in the assembly and its checks all come from that description. Each part cuts its own hole. `assembly.py` passes the joint to both parts and to `Model`.
+
+The following example shows the joint and its cuts by module in a box whose filament comes from its config. Dimensions and positions come from `parameters.py`, which has no `CATALOGUE` constant in this variant.
+
+In `joints.py`:
 
 ```python
-HARDWARE = catalogue_for(__file__, Filament.PETG)
+"""Screw joints between the lid and body."""
 
-lid_joint = Joint(
-    name="lid left",
-    catalogue=HARDWARE,
-    screw=HARDWARE.screw("machine-button", diameter=3, length=14),
-    at=Location((LID_SCREW_X, 0, LID_TOP_Z), (180, 0, 0)),  # On the lid's top, pointing down.
-    head_part="lid",
-    tip_part="body",
-    nut=NutTrap(HARDWARE.nut(diameter=3), seat=11, slot=(0, -1, 0)),  # Pushed in from the front.
-)
-lid = lid - lid_joint.head_cut()
-body = body - lid_joint.tip_cut()
-model = Model(parts=[Part("lid", lid), Part("body", body)], joints=[lid_joint])
+from build123d import Location
+
+from workshop.hardware import Catalogue
+from workshop.joints import Joint, NutTrap
+
+from .parameters import LID_SCREW_X, LID_TOP_Z
+
+
+def lid_left_joint(catalogue: Catalogue) -> Joint:
+    """The screw joint between the lid and body on the left."""
+    return Joint(
+        name="lid left",
+        catalogue=catalogue,
+        screw=catalogue.screw("machine-button", diameter=3, length=14),
+        at=Location((LID_SCREW_X, 0, LID_TOP_Z), (180, 0, 0)),  # On the lid's top, pointing down.
+        head_part="lid",
+        tip_part="body",
+        nut=NutTrap(catalogue.nut(diameter=3), seat=11, slot=(0, -1, 0)),  # Pushed in from the front.
+    )
 ```
 
-- A part that prints in several filaments takes the filament from its config, and calls `catalogue_for` in `build`.
+In `lid.py`:
+
+```python
+"""The lid and its screw cuts.
+
+The origin is at the centre of the body's top face, where the lid rests.
+X is the width, Y is the length with the front at negative Y, and Z is the height.
+The lid's top is at LID_TOP_Z.
+"""
+
+from build123d import Align, Box, Pos
+from build123d.topology import Shape
+
+from workshop.joints import Joint
+
+from .parameters import LID_LENGTH, LID_THICKNESS, LID_TOP_Z, LID_WIDTH
+
+
+def build_lid(joint: Joint) -> Shape:
+    """The lid with its screw head recess and clearance hole."""
+    lid = Pos(0, 0, LID_TOP_Z) * Box(
+        LID_WIDTH, LID_LENGTH, LID_THICKNESS, align=(Align.CENTER, Align.CENTER, Align.MAX)
+    )
+    return lid - joint.head_cut()
+```
+
+In `body.py`:
+
+```python
+"""The body and its screw cuts.
+
+The origin is at the centre of the body's top face, where the lid rests.
+X is the width, Y is the length with the front at negative Y, and Z is the height.
+The body lies below z = 0.
+"""
+
+from build123d import Align, Box
+from build123d.topology import Shape
+
+from workshop.joints import Joint
+
+from .parameters import BODY_HEIGHT, BODY_LENGTH, BODY_WIDTH
+
+
+def build_body(joint: Joint) -> Shape:
+    """The body with its screw hole and nut trap."""
+    body = Box(BODY_WIDTH, BODY_LENGTH, BODY_HEIGHT, align=(Align.CENTER, Align.CENTER, Align.MAX))
+    return body - joint.tip_cut()
+```
+
+In `assembly.py`:
+
+```python
+"""The lid and body assembly with its shared screw joint."""
+
+from workshop.hardware import catalogue_for
+from workshop.model import Model, Part
+
+from .body import build_body
+from .config import SdCardBoxConfig
+from .joints import lid_left_joint
+from .lid import build_lid
+
+
+def build(config: SdCardBoxConfig) -> Model:
+    """The lid and body with their shared screw joint."""
+    catalogue = catalogue_for(__file__, config.filament)
+    lid_joint = lid_left_joint(catalogue)
+    return Model(
+        parts=[Part("lid", build_lid(lid_joint)), Part("body", build_body(lid_joint))],
+        joints=[lid_joint],
+    )
+```
+
+- A project with one filament has a `CATALOGUE` constant in `parameters.py`, as in the parameter block above. A project whose filament comes from its config calls `catalogue_for` in `build` in `assembly.py`. It passes the catalogue to `joints.py` and to every part that needs a fit. Joint functions take the catalogue as an argument in both cases.
 - Without `nut`, the screw cuts its thread into a pilot hole. Only wood screws can do that.
-- `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that can't be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic around a hole or nut, a head or nut with no plastic to rest on, and a head that a screwdriver can't reach. They also report hardware that runs into other hardware.
+- `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that cannot be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic around a hole or nut, a head or nut with no plastic to rest on, and a head that a screwdriver cannot reach. They also report hardware that runs into other hardware.
 - Set `tip_may_show=True` when the tip may come out, for example with a nut that is pushed in along the screw.
 
 ### Edges
@@ -154,10 +280,21 @@ lid = chamfer(top_outer_edges, LID_EDGE_CHAMFER)
 
 ### Other patterns
 
-- *Symmetric parts:* model one half or one feature, then `mirror` it. Don't type the coordinates twice.
+- *Symmetric parts:* model one half or one feature, then `mirror` it. Do not type the coordinates twice.
 - *Related values that travel together* go in a frozen dataclass, for example `Hinge(pin_diameter, knuckle_diameter, width)`.
 - *Values calculated from a config* are properties on the shape's dataclass. They are not calculated again in each function.
 - *Building a part* reads top to bottom: outer shape, hollow, added features, cuts, edge finishing.
 - *Moving parts* take their position as an argument, for example `build_lid(open_angle=0)`, so both end positions can be checked for interference.
 - *Variants* are parameters or config files. A copied module is never a variant, and old versions live in git.
 - *A small test piece* for a critical fit imports the same outline functions as the real part.
+
+## Project README
+
+Sections follow this order:
+
+1. Title and purpose, with the build command.
+2. Config, for parametric projects only. Use a table with `Key`, `Default` and `Meaning` columns. Every meaning says what the value is, its unit and what it is measured from.
+3. Print settings.
+4. Assembly, including the hardware.
+5. Project-specific sections.
+6. Credits.
