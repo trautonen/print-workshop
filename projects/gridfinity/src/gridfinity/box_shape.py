@@ -57,7 +57,7 @@ class BoxShape:
         filament = config.filament or default_filament
         return cls(
             name=config.name or f"box {number}",
-            grid=baseplate.box_grid(columns, rows, config.edge),
+            grid=baseplate.box_grid(columns, rows, config.widened),
             height_units=height_units,
             wall_thickness=config.wall,
             has_lip=config.stacking_lip,

@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from itertools import accumulate, product
 from typing import Self
 
-from .config import BaseConfig, Magnets, WidenedCells
+from .config import BaseplateConfig, Magnets, WidenedCells
 from .parameters import CELL_SIZE, MAGNET_FROM_CELL_EDGE
 
 type Point = tuple[float, float]
@@ -88,7 +88,7 @@ class Grid:
 
 @dataclass(frozen=True)
 class Baseplate:
-    """The cells of the whole baseplate. The leftover space widens the column and row at the config's `edge_sides`."""
+    """The cells of the whole baseplate. The leftover space widens the column and row on the `widened` sides."""
 
     grid: Grid
     extra_width: float
@@ -98,11 +98,11 @@ class Baseplate:
     magnets: Magnets
 
     @classmethod
-    def from_config(cls, config: BaseConfig) -> Self:
+    def from_config(cls, config: BaseplateConfig) -> Self:
         width, length = (size - config.clearance for size in config.area)
-        is_right, is_back = "right" in config.edge_sides, "back" in config.edge_sides
-        extra_width = width % CELL_SIZE if is_right or "left" in config.edge_sides else 0.0
-        extra_length = length % CELL_SIZE if is_back or "front" in config.edge_sides else 0.0
+        is_right, is_back = "right" in config.widened, "back" in config.widened
+        extra_width = width % CELL_SIZE if is_right or "left" in config.widened else 0.0
+        extra_length = length % CELL_SIZE if is_back or "front" in config.widened else 0.0
         return cls(
             grid=Grid(
                 cell_sizes(int(width // CELL_SIZE), extra_width, is_last_widened=is_right),

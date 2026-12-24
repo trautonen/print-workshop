@@ -10,12 +10,12 @@ The baseplate fills the area with 42 mm cells and widens one outer column and ro
 
 ## Config
 
-`[base]` describes the baseplate:
+`[baseplate]` describes the baseplate:
 
 | Key | Default | Meaning |
 |---|---|---|
 | `area` | required | Width and length in mm of the space for the baseplate, such as the inside of a drawer or a box |
-| `edge_sides` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty |
+| `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty |
 | `clearance` | `0.5` | How much smaller than the area the baseplate is, in mm |
 | `magnets` | `"none"` | `"corners"` makes magnet holes in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
 | `filament` | `"pla"` | `"pla"` or `"petg"`. PETG boxes are made 0.8 % larger in X and Y, because PETG shrinks more |
@@ -26,7 +26,7 @@ Each `[[box]]` makes one box:
 |---|---|---|
 | `size` | required | Cells in X, cells in Y, and height in units of 7 mm. The box must fit the baseplate |
 | `name` | `box 1`, `box 2`, ... | Name in the slicer |
-| `edge` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner |
+| `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner |
 | `stacking_lip` | `true` | Lip that another box stands on |
 | `label` | none | Text, with symbols such as `{screw socket hex}`, `{nut}` and `{washer}` |
 | `label_shelf` | `true` with a label | Shelf at the back that carries the label |
@@ -35,7 +35,7 @@ Each `[[box]]` makes one box:
 | `shelf_depth` | `12` | In mm |
 | `text_height` | `5` | Height of the capitals in mm |
 | `wall` | `1.2` | 0.8 to 2.0 mm |
-| `filament` | the base's filament | `"pla"` or `"petg"` |
+| `filament` | the baseplate's filament | `"pla"` or `"petg"` |
 
 A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `countersunk`, `pan`, `flange` and `hex`. Drives are `hex`, `torx`, `phillips`, `pozidriv`, `slot` and `square`. A hex head takes no drive.
 

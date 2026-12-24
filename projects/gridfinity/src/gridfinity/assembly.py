@@ -24,9 +24,9 @@ from .seam import seam_mask
 
 
 def build(config: GridfinityConfig, printer: Printer) -> Model:
-    baseplate = Baseplate.from_config(config.base)
+    baseplate = Baseplate.from_config(config.baseplate)
     shapes = [
-        BoxShape.from_config(number, box, baseplate, config.base.filament)
+        BoxShape.from_config(number, box, baseplate, config.baseplate.filament)
         for number, box in enumerate(config.box, start=1)
     ]
     for shape in shapes:

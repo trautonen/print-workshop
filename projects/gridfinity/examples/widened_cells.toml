@@ -1,7 +1,7 @@
 # Widened cells on the right and at the back, without magnets.
-[base]
+[baseplate]
 area = [300, 200]
-edge_sides = ["right", "back"]
+widened = ["right", "back"]
 magnets = "none"
 
 [[box]]
@@ -10,21 +10,21 @@ size = [2, 1, 5]
 label = "M3 screws"
 
 [[box]]
-name = "1x1x5 edge-x"
+name = "1x1x5 widened-x"
 size = [1, 1, 5]
-edge = "x"
+widened = "x"
 label = "Wire ties"
 
 [[box]]
-name = "1x1x5 edge-y"
+name = "1x1x5 widened-y"
 size = [1, 1, 5]
-edge = "y"
+widened = "y"
 label = "Fuses"
 
 [[box]]
 name = "1x1x5 corner"
 size = [1, 1, 5]
-edge = "both"
+widened = "both"
 label = "Tape"
 
 [[box]]
