@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 from workshop.checks import CheckResult, check_part
 from workshop.errors import WorkshopError
 from workshop.export import write_assembly, write_part
+from workshop.joint_checks import check_joints
 from workshop.meshes import mesh_part
 from workshop.model import Model
 from workshop.printers import Printer, printer_for
@@ -95,6 +96,7 @@ def build_project(repository: Path, project: Project, config: Path | None) -> tu
         mesh = mesh_part(part)
         files += write_part(mesh, folder)
         results += check_part(mesh, printer)
+    results += check_joints(model)
     return [*files, write_assembly(model, folder)], results
 
 
@@ -102,7 +104,8 @@ def check_project(repository: Path, project: Project, config: Path | None) -> li
     """Builds the model in memory, so that the result never depends on old files."""
     printer = printer_for(repository, project.folder)
     model = build_model(project, config, printer)
-    return [result for part in model.parts for result in check_part(mesh_part(part), printer)]
+    results = [result for part in model.parts for result in check_part(mesh_part(part), printer)]
+    return results + check_joints(model)
 
 
 def describe_parameters(project: Project) -> str:
