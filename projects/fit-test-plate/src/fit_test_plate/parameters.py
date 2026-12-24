@@ -17,7 +17,7 @@ SCREW_SPACING = 19.0
 NUT_SEAT = 11.0  # From the top of the lid. Leaves 5 mm of the base between the nut and the lid.
 
 GAUGE_HEIGHT = 16.0  # Chosen.
-GAUGE_CENTER_Y = 45.0
+GAUGE_CENTRE_Y = 45.0
 FEATURE_Y = 3.0  # From the centre of the gauge block.
 
 PIN_WIDTH = 5.3  # Chosen.
@@ -28,17 +28,17 @@ PIN_HANDLE_WIDTH = 14.0
 PIN_HANDLE_HEIGHT = 8.0
 PIN_HANDLE_CORNER_RADIUS = 2.0  # Chosen.
 PIN_HOLE_EXTRA_DEPTH = 0.5
-PIN_CENTER_X = -43.0
+PIN_CENTRE_X = -43.0
 
 SD_CARD_WIDTH = 24.0  # From the SD Association specification.
 SD_CARD_THICKNESS = 2.1  # From the SD Association specification.
 SD_SLOT_DEPTH = 12.0
-SD_CENTER_X = -12.0
+SD_CENTRE_X = -12.0
 
 SLIDER_WIDTH = 9.0  # Chosen.
 SLIDER_HEIGHT = 15.0  # Chosen.
 SLIDER_CORNER_RADIUS = 1.0
-SLIDER_CENTER_X = 16.0
+SLIDER_CENTRE_X = 16.0
 
 HINGE_PIN_DIAMETER = 5.0  # Chosen.
 HINGE_PIN_HEAD_DIAMETER = 8.0
@@ -50,6 +50,6 @@ HINGE_KNUCKLE_DIAMETER = 11.0
 HINGE_LEAF_LENGTH = 18.0  # From the axis.
 HINGE_ROOM_TO_TURN = 1.0  # Between the leaf and the gauge block.
 HINGE_AXIS_Z = GAUGE_HEIGHT + HINGE_KNUCKLE_DIAMETER / 2 + HINGE_ROOM_TO_TURN
-HINGE_CENTER_X = 42.0
+HINGE_CENTRE_X = 42.0
 
 FIRST_LAYER_CHAMFER = 0.5  # Keeps a squeezed first layer from changing a fit.

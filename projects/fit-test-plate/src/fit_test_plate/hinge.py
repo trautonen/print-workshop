@@ -1,8 +1,8 @@
 """The hinge leaf and the hinge pin, which only work together.
 
 The origin is the centre of the base's underside. X is the width, Y is the length with the front at negative Y, and Z
-points up. Both parts sit on the hinge axis, which runs along X at y = GAUGE_CENTER_Y + FEATURE_Y and z = HINGE_AXIS_Z
-above the base's underside. The hinge is centred along the axis at HINGE_CENTER_X. The leaf stands between the ears of
+points up. Both parts sit on the hinge axis, which runs along X at y = GAUGE_CENTRE_Y + FEATURE_Y and z = HINGE_AXIS_Z
+above the base's underside. The hinge is centred along the axis at HINGE_CENTRE_X. The leaf stands between the ears of
 the gauge block, and the pin passes through the ears and the leaf.
 """
 
@@ -15,9 +15,9 @@ from .outlines import along_x, hinge_width
 from .parameters import (
     FEATURE_Y,
     FIRST_LAYER_CHAMFER,
-    GAUGE_CENTER_Y,
+    GAUGE_CENTRE_Y,
     HINGE_AXIS_Z,
-    HINGE_CENTER_X,
+    HINGE_CENTRE_X,
     HINGE_KNUCKLE_DIAMETER,
     HINGE_LEAF_LENGTH,
     HINGE_LEAF_WIDTH,
@@ -49,4 +49,4 @@ def build_hinge_pin(catalogue: Catalogue) -> Shape:
 
 def on_hinge_axis(shape: Shape) -> Shape:
     """The shape moved from the hinge axis at the origin to its place on the gauge block."""
-    return Pos(HINGE_CENTER_X, GAUGE_CENTER_Y + FEATURE_Y, HINGE_AXIS_Z) * shape
+    return Pos(HINGE_CENTRE_X, GAUGE_CENTRE_Y + FEATURE_Y, HINGE_AXIS_Z) * shape

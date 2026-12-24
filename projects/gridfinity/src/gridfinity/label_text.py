@@ -66,14 +66,14 @@ def label_text(shape: BoxShape, label: str) -> Shape:
     line = text_line(label, shape.text_height)
     check_text(shape, label, line, area)
     bounds = line.outline.bounding_box()
-    center_x = (bounds.min.X + bounds.max.X) / 2
+    centre_x = (bounds.min.X + bounds.max.X) / 2
     if area.front_margin is None:
         y = (area.front_y + area.back_y) / 2 - (line.bottom_y + line.top_y) / 2
     else:
         y = area.front_y + area.front_margin - bounds.min.Y
     # Upward whatever way an outline runs: a clockwise symbol face would otherwise extrude down.
     text = extrude(line.outline, TEXT_DEPTH, dir=(0, 0, 1))
-    return Pos(-center_x, y, shape.shelf_top_z - TEXT_DEPTH) * text
+    return Pos(-centre_x, y, shape.shelf_top_z - TEXT_DEPTH) * text
 
 
 def shelf_text_area(shape: BoxShape) -> TextArea:
@@ -123,14 +123,14 @@ def text_line(label: str, text_height: float) -> TextLine:
     baseline_y = text_outline("H", text_height).bounding_box().min.Y
     bottom_y, top_y = capitals_and_descenders.min.Y, capitals_and_descenders.max.Y
     symbol_height = SYMBOL_HEIGHT_RATIO * text_height
-    symbol_center_y = baseline_y + text_height / 2
+    symbol_centre_y = baseline_y + text_height / 2
     pieces: list[Sketch] = []
     left_x = 0.0
     for word in filter(None, (part.strip() for part in re.split(r"(\{[^}]*\})", label))):
         if word.startswith("{") and word.endswith("}"):
-            piece = Pos(0, symbol_center_y) * symbol(word[1:-1].split(), symbol_height)
-            bottom_y = min(bottom_y, symbol_center_y - symbol_height / 2)
-            top_y = max(top_y, symbol_center_y + symbol_height / 2)
+            piece = Pos(0, symbol_centre_y) * symbol(word[1:-1].split(), symbol_height)
+            bottom_y = min(bottom_y, symbol_centre_y - symbol_height / 2)
+            top_y = max(top_y, symbol_centre_y + symbol_height / 2)
         else:
             piece = text_outline(word, text_height)
         piece = Pos(left_x - piece.bounding_box().min.X) * piece

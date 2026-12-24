@@ -95,22 +95,22 @@ def box_outside(shape: BoxShape) -> Shape:
 
 def foot(cell: Cell) -> Shape:
     width, length = cell.width - 2 * BOX_CLEARANCE_PER_SIDE, cell.length - 2 * BOX_CLEARANCE_PER_SIDE
-    return Pos(cell.center_x, cell.center_y) * profile_stack(width, length, BOX_CORNER_RADIUS, FOOT_PROFILE)
+    return Pos(cell.centre_x, cell.centre_y) * profile_stack(width, length, BOX_CORNER_RADIUS, FOOT_PROFILE)
 
 
 def magnet_holes(shape: BoxShape, magnets: Magnets) -> list[Shape]:
     hole = Cylinder(MAGNET_HOLE_DIAMETER / 2, MAGNET_HOLE_DEPTH, align=(Align.CENTER, Align.CENTER, Align.MIN))
-    return [Pos(x, y) * hole for x, y in magnet_centers(shape, magnets)]
+    return [Pos(x, y) * hole for x, y in magnet_centres(shape, magnets)]
 
 
-def magnet_centers(shape: BoxShape, magnets: Magnets) -> list[Point]:
+def magnet_centres(shape: BoxShape, magnets: Magnets) -> list[Point]:
     match magnets:
         case Magnets.NONE:
             return []
         case Magnets.CORNERS:
-            return Cell(0, 0, shape.grid.width, shape.grid.length).magnet_centers
+            return Cell(0, 0, shape.grid.width, shape.grid.length).magnet_centres
         case Magnets.ALL:
-            return [center for cell in shape.cells for center in cell.magnet_centers]
+            return [centre for cell in shape.cells for centre in cell.magnet_centres]
 
 
 def cavity(shape: BoxShape) -> Shape:

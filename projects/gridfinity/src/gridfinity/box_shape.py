@@ -72,7 +72,7 @@ class BoxShape:
 
     @property
     def cells(self) -> list[Cell]:
-        return self.grid.centered_cells
+        return self.grid.centred_cells
 
     @property
     def width(self) -> float:

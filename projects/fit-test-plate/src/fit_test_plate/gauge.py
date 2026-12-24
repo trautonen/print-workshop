@@ -1,7 +1,7 @@
 """The gauge block, with the places for the loose test pieces.
 
 The origin is the centre of the base's underside. X is the width, Y is the length with the front at negative Y, and Z
-points up. The gauge block stands on z = 0 behind the base, centred at GAUGE_CENTER_Y. Its cuts are modelled around
+points up. The gauge block stands on z = 0 behind the base, centred at GAUGE_CENTRE_Y. Its cuts are modelled around
 the centre of the block and moved to their place at the end.
 """
 
@@ -15,39 +15,39 @@ from .parameters import (
     FEATURE_Y,
     FIRST_LAYER_CHAMFER,
     FRONT_TEXT_Y,
-    GAUGE_CENTER_Y,
+    GAUGE_CENTRE_Y,
     GAUGE_HEIGHT,
     HINGE_AXIS_Z,
-    HINGE_CENTER_X,
+    HINGE_CENTRE_X,
     HINGE_KNUCKLE_DIAMETER,
     HINGE_PIN_DIAMETER,
     OVERSHOOT,
-    PIN_CENTER_X,
+    PIN_CENTRE_X,
     PIN_HOLE_EXTRA_DEPTH,
     PIN_LENGTH,
     SD_CARD_THICKNESS,
     SD_CARD_WIDTH,
-    SD_CENTER_X,
+    SD_CENTRE_X,
     SD_SLOT_DEPTH,
-    SLIDER_CENTER_X,
+    SLIDER_CENTRE_X,
 )
 
 
 def build_gauge(catalogue: Catalogue) -> Shape:
     """The gauge block with a hole for the push pin, a slot for the SD card, a channel for the slider and hinge ears."""
     gauge: Shape = block(GAUGE_HEIGHT)
-    gauge = gauge - Pos(PIN_CENTER_X, FEATURE_Y, GAUGE_HEIGHT) * push_hole(catalogue)
-    gauge = gauge - Pos(SD_CENTER_X, FEATURE_Y, GAUGE_HEIGHT) * sd_slot(catalogue)
-    gauge = gauge - Pos(SLIDER_CENTER_X, FEATURE_Y, 0) * slider_channel(catalogue)
-    gauge = gauge + Pos(HINGE_CENTER_X, FEATURE_Y, HINGE_AXIS_Z) * hinge_ears(catalogue)
+    gauge = gauge - Pos(PIN_CENTRE_X, FEATURE_Y, GAUGE_HEIGHT) * push_hole(catalogue)
+    gauge = gauge - Pos(SD_CENTRE_X, FEATURE_Y, GAUGE_HEIGHT) * sd_slot(catalogue)
+    gauge = gauge - Pos(SLIDER_CENTRE_X, FEATURE_Y, 0) * slider_channel(catalogue)
+    gauge = gauge + Pos(HINGE_CENTRE_X, FEATURE_Y, HINGE_AXIS_Z) * hinge_ears(catalogue)
     for text, x in {
-        "push_together": PIN_CENTER_X,
-        "drop_in": SD_CENTER_X,
-        "sliding": SLIDER_CENTER_X,
-        "hinge": HINGE_CENTER_X,
+        "push_together": PIN_CENTRE_X,
+        "drop_in": SD_CENTRE_X,
+        "sliding": SLIDER_CENTRE_X,
+        "hinge": HINGE_CENTRE_X,
     }.items():
         gauge = gauge - engraving(text, x, FRONT_TEXT_Y, GAUGE_HEIGHT)
-    return Pos(0, GAUGE_CENTER_Y, 0) * gauge
+    return Pos(0, GAUGE_CENTRE_Y, 0) * gauge
 
 
 def push_hole(catalogue: Catalogue) -> Shape:
