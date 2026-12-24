@@ -5,7 +5,7 @@ from workshop.filament import Filament
 type Profile = list[tuple[float, float]]  # Each point is (z, inset from the outer face), from the bottom up.
 
 LINE_WIDTH = 0.4  # Of a 0.4 mm nozzle.
-CUT_OVERSHOOT = 1.0  # How far a cutting shape continues past the surface it cuts.
+CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
 
 # Percent that a part shrinks in X and Y more than PLA, which the clearances are set for.
 # PETG: 0.8 is a published starting value, to be replaced by a measured print.

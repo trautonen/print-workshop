@@ -13,6 +13,7 @@ from workshop.hardware import Catalogue
 
 from .outlines import along_x, hinge_width
 from .parameters import (
+    CUT_OVERSHOOT,
     FEATURE_Y,
     FIRST_LAYER_CHAMFER,
     GAUGE_CENTRE_Y,
@@ -25,7 +26,6 @@ from .parameters import (
     HINGE_PIN_END,
     HINGE_PIN_HEAD_DIAMETER,
     HINGE_PIN_HEAD_THICKNESS,
-    OVERSHOOT,
 )
 
 
@@ -34,7 +34,9 @@ def build_hinge_leaf(catalogue: Catalogue) -> Shape:
     radius = HINGE_KNUCKLE_DIAMETER / 2
     flag = Polygon((-radius, 0), (radius, 0), (radius, HINGE_LEAF_LENGTH), (-radius, HINGE_LEAF_LENGTH), align=None)
     leaf = along_x(Circle(radius), HINGE_LEAF_WIDTH) + along_x(flag, HINGE_LEAF_WIDTH)
-    leaf = leaf - along_x(Circle(catalogue.fitted(HINGE_PIN_DIAMETER, "hinge") / 2), HINGE_LEAF_WIDTH + 2 * OVERSHOOT)
+    leaf = leaf - along_x(
+        Circle(catalogue.fitted(HINGE_PIN_DIAMETER, "hinge") / 2), HINGE_LEAF_WIDTH + 2 * CUT_OVERSHOOT
+    )
     return on_hinge_axis(leaf)
 
 

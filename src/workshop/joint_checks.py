@@ -7,7 +7,7 @@ from build123d import Location, Pos, Solid
 from build123d.topology import Shape
 
 from workshop.checks import CheckResult, Level
-from workshop.joints import END_GAP, OVERSHOOT, Joint, cylinder
+from workshop.joints import CUT_OVERSHOOT, END_GAP, Joint, cylinder
 from workshop.model import Hardware, Model
 
 SCREWDRIVER_LENGTH = 50.0
@@ -51,7 +51,7 @@ def crop(shape: Shape, joint: Joint) -> list[Solid]:
     widest = max(joint.recess_diameter, 2 * joint.nut_trap.nut.across_flats if joint.nut_trap else 0.0)
     region = cylinder(
         widest + 4 * MIN_WALL,
-        joint.recess_depth - OVERSHOOT,
+        joint.recess_depth - CUT_OVERSHOOT,
         max(joint.tip_z, joint.nut_trap.seat + joint.nut_trap.nut.thickness if joint.nut_trap else 0.0) + 2 * TIP_COVER,
     )
     shared = shape & (joint.at * region)

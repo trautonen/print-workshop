@@ -3,7 +3,7 @@
 BLOCK_WIDTH = 118.0  # Chosen, for all blocks.
 BLOCK_LENGTH = 26.0  # Chosen.
 BLOCK_CORNER_RADIUS = 3.0  # Chosen.
-OVERSHOOT = 1.0  # How far a cut passes the surface it cuts.
+CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
 
 TEXT_HEIGHT = 3.2  # Chosen. Strokes are 0.65 mm wide.
 TEXT_DEPTH = 0.6  # Three layers of 0.2 mm.

@@ -14,9 +14,9 @@ from .parameters import (
     BLOCK_CORNER_RADIUS,
     BLOCK_LENGTH,
     BLOCK_WIDTH,
+    CUT_OVERSHOOT,
     HINGE_EAR_THICKNESS,
     HINGE_LEAF_WIDTH,
-    OVERSHOOT,
     PIN_CORNER_RADIUS,
     PIN_ROOT_FLARE,
     PIN_WIDTH,
@@ -35,7 +35,7 @@ def block(height: float) -> Shape:
 def engraving(text: str, centre_x: float, centre_y: float, surface_z: float) -> Shape:
     """The text centred at the given point, to cut from a surface at surface_z."""
     letters = Text(text, TEXT_HEIGHT / CAP_HEIGHT_RATIO, font_path=str(FONT_PATH))
-    return Pos(centre_x, centre_y, surface_z - TEXT_DEPTH) * extrude(letters, TEXT_DEPTH + OVERSHOOT)
+    return Pos(centre_x, centre_y, surface_z - TEXT_DEPTH) * extrude(letters, TEXT_DEPTH + CUT_OVERSHOOT)
 
 
 def push_pin_shape(clearance_per_side: float, length: float, top: float) -> Shape:

@@ -10,7 +10,7 @@ from workshop.errors import WorkshopError
 from workshop.hardware import Catalogue, Nut, Screw, Washer
 from workshop.model import Hardware
 
-OVERSHOOT = 1.0  # Above the outer surface, so that no skin remains.
+CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
 END_GAP = 0.3  # Past the screw's tip, and past the nut.
 
 
@@ -161,12 +161,12 @@ class Joint:
 
     def head_cut(self) -> Shape:
         """To remove from the head part: the recess and the hole for the screw."""
-        cut: Shape = cylinder(self.hole_diameter, -OVERSHOOT, self.tip_z + END_GAP)
+        cut: Shape = cylinder(self.hole_diameter, -CUT_OVERSHOOT, self.tip_z + END_GAP)
         if self.is_countersunk:
-            cut = cut + cylinder(self.recess_diameter, -OVERSHOOT, 0)
+            cut = cut + cylinder(self.recess_diameter, -CUT_OVERSHOOT, 0)
             cut = cut + cone(self.recess_diameter, self.hole_diameter, 0, self.recess_depth)
         else:
-            cut = cut + cylinder(self.recess_diameter, -OVERSHOOT, self.recess_depth)
+            cut = cut + cylinder(self.recess_diameter, -CUT_OVERSHOOT, self.recess_depth)
         return self.at * cut
 
     def tip_cut(self) -> Shape:
@@ -200,11 +200,11 @@ class Joint:
         if self.washer:
             bottom = self.head_bottom_z + self.washer.thickness
             ring = cylinder(self.washer.outer_diameter, self.head_bottom_z, bottom)
-            hole = cylinder(self.washer.inner_diameter, self.head_bottom_z - OVERSHOOT, bottom + OVERSHOOT)
+            hole = cylinder(self.washer.inner_diameter, self.head_bottom_z - CUT_OVERSHOOT, bottom + CUT_OVERSHOOT)
             items.append(Hardware(f"{self.name} washer", self.at * (ring - hole)))
         if self.nut_trap:
             nut = self.nut_trap.nut
-            bored = hexagon(nut.across_flats, nut.thickness) - cylinder(nut.diameter, -OVERSHOOT, 2 * nut.thickness)
+            bored = hexagon(nut.across_flats, nut.thickness) - cylinder(nut.diameter, -CUT_OVERSHOOT, 2 * nut.thickness)
             place = self.at * Pos(0, 0, self.nut_trap.seat) * Rot(0, 0, self.slot_angle)
             items.append(Hardware(f"{self.name} nut", place * bored))
         return items
