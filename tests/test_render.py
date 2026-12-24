@@ -11,14 +11,14 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from build123d import Box, Cylinder, Pos
-from conftest import PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, write_wide_printer
+from conftest import PRINTER, PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, write_wide_printer
 from typer.testing import CliRunner
 
 from workshop.build import output_folder
 from workshop.cli import app
 from workshop.errors import WorkshopError
 from workshop.model import Hardware, Model, Part
-from workshop.printers import printer_for
+from workshop.printers import Printer, printer_for
 from workshop.projects import Project, get_project
 
 if TYPE_CHECKING:
@@ -82,6 +82,11 @@ def table_statuses(text: str) -> dict[str, str]:
     return {part.strip(): status.strip() for part, status, _ in rows}
 
 
+def notices(stderr: str) -> list[str]:
+    """The lines that a comparison prints to stderr besides the paths of the files it wrote."""
+    return [line for line in stderr.splitlines() if not line.startswith("build/")]
+
+
 def named_blocks(*names: str, distance: float = 20) -> Model:
     """A row of 10 mm cubes with the given part names and `distance` between their centres, by default apart."""
     return Model(parts=[Part(name, Pos(distance * index, 0, 0) * Box(10, 10, 10)) for index, name in enumerate(names)])
@@ -93,6 +98,12 @@ def git(folder: Path, *arguments: str) -> str:
         ["git", "-C", str(folder), *identity, *arguments], capture_output=True, text=True, check=True
     )
     return completed.stdout.strip()
+
+
+def worktrees(repository: Path) -> list[str]:
+    """The folders of the worktrees that git has on record, starting with the repository itself."""
+    lines = git(repository, "worktree", "list", "--porcelain").splitlines()
+    return [line.removeprefix("worktree ") for line in lines if line.startswith("worktree ")]
 
 
 def commit_repository(repository: Path) -> None:
@@ -111,13 +122,16 @@ def fake_build_process(
     takes_printer: bool = False,
     commands: list[list[str]] | None = None,
     environments: list[dict[str, str]] | None = None,
+    printers: list[Printer] | None = None,
 ) -> SimpleNamespace:
     """A stand-in for the subprocess module that writes files instead of building.
 
     A build writes empty files with the given names, or the steps of `model` when it is given. They go into the output
     folder of the config file after `--config`, or into the folder without a config when the command names none. The
     help command lists `--printer` when `takes_printer` is set. Every command is appended to `commands`, and the
-    environment it receives to `environments`. A real base build would sync a uv environment in the checkout.
+    environment it receives to `environments`. When `printers` is given, a build looks up its printer in its working
+    folder, by the name after `--printer` or else in the local settings, and appends it to the list. A real base build
+    would sync a uv environment in the checkout.
     """
 
     def run(command: list[str], *, cwd: Path, env: dict[str, str], **_: object) -> "subprocess.CompletedProcess[str]":
@@ -127,6 +141,9 @@ def fake_build_process(
             environments.append(env)
         if command[-1] == "--help":
             return subprocess.CompletedProcess(command, 0, stdout="--printer\n" if takes_printer else "--config\n")
+        if printers is not None:
+            printer_name = command[command.index("--printer") + 1] if "--printer" in command else None
+            printers.append(printer_for(cwd, get_project(cwd, project.settings.name).folder, printer_name))
         config = Path(command[command.index("--config") + 1]) if "--config" in command else None
         folder = output_folder(cwd, project, config)
         folder.mkdir(parents=True, exist_ok=True)
@@ -303,6 +320,7 @@ def test_a_comparison_prints_only_the_table_to_stdout_and_the_file_names_to_stde
     written = {file.name for file in (root / "build/demo/renders").iterdir()}
     assert "compare.block.png" in written
     assert written <= {Path(line).name for line in result.stderr.splitlines()}
+    assert notices(result.stderr) == []
 
 
 def test_the_comparison_table_names_the_views_that_its_statuses_cover(
@@ -387,16 +405,6 @@ def test_comparison_reports_parts_that_only_one_side_has(tmp_path: Path):
     assert by_part["gone"].image is None
 
 
-def test_comparison_with_an_empty_base_adds_every_part_and_the_assembly(tmp_path: Path):
-    (tmp_path / "base").mkdir()
-    write_model(named_blocks("first", "second"), tmp_path / "head")
-
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
-
-    assert statuses(renders) == dict.fromkeys(["first", "second", "assembly"], render.Status.ADDED)
-    assert all(item.image in renders.images for item in renders.comparisons)
-
-
 @pytest.mark.parametrize("views", ["nonsense", "iso,nonsense", ""])
 def test_render_rejects_an_unknown_view_and_an_empty_list_of_views(repository: Path, add_demo: AddDemo, views: str):
     add_demo(BLOCK)
@@ -422,11 +430,17 @@ def test_base_checkout_holds_the_ref_and_is_removed_with_its_untracked_files(rep
         (folder / ".venv").mkdir()
         (folder / ".venv/marker").write_text("")
 
-    worktrees = [
-        line for line in git(repository, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")
-    ]
     assert not folder.exists()
-    assert len(worktrees) == 1
+    assert worktrees(repository) == [str(repository.resolve())]
+
+
+def test_base_checkout_is_removed_when_the_comparison_fails(repository: Path):
+    commit_repository(repository)
+
+    with pytest.raises(WorkshopError, match="the build failed"), render.base_checkout(repository, "HEAD"):
+        raise WorkshopError("the build failed")
+
+    assert worktrees(repository) == [str(repository.resolve())]
 
 
 def test_base_checkout_keeps_the_record_of_a_worktree_whose_folder_is_moved_away(repository: Path):
@@ -438,7 +452,7 @@ def test_base_checkout_keeps_the_record_of_a_worktree_whose_folder_is_moved_away
     with render.base_checkout(root, "HEAD"):
         pass
 
-    assert f"worktree {root / 'other'}" in git(root, "worktree", "list", "--porcelain").splitlines()
+    assert str(root / "other") in worktrees(root)
 
 
 def test_a_comparison_with_a_ref_that_does_not_exist_fails_and_writes_nothing(repository: Path, add_demo: AddDemo):
@@ -450,16 +464,6 @@ def test_a_comparison_with_a_ref_that_does_not_exist_fails_and_writes_nothing(re
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
     assert not (repository / "build").exists()
-
-
-def test_base_build_is_skipped_when_the_base_has_no_such_project(
-    repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory
-):
-    root = repository.resolve()
-    add_demo(BLOCK)
-    base = tmp_path_factory.mktemp("base")
-
-    assert render.build_base(root, base, get_project(root, "demo"), None, "main") is None
 
 
 def test_a_project_that_the_base_does_not_have_is_reported_as_added(
@@ -475,41 +479,138 @@ def test_a_project_that_the_base_does_not_have_is_reported_as_added(
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
     renders = {file.name for file in (repository / "build/demo/renders").iterdir()}
     assert {"compare.block.png", "compare.assembly.png"} <= renders
+    [notice] = notices(result.stderr)
+    assert "projects/demo" in notice
 
 
-def test_base_build_is_skipped_when_the_project_in_the_same_folder_has_another_name(
+def test_a_project_with_another_name_in_the_base_is_reported_as_added_with_a_notice(
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
-    root, project, base = demo_with_base
+    _, project, base = demo_with_base
     settings_file = base / "projects/demo/project.toml"
     settings_file.write_text(settings_file.read_text().replace('name = "demo"', 'name = "earlier-demo"'))
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5)))
+    commands: list[list[str]] = []
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
-    assert render.build_base(root, base, project, None, "main") is None
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    [notice] = notices(result.stderr)
+    assert "earlier-demo" in notice
+    assert commands == []
 
 
-@pytest.mark.parametrize("settings", ['name = "demo"\nunknown_field = 1\n', "name = \n", "name = 1\n"])
+def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_added_with_a_notice(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    _, project, base = demo_with_base
+    settings_file = base / "projects/demo/project.toml"
+    settings_file.write_text(settings_file.read_text() + 'parameters = "demo:Size"\n')
+    commands: list[list[str]] = []
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
+
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    [notice] = notices(result.stderr)
+    assert "config file" in notice
+    assert commands == []
+
+
+@pytest.mark.parametrize("config_in_repository", [True, False])
+def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported_as_added_with_a_notice(
+    sized_demo_with_base: tuple[Path, Project, Path],
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    config_in_repository: bool,
+):
+    _, project, base = sized_demo_with_base
+    settings_file = base / "projects/demo/project.toml"
+    settings_file.write_text(settings_file.read_text().replace('parameters = "demo:Size"\n', ""))
+    folder = project.folder / "examples" if config_in_repository else tmp_path_factory.mktemp("configs")
+    config = folder / "new.toml"
+    config.write_text("width = 30\n")
+    commands: list[list[str]] = []
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
+
+    result = CliRunner().invoke(app, ["render", "demo", "--config", str(config), "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    [notice] = notices(result.stderr)
+    assert "config file" in notice
+    assert "new.toml" not in notice
+    assert commands == []
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        'name = "demo"\nunknown_field = 1\n',
+        'name = "demo"\nparameters = 1\n',
+        "name = \n",
+        "name = 1\n",
+        'name = 1\nparameters = "demo:Size"\n',
+    ],
+)
 def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, settings: str
 ):
-    root, project, base = demo_with_base
+    _, project, base = demo_with_base
     (base / "projects/demo/project.toml").write_text(settings)
     commands: list[list[str]] = []
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
 
-    with pytest.raises(WorkshopError):
-        render.build_base(root, base, project, None, "main")
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
 
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
     assert len(commands) == 1
 
 
-def test_base_build_is_skipped_when_the_base_lacks_the_config_file(demo_with_base: tuple[Path, Project, Path]):
-    root, project, base = demo_with_base
-    config = project.folder / "examples/new.toml"
-    config.parent.mkdir()
-    config.write_text("width = 30\n")
+@pytest.mark.parametrize("settings", ["name = \n", 'name = "demo"\nparameters = 1\n'])
+def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build_of_a_run_with_a_config_file(
+    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, settings: str
+):
+    _, project, base = sized_demo_with_base
+    config = "projects/demo/examples/small.toml"
+    (base / "projects/demo/project.toml").write_text(settings)
+    commands: list[list[str]] = []
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
 
-    assert render.build_base(root, base, project, config, "main") is None
+    result = CliRunner().invoke(app, ["render", "demo", "--config", config, "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert result.stdout == ""
+    [command] = commands
+    assert command[command.index("--config") + 1] == str(base / config)
+
+
+def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_notice(
+    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = sized_demo_with_base
+    config = "projects/demo/examples/new.toml"
+    (root / config).write_text("width = 30\n")
+    commands: list[list[str]] = []
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
+
+    result = CliRunner().invoke(app, ["render", "demo", "--config", config, "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    [notice] = notices(result.stderr)
+    assert config in notice
+    assert commands == []
 
 
 def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_file(
@@ -655,10 +756,40 @@ def test_the_base_build_gets_the_printer_of_the_untracked_local_settings(
 ):
     root, project, base = demo_with_base
     write_wide_printer(root)
-    shutil.copytree(root / "printers", base / "printers")
     (root / settings_folder / "settings.local.toml").write_text('printer = "wide"\n')
+    printers: list[Printer] = []
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5), printers=printers))
+
+    render.build_base(root, base, project, None, "main")
+
+    assert [printer.plate.width for printer in printers] == [300]
+
+
+def test_the_base_build_finds_a_printer_that_only_the_working_tree_has(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = demo_with_base
+    write_wide_printer(root)
+    printers: list[Printer] = []
+    fake = fake_build_process(project, model=block_model(5), takes_printer=True, printers=printers)
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake)
+
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main", "--printer", "wide"])
+
+    assert result.exit_code == 0, result.output
+    assert [printer.plate.width for printer in printers] == [300]
+
+
+def test_a_printer_that_the_base_has_keeps_its_own_values(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = demo_with_base
+    write_wide_printer(root)
+    (base / "printers").mkdir()
+    (base / "printers/wide.toml").write_text(PRINTER.replace("200", "250"))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5)))
 
     render.build_base(root, base, project, None, "main")
 
-    assert printer_for(base, base / "projects/demo").plate.width == 300
+    assert printer_for(base, base / "projects/demo", "wide").plate.width == 250

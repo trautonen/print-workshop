@@ -222,14 +222,7 @@ def render(
             help="Compare with a git ref. Write comparison images and print a Markdown table to stdout.",
         ),
     ] = None,
-    printer: Annotated[
-        str | None,
-        typer.Option(
-            "--printer",
-            help="Name of a printer in printers/. Overrides every settings.local.toml. With --against, the base uses "
-            "this printer only when its build command has the option. Otherwise it uses the local settings.",
-        ),
-    ] = None,
+    printer: PrinterName = None,
 ) -> None:
     """Write PNG renders of every part and the assembly to build/."""
     from workshop.render import markdown_table, parse_views, prepare_renderer, render_runs
@@ -256,6 +249,8 @@ def render(
                 f"Overlapping pairs: {join_pairs(run_report.renders.base_overlaps)}",
                 err=True,
             )
+        if run_report.empty_base_reason is not None:
+            typer.echo(f"project {run_name}: {run_report.empty_base_reason}", err=True)
         if against is not None:
             if len(runs) > 1:
                 typer.echo(f"\n### {run_name}\n")

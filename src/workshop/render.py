@@ -35,7 +35,7 @@ from workshop.fonts import FONT_PATH
 from workshop.joint_checks import MAX_SHARED_VOLUME, shared_volume
 from workshop.meshes import mesh_shape
 from workshop.model import ASSEMBLY_NAME, Model
-from workshop.printers import LOCAL_SETTINGS_FILE, printer_for
+from workshop.printers import LOCAL_SETTINGS_FILE, PRINTERS_FOLDER, printer_for, printer_names
 from workshop.projects import SETTINGS_FILE, Project
 
 try:
@@ -182,6 +182,8 @@ class RunReport:
     config: Path | None
     files: list[Path]
     renders: RunRenders
+    empty_base_reason: str | None
+    """Why the comparison treats the base as empty and what to change, or None when it does not."""
 
 
 def egl_problem() -> str | None:
@@ -286,10 +288,6 @@ def frame_camera(camera: pv.Camera, view: View, bounds: Bounds) -> None:
     camera.parallel_scale = max(half_height, half_width / aspect) / (1 - 2 * MARGIN)
 
 
-def mesh_for_plotter(mesh: trimesh.Trimesh) -> pv.PolyData:
-    return pv.PolyData.from_regular_faces(np.asarray(mesh.vertices), np.asarray(mesh.faces))
-
-
 def render_scene(scene: Scene, views: Sequence[str], bounds: Bounds) -> dict[str, bytes]:
     """PNG files by view, framed to `bounds`."""
     prepare_renderer()
@@ -301,7 +299,7 @@ def render_scene(scene: Scene, views: Sequence[str], bounds: Bounds) -> dict[str
                 pv.Light(position=position, focal_point=(0, 0, 0), intensity=intensity, light_type="camera light")
             )
         for body in scene.bodies:
-            surface = mesh_for_plotter(body.mesh)
+            surface = pv.from_trimesh(body.mesh, pass_data=False)
             plotter.add_mesh(
                 surface, color=body.colour, smooth_shading=False, ambient=AMBIENT_LIGHT, diffuse=1.0, specular=0.0
             )
@@ -456,7 +454,7 @@ def run_git(repository: Path, *arguments: str) -> str:
 
 @contextmanager
 def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
-    """A temporary worktree of the commit that `ref` names, which is removed afterwards."""
+    """Checks out the commit that `ref` names in a temporary worktree, and removes the worktree afterwards."""
     commit = run_git(repository, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
     with tempfile.TemporaryDirectory() as temporary:
         folder = Path(temporary) / "base"
@@ -491,16 +489,58 @@ def base_takes_printer(base: Path) -> bool:
     return completed.returncode == 0 and "--printer" in completed.stdout
 
 
-def has_another_name(settings_file: Path, name: str) -> bool:
-    """Whether the settings file gives its project another name than `name`.
+def readable_base_settings(settings_file: Path) -> dict[str, object] | None:
+    """The settings of a project in the base, or None when the file cannot be parsed or has no readable name.
 
-    A file without a readable name does not count, because only the base's own build can judge its settings.
+    Only the base's own build can judge the settings, so they are not validated here.
     """
     try:
-        base_name = tomllib.loads(settings_file.read_text(encoding="utf-8")).get("name")
+        settings = tomllib.loads(settings_file.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        return False
-    return isinstance(base_name, str) and base_name != name
+        return None
+    return settings if isinstance(settings.get("name"), str) else None
+
+
+def config_for_base(repository: Path, base: Path, config: Path) -> Path:
+    """The place in the base of a config file of the repository. A file from outside the repository is used as it is."""
+    config = config.resolve()
+    return base / config.relative_to(repository) if config.is_relative_to(repository) else config
+
+
+def empty_base_reason(repository: Path, base: Path, project: Project, config: Path | None, ref: str) -> str | None:
+    """Why the base has nothing to compare the project with and what to change, or None when no such reason is found."""
+    project_folder = project.folder.relative_to(repository)
+    settings_file = base / project_folder / SETTINGS_FILE
+    if not settings_file.is_file():
+        return (
+            f"there is no project in {project_folder} at {ref}, so every part is reported as added. "
+            "Compare with a ref that has the project"
+        )
+    settings = readable_base_settings(settings_file)
+    if settings is not None and settings["name"] != project.settings.name:
+        return (
+            f"its name at {ref} is {settings['name']}, so every part is reported as added. "
+            "Restore that name to compare the geometry"
+        )
+    if config is not None:
+        if settings is not None and "parameters" not in settings:
+            return (
+                f"it takes no config file at {ref} and takes one in the working tree, "
+                "so every part is reported as added. Compare with a ref where the project takes a config file"
+            )
+        base_config = config_for_base(repository, base, config)
+        if not base_config.is_file():
+            return (
+                f"the config file {base_config.relative_to(base)} does not exist at {ref}, "
+                "so every part is reported as added. Compare with a ref that has the file, "
+                "or pass a copy of the file from outside the repository to --config"
+            )
+    elif settings is not None and isinstance(settings.get("parameters"), str):
+        return (
+            f"it takes a config file at {ref} and none in the working tree, so every part is reported as added. "
+            "Compare with a ref where the project takes no config file"
+        )
+    return None
 
 
 def build_base(
@@ -510,26 +550,15 @@ def build_base(
     config: Path | None,
     ref: str,
     base_printer_name: str | None = None,
-) -> Path | None:
+) -> Path:
     """Builds the project in the base checkout with the base's own code and returns its output folder.
 
-    Passes `base_printer_name` to the build when it is given. Returns None when the base has no project in the same
-    folder or gives it another name, and when a config file of the repository has no counterpart in the base.
+    Copies the local settings into the base, and the printers of the working tree that the base lacks. Passes
+    `base_printer_name` to the build when it is given.
     """
     project_folder = project.folder.relative_to(repository)
-    base_settings_file = base / project_folder / SETTINGS_FILE
-    if not base_settings_file.is_file() or has_another_name(base_settings_file, project.settings.name):
-        return None
-    base_config = None
-    if config is not None:
-        config = config.resolve()
-        try:
-            base_config = base / config.relative_to(repository)
-        except ValueError:
-            base_config = config
-        if not base_config.is_file():
-            return None
     command = ["uv", "run", "--no-dev", "workshop", "build", project.settings.name]
+    base_config = None if config is None else config_for_base(repository, base, config)
     if base_config is not None:
         command += ["--config", str(base_config)]
     if base_printer_name is not None:
@@ -537,8 +566,12 @@ def build_base(
     for relative in (Path(LOCAL_SETTINGS_FILE), project_folder / LOCAL_SETTINGS_FILE):
         if (repository / relative).is_file():
             shutil.copyfile(repository / relative, base / relative)
+    base_printers = base / PRINTERS_FOLDER
+    base_printers.mkdir(exist_ok=True)
+    for name in set(printer_names(repository)) - set(printer_names(base)):
+        shutil.copyfile(repository / PRINTERS_FOLDER / f"{name}.toml", base_printers / f"{name}.toml")
     completed = subprocess.run(command, cwd=base, env=base_environment(), capture_output=True, text=True, check=False)
-    folder = output_folder(base, project, config)
+    folder = output_folder(base, project, base_config)
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
     if not (folder / f"{ASSEMBLY_NAME}.step").is_file():
@@ -590,11 +623,14 @@ def render_each(
             head_folder.mkdir()
             write_head_steps(repository, project, config, head_folder, printer_name)
             base_folder = None
+            reason = None
             if base is not None and ref is not None:
-                base_folder = build_base(repository, base, project, config, ref, base_printer_name)
-                if base_folder is None:
+                reason = empty_base_reason(repository, base, project, config, ref)
+                if reason is None:
+                    base_folder = build_base(repository, base, project, config, ref, base_printer_name)
+                else:
                     base_folder = Path(temporary) / "empty"
                     base_folder.mkdir()
             renders = render_run(head_folder, views, base_folder)
         files = write_renders(output_folder(repository, project, config) / RENDERS_FOLDER, renders.images)
-        yield RunReport(project, config, files, renders)
+        yield RunReport(project, config, files, renders, reason)

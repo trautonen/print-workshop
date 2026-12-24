@@ -55,7 +55,7 @@ uv run workshop render <project> --views iso,front,right
 
 The command writes PNGs of every part and the assembly with fixed size, colours, lighting and framing. The default views are `iso`, `iso_under`, `front` and `top`. `right` and `bottom` are also available. The assembly is not rendered when parts of the project overlap.
 
-Files go in `build/<project>/renders/`, or `build/<project>/<config>/renders/` with a config file. `<config>` is the name of the file given to `--config`, without `.toml`. Each part has a `<part>.<view>.png`, the assembly has an `assembly.<view>.png`, and `renders.json` indexes the output.
+Files go in `build/<project>/renders/`, or `build/<project>/<config>/renders/` with a config file. `<config>` is the name of the config file without `.toml`. The config file is the one given to `--config` or, with `--all`, each file in the `examples/` folder of a parametric project. Each part has a `<part>.<view>.png`, the assembly has an `assembly.<view>.png`, and `renders.json` indexes the output.
 
 ```sh
 uv run workshop render <project> --against main
@@ -63,11 +63,21 @@ uv run workshop render <project> --against main
 
 `--against <git-ref>` compares two versions of the project and prints a Markdown table for the pull request. The head is the working tree, including uncommitted changes. The base is the commit that the given ref names. Private projects cannot use `--against`.
 
+The comparison treats the base as empty in these cases:
+
+- The ref has no project in the same folder.
+- The project has another name at the ref.
+- The config file, from `--config` or `--all`, is in the repository but does not exist at the ref.
+- The project takes a config file at the ref but none in the working tree.
+- The project takes a config file in the working tree but none at the ref.
+
+Every part is then reported as added, and the command prints the reason. The assembly is reported as added too, unless parts of the project overlap in the working tree. The table leaves the assembly out in that case.
+
 The command writes a base/head comparison image named `compare.<part>.png` only for each part that changed or was added. The assembly gets `compare.assembly.png` under the same condition. When only the base's parts overlap, the assembly is reported as added and the command says why. Paste the table and upload the PNGs into the pull request description.
 
 A status covers only what the rendered views show. A change that none of them shows is reported as unchanged, so choose views with `--views` that show it.
 
-`--printer` always applies to the head. It applies to the base only when `workshop build` at that ref has the option. Otherwise the base uses the printer from your `settings.local.toml`, and a difference can come from the printer alone. The command does not report this.
+`--printer` always applies to the head. It applies to the base only when `workshop build` at that ref has the option. Otherwise the base uses the printer from your `settings.local.toml`, and a difference can come from the printer alone. The command does not report this. A comparison with such a ref needs a `settings.local.toml` in the repository or in the project's folder, even when you give `--printer`. Without one, the base build fails and the command stops with an error. For a printer that the ref has in `printers/`, the base uses the file at the ref. For a printer that the ref lacks, it uses the file from the working tree.
 
 ## Screws and fits
 
