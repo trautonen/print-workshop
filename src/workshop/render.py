@@ -419,9 +419,11 @@ def markdown_table(comparisons: Sequence[Comparison]) -> str:
     return "\n".join(lines)
 
 
-def write_head_steps(repository: Path, project: Project, config: Path | None, folder: Path) -> None:
+def write_head_steps(
+    repository: Path, project: Project, config: Path | None, folder: Path, printer_name: str | None
+) -> None:
     """Builds the working tree's model and writes the STEP files that renders and base builds are compared on."""
-    model = build_model(project, config, printer_for(repository, project.folder))
+    model = build_model(project, config, printer_for(repository, project.folder, printer_name))
     for part in model.parts:
         write_step(part_shapes(part), part.name, folder / f"{part.name}.step")
     write_assembly(model, folder)
@@ -455,11 +457,36 @@ def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
             subprocess.run(["git", "-C", str(repository), "worktree", "prune"], capture_output=True, check=False)
 
 
-def build_base(repository: Path, base: Path, project: Project, config: Path | None, ref: str) -> Path | None:
+def base_environment() -> dict[str, str]:
+    """The environment for commands in the base checkout, which must use its own environment, not the working tree's."""
+    return {key: value for key, value in os.environ.items() if key not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")}
+
+
+def base_takes_printer(base: Path) -> bool:
+    """Whether the `build` command of the base checkout has the `--printer` option, which refs from before it lack."""
+    completed = subprocess.run(
+        ["uv", "run", "--no-dev", "workshop", "build", "--help"],
+        cwd=base,
+        env=base_environment(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return completed.returncode == 0 and "--printer" in completed.stdout
+
+
+def build_base(
+    repository: Path,
+    base: Path,
+    project: Project,
+    config: Path | None,
+    ref: str,
+    base_printer_name: str | None = None,
+) -> Path | None:
     """Builds the project in the base checkout with the base's own code and returns its output folder.
 
-    Returns None when the base has no such project, and when a config file of the repository has no counterpart in the
-    base.
+    Passes `base_printer_name` to the build when it is given. Returns None when the base has no such project, and when a
+    config file of the repository has no counterpart in the base.
     """
     project_folder = project.folder.relative_to(repository)
     if not (base / project_folder / SETTINGS_FILE).is_file():
@@ -476,14 +503,12 @@ def build_base(repository: Path, base: Path, project: Project, config: Path | No
     command = ["uv", "run", "--no-dev", "workshop", "build", project.settings.name]
     if base_config is not None:
         command += ["--config", str(base_config)]
-    # The checkout has to use its own environment, never the working tree's.
-    environment = {
-        key: value for key, value in os.environ.items() if key not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")
-    }
+    if base_printer_name is not None:
+        command += ["--printer", base_printer_name]
     for relative in (Path(LOCAL_SETTINGS_FILE), project_folder / LOCAL_SETTINGS_FILE):
         if (repository / relative).is_file():
             shutil.copyfile(repository / relative, base / relative)
-    completed = subprocess.run(command, cwd=base, env=environment, capture_output=True, text=True, check=False)
+    completed = subprocess.run(command, cwd=base, env=base_environment(), capture_output=True, text=True, check=False)
     folder = output_folder(base, project, config)
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
@@ -510,10 +535,15 @@ def render_runs(
     runs: Sequence[tuple[Project, Path | None]],
     views: Sequence[str],
     against: str | None,
+    printer_name: str | None,
 ) -> Iterator[RunReport]:
-    """Renders each run into the `renders` folder of its output folder, and compares with `against` when given."""
+    """Renders each run into the `renders` folder of its output folder, and compares with `against` when given.
+
+    The `printer_name` overrides the local settings in the working tree. The base build gets it too when its
+    `build` command has the option.
+    """
     if against is None:
-        yield from render_each(repository, runs, views, None, None)
+        yield from render_each(repository, runs, views, None, None, printer_name, None)
         return
     for project, _ in runs:
         if project.is_private:
@@ -522,7 +552,8 @@ def render_runs(
                 "Render it without --against"
             )
     with base_checkout(repository, against) as base:
-        yield from render_each(repository, runs, views, base, against)
+        base_printer_name = printer_name if printer_name is not None and base_takes_printer(base) else None
+        yield from render_each(repository, runs, views, base, against, printer_name, base_printer_name)
 
 
 def render_each(
@@ -531,15 +562,17 @@ def render_each(
     views: Sequence[str],
     base: Path | None,
     ref: str | None,
+    printer_name: str | None,
+    base_printer_name: str | None,
 ) -> Iterator[RunReport]:
     for project, config in runs:
         with tempfile.TemporaryDirectory() as temporary:
             head_folder = Path(temporary) / "head"
             head_folder.mkdir()
-            write_head_steps(repository, project, config, head_folder)
+            write_head_steps(repository, project, config, head_folder, printer_name)
             base_folder = None
             if base is not None and ref is not None:
-                base_folder = build_base(repository, base, project, config, ref)
+                base_folder = build_base(repository, base, project, config, ref, base_printer_name)
                 if base_folder is None:
                     base_folder = Path(temporary) / "empty"
                     base_folder.mkdir()

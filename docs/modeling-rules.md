@@ -62,7 +62,7 @@ def build() -> Model:
 
 A parametric project takes its Pydantic model as the first argument: `build(config: SdCardBoxConfig)`.
 
-A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: SdCardBoxConfig, printer: Printer)`. It gets the printer named by `--printer` on `workshop build` or `workshop check`, or else the one the local settings choose. No project assumes a certain printer.
+A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: SdCardBoxConfig, printer: Printer)`. It gets the printer named by `--printer` on `workshop build`, `workshop check` or `workshop render`, or else the one the local settings choose. No project assumes a certain printer.
 
 - Parts are modelled where they sit in the assembly. `print_rotation` turns each one onto the plate.
 - `inlays` are the bodies that can print in a second colour.

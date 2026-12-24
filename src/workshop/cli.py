@@ -214,6 +214,7 @@ def render(
             help="Compare with a git ref. Write comparison images and print a Markdown table to stdout.",
         ),
     ] = None,
+    printer: PrinterName = None,
 ) -> None:
     """Write PNG renders of every part and the assembly to build/<project>/renders/."""
     from workshop.render import markdown_table, parse_views, prepare_renderer, render_runs
@@ -222,7 +223,7 @@ def render(
     prepare_renderer()
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config, render_all)
-    for run_report in render_runs(repository, runs, view_names, against):
+    for run_report in render_runs(repository, runs, view_names, against, printer):
         title = f"{run_report.project.settings.name}{f' {run_report.config.stem}' if run_report.config else ''}"
         # The Markdown table is the output of a comparison, so the file names go to stderr then.
         for file in run_report.files:

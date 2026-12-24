@@ -21,7 +21,7 @@ uv installs Python 3.13 if it is missing.
 printer = "x2d"
 ```
 
-A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build` and `workshop check` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`.
+A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check` or `workshop render` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`.
 
 ## Projects
 

@@ -1,12 +1,13 @@
 import shutil
 import subprocess
 from collections.abc import Sequence
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
-from build123d import Box, Cylinder, Pos
+from build123d import Box, Cylinder, Pos, import_step
 from typer.testing import CliRunner
 
 from workshop.build import output_folder
@@ -38,6 +39,14 @@ def build() -> Model:
     block = Part("block", Box(20, 10, 5), inlays={"label": Pos(0, 0, 2.5) * Box(8, 4, 1)})
     return Model(parts=[block], hardware=[Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))])
 """
+PRINTER_SIZED_BLOCK = """\
+from build123d import Box
+from workshop.model import Model, Part
+from workshop.printers import Printer
+
+def build(printer: Printer) -> Model:
+    return Model(parts=[Part("block", Box(printer.plate.width, 10, 5))])
+"""
 VIEWS = ["iso", "top"]
 
 
@@ -53,7 +62,7 @@ def load_vtk_modules(tmp_path_factory: pytest.TempPathFactory) -> None:
 
 
 def write_model(model: Model, folder: Path) -> None:
-    folder.mkdir()
+    folder.mkdir(parents=True, exist_ok=True)
     for part in model.parts:
         write_step(part_shapes(part), part.name, folder / f"{part.name}.step")
     write_assembly(model, folder)
@@ -80,12 +89,19 @@ def named_blocks(*names: str) -> Model:
     return Model(parts=[Part(name, Pos(20 * index, 0, 0) * Box(10, 10, 10)) for index, name in enumerate(names)])
 
 
-def write_demo_project(repository: Path) -> Path:
+def write_demo_project(repository: Path, code: str = BLOCK) -> Path:
     folder = repository / "projects/demo"
     (folder / "src").mkdir(parents=True)
     (folder / "project.toml").write_text(SETTINGS)
-    (folder / "src/demo.py").write_text(BLOCK)
+    (folder / "src/demo.py").write_text(code)
     return folder
+
+
+def write_wide_printer(repository: Path) -> None:
+    """Adds a printer with a plate of 300 mm to the repository, which names the narrower test printer locally."""
+    (repository / "printers/wide.toml").write_text(
+        (repository / "printers/test.toml").read_text().replace("200", "300")
+    )
 
 
 def git(folder: Path, *arguments: str) -> str:
@@ -96,15 +112,31 @@ def git(folder: Path, *arguments: str) -> str:
     return completed.stdout.strip()
 
 
-def fake_build_process(project: Project, files: Sequence[str], exit_code: int) -> SimpleNamespace:
+def fake_build_process(
+    project: Project,
+    files: Sequence[str] = (),
+    exit_code: int = 0,
+    *,
+    model: Model | None = None,
+    takes_printer: bool = False,
+    commands: list[list[str]] | None = None,
+) -> SimpleNamespace:
     """A stand-in for the subprocess module that writes files instead of building.
 
+    A build writes empty files with the given names, or the steps of `model` when it is given. The help command lists
+    `--printer` when `takes_printer` is set. Every command is appended to `commands`.
     A real base build would sync a uv environment in the checkout.
     """
 
     def run(command: list[str], *, cwd: Path, **_: object) -> "subprocess.CompletedProcess[str]":
+        if commands is not None:
+            commands.append(command)
+        if command[-1] == "--help":
+            return subprocess.CompletedProcess(command, 0, stdout="--printer\n" if takes_printer else "--config\n")
         folder = output_folder(cwd, project, None)
         folder.mkdir(parents=True, exist_ok=True)
+        if model is not None:
+            write_model(model, folder)
         for name in files:
             (folder / name).write_text("")
         return subprocess.CompletedProcess(command, exit_code, stdout="", stderr="the build failed")
@@ -137,6 +169,20 @@ def test_rendering_twice_gives_identical_files_and_keeps_other_files(repository:
     assert second.exit_code == 0, second.output
     assert {"block.iso.png", "assembly.top.png", "renders.json"} <= files.keys()
     assert {file.name: file.read_bytes() for file in renders.iterdir()} == files
+
+
+def test_rendering_with_a_printer_name_draws_the_model_for_that_printer(repository: Path):
+    write_demo_project(repository, PRINTER_SIZED_BLOCK)
+    write_wide_printer(repository)
+    image = repository / "build/demo/renders/block.top.png"
+
+    local = CliRunner().invoke(app, ["render", "demo", "--views", "top"])
+    assert local.exit_code == 0, local.output
+    local_image = image.read_bytes()
+    wide = CliRunner().invoke(app, ["render", "demo", "--views", "top", "--printer", "wide"])
+
+    assert wide.exit_code == 0, wide.output
+    assert image.read_bytes() != local_image
 
 
 def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged(tmp_path: Path):
@@ -282,3 +328,33 @@ def test_base_build_that_exits_1_but_wrote_its_files_is_used(
     folder = render.build_base(root, base, project, None, "main")
 
     assert folder == output_folder(base, project, None)
+
+
+def test_head_steps_use_the_printer_that_is_named_instead_of_the_local_settings(repository: Path, tmp_path: Path):
+    write_demo_project(repository, PRINTER_SIZED_BLOCK)
+    write_wide_printer(repository)
+    project = get_project(repository.resolve(), "demo")
+
+    render.write_head_steps(repository.resolve(), project, None, tmp_path, "wide")
+
+    assert pytest.approx(300) == import_step(tmp_path / "block.step").bounding_box().size.X
+
+
+@pytest.mark.parametrize("takes_printer", [True, False])
+def test_the_printer_goes_to_the_base_build_only_when_it_takes_the_option(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, takes_printer: bool
+):
+    root, project, base = demo_with_base
+    write_wide_printer(root)
+    commands: list[list[str]] = []
+    fake = fake_build_process(project, model=block_model(5), takes_printer=takes_printer, commands=commands)
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake)
+
+    list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
+
+    command = next(command for command in commands if command[-1] != "--help")
+    if takes_printer:
+        assert command[-2:] == ["--printer", "wide"]
+    else:
+        assert "--printer" not in command
