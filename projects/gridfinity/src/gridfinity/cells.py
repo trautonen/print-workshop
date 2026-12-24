@@ -75,7 +75,7 @@ class Grid:
 
 @dataclass(frozen=True)
 class Baseplate:
-    """The cells of the whole baseplate. The outermost column and row are widened by the space that is left over."""
+    """The cells of the whole baseplate. The leftover space widens the column and row at the config's `edge_sides`."""
 
     grid: Grid
     extra_width: float
@@ -87,8 +87,9 @@ class Baseplate:
     @classmethod
     def from_config(cls, config: BaseConfig) -> Self:
         width, length = (size - config.clearance for size in config.area)
-        extra_width, extra_length = width % CELL_SIZE, length % CELL_SIZE
         is_right, is_back = "right" in config.edge_sides, "back" in config.edge_sides
+        extra_width = width % CELL_SIZE if is_right or "left" in config.edge_sides else 0.0
+        extra_length = length % CELL_SIZE if is_back or "front" in config.edge_sides else 0.0
         return cls(
             grid=Grid(
                 cell_sizes(int(width // CELL_SIZE), extra_width, is_last_widened=is_right),

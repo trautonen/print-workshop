@@ -45,6 +45,13 @@ class BaseConfig(BaseModel):
             raise ValueError(f"area must be at least {smallest:g} mm on each side, for one cell and the clearance")
         return self
 
+    @model_validator(mode="after")
+    def check_edge_sides(self) -> Self:
+        for first, second in (("left", "right"), ("front", "back")):
+            if first in self.edge_sides and second in self.edge_sides:
+                raise ValueError(f"edge_sides cannot have both {first} and {second}. Remove one of them")
+        return self
+
 
 class BoxConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -74,3 +81,14 @@ class GridfinityConfig(BaseModel):
 
     base: BaseConfig
     box: tuple[BoxConfig, ...] = ()
+
+    @model_validator(mode="after")
+    def check_box_edges(self) -> Self:
+        sides = self.base.edge_sides
+        for number, box in enumerate(self.box, start=1):
+            name = box.name or f"box {number}"
+            if box.edge in ("x", "both") and not {"left", "right"} & set(sides):
+                raise ValueError(f'{name}: edge = "{box.edge}" needs left or right in edge_sides')
+            if box.edge in ("y", "both") and not {"front", "back"} & set(sides):
+                raise ValueError(f'{name}: edge = "{box.edge}" needs front or back in edge_sides')
+        return self
