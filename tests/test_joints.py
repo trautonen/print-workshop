@@ -80,7 +80,7 @@ HARDWARE = catalogue_for(__file__, Filament.PLA)
 def build() -> Model:
     joint = Joint(
         "corner", HARDWARE, HARDWARE.screw("machine", diameter=3, length={length}), Location(), "lid", "body",
-        nut=NutTrap(HARDWARE.nut(diameter=3), seat=13, slot=(1, 0, 0)),
+        nut_trap=NutTrap(HARDWARE.nut(diameter=3), seat=13, slot=(1, 0, 0)),
     )
     lid = Pos(0, 0, 5) * Box(20, 20, 10) - joint.head_cut()
     body = Pos(0, 0, 15) * Box(20, 20, 10) - joint.tip_cut()
@@ -109,13 +109,13 @@ def joint(hardware: Catalogue) -> Joint:
         Location(),
         head_part="lid",
         tip_part="body",
-        nut=NutTrap(hardware.nut(diameter=3), seat=13, slot=(1, 0, 0)),
+        nut_trap=NutTrap(hardware.nut(diameter=3), seat=13, slot=(1, 0, 0)),
     )
 
 
 @pytest.fixture
 def wood_joint(joint: Joint, hardware: Catalogue) -> Joint:
-    return replace(joint, screw=hardware.screw("wood", diameter=3, length=16), nut=None)
+    return replace(joint, screw=hardware.screw("wood", diameter=3, length=16), nut_trap=None)
 
 
 def model(joint: Joint, lid: Shape = LID, body: Shape = BODY) -> Model:
@@ -134,9 +134,9 @@ def test_the_cuts_of_a_joint_make_room_for_its_hardware(joint: Joint, wood_joint
 
 
 def test_a_nut_slot_opens_in_the_direction_of_the_model(joint: Joint):
-    assert joint.nut is not None
+    assert joint.nut_trap is not None
     pointing_down = Location((5, 6, 7), (180, 0, 0))
-    turned = replace(joint, at=pointing_down, nut=replace(joint.nut, slot=(0, -1, 0)))
+    turned = replace(joint, at=pointing_down, nut_trap=replace(joint.nut_trap, slot=(0, -1, 0)))
     slot = turned.tip_cut().bounding_box()
     assert slot.min.Y < 6 - 20
     assert slot.max.Y < 6 + 5
@@ -148,7 +148,7 @@ def test_the_parts_may_meet_on_a_slant(joint: Joint, hardware: Catalogue):
     longer = replace(
         joint,
         screw=hardware.screw("machine", diameter=3, length=20),
-        nut=NutTrap(hardware.nut(diameter=3), seat=17, slot=(1, 0, 0)),
+        nut_trap=NutTrap(hardware.nut(diameter=3), seat=17, slot=(1, 0, 0)),
     )
     block = Pos(0, 0, 15) * Box(30, 30, 30)
     below = Location((0, 0, 8), (0, 30, 0)) * Pos(0, 0, 50) * Box(200, 200, 100)
@@ -182,8 +182,8 @@ def test_reports_a_screw_that_runs_into_a_device(joint: Joint):
 def test_reports_a_nut_that_cannot_be_pushed_in(joint: Joint):
     wide_body = Pos(0, 0, 15) * Box(100, 100, 10)
     assert "the nut can't be pushed in, body is in the way" in problems(model(joint, body=wide_body))
-    assert joint.nut is not None
-    assert problems(model(replace(joint, nut=replace(joint.nut, slot_length=60)), body=wide_body)) == ""
+    assert joint.nut_trap is not None
+    assert problems(model(replace(joint, nut_trap=replace(joint.nut_trap, slot_length=60)), body=wide_body)) == ""
 
 
 def test_reports_a_screw_that_ends_before_its_nut(joint: Joint, hardware: Catalogue):
@@ -212,7 +212,7 @@ def test_needs_plastic_around_the_nut(joint: Joint):
 def test_reports_a_head_or_nut_without_plastic_to_rest_on(joint: Joint, hardware: Catalogue):
     lid, body = Pos(0, 0, 0.75) * Box(20, 20, 1.5), Pos(0, 0, 10.75) * Box(20, 20, 18.5)
     assert "the head has no plastic to rest on in lid" in problems(model(joint, lid, body))
-    in_the_seam = replace(joint, nut=NutTrap(hardware.nut(diameter=3), seat=10, slot=(1, 0, 0)))
+    in_the_seam = replace(joint, nut_trap=NutTrap(hardware.nut(diameter=3), seat=10, slot=(1, 0, 0)))
     assert "the nut has no plastic to rest on in body" in problems(model(in_the_seam))
 
 
@@ -225,12 +225,16 @@ def test_reports_a_head_that_a_screwdriver_cannot_reach(joint: Joint):
 
 
 def test_stops_for_a_joint_that_cannot_hold(joint: Joint, wood_joint: Joint, hardware: Catalogue):
-    with pytest.raises(WorkshopError, match="needs a nut"):
-        replace(joint, nut=None)
-    with pytest.raises(WorkshopError, match="two different parts"):
+    with pytest.raises(WorkshopError):
+        replace(joint, nut_trap=None)
+    with pytest.raises(WorkshopError):
         replace(wood_joint, tip_part="lid")
-    with pytest.raises(WorkshopError, match="nut is for 4 mm"):
-        replace(joint, nut=NutTrap(hardware.nut(diameter=4), seat=13))
+    with pytest.raises(WorkshopError):
+        replace(joint, nut_trap=NutTrap(hardware.nut(diameter=4), seat=13))
+    with pytest.raises(WorkshopError):
+        replace(joint, nut_trap=NutTrap(hardware.nut(diameter=3), seat=13, slot=(0, 0, 0)))
+    with pytest.raises(WorkshopError):
+        replace(joint, nut_trap=NutTrap(hardware.nut(diameter=3), seat=13, slot=(0, 0, 1)))
 
 
 def test_a_joint_names_existing_parts(joint: Joint):

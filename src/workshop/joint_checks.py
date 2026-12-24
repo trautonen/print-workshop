@@ -48,11 +48,11 @@ def check_joint(joint: Joint, model: Model) -> list[CheckResult]:
 
 def crop(shape: Shape, joint: Joint) -> list[Solid]:
     """The part of a shape around the screw. Finding out if a point is inside a shape is slow with many faces."""
-    widest = max(joint.recess_diameter, 2 * joint.nut.nut.across_flats if joint.nut else 0.0)
+    widest = max(joint.recess_diameter, 2 * joint.nut_trap.nut.across_flats if joint.nut_trap else 0.0)
     region = cylinder(
         widest + 4 * MIN_WALL,
         joint.recess_depth - OVERSHOOT,
-        max(joint.tip_z, joint.nut.seat + joint.nut.nut.thickness if joint.nut else 0.0) + 2 * TIP_COVER,
+        max(joint.tip_z, joint.nut_trap.seat + joint.nut_trap.nut.thickness if joint.nut_trap else 0.0) + 2 * TIP_COVER,
     )
     shared = shape & (joint.at * region)
     return [] if shared is None else list(shared.solids())
@@ -64,7 +64,7 @@ def hardware_collisions(joint: Joint, parts: dict[str, list[Shape]], other_hardw
     for item in joint.hardware():
         kind = item.name.removeprefix(f"{joint.name} ")
         for name in parts_in_the_way(item.shape, parts):
-            if kind == "screw" and joint.nut is None and name == joint.tip_part:
+            if kind == "screw" and joint.nut_trap is None and name == joint.tip_part:
                 continue  # Its thread cuts into this part.
             messages.append(f"the {kind} runs into {name}")
         for other in other_hardware:
@@ -75,23 +75,23 @@ def hardware_collisions(joint: Joint, parts: dict[str, list[Shape]], other_hardw
 
 def pilot_hole_collisions(joint: Joint, parts: dict[str, list[Shape]]) -> list[str]:
     """The message about a screw without a nut that runs into the tip part outside its pilot hole."""
-    if joint.nut is None and joint.tip_part in parts_in_the_way(joint.screw_shape(joint.tip_hole_diameter), parts):
+    if joint.nut_trap is None and joint.tip_part in parts_in_the_way(joint.screw_shape(joint.tip_hole_diameter), parts):
         return [f"the screw runs into {joint.tip_part} outside its pilot hole"]
     return []
 
 
 def nut_problems(joint: Joint, parts: dict[str, list[Shape]]) -> list[str]:
     """The messages about a nut that cannot be pushed in, or that the screw does not reach through."""
-    if joint.nut is None:
+    if joint.nut_trap is None:
         return []
     messages = []
-    nut = joint.nut.nut
+    nut = joint.nut_trap.nut
     # Longer than the slot by one nut, so that a slot with a closed end is found.
-    length = joint.nut.slot_length + nut.across_flats
-    path = joint.at * joint.nut_path(joint.nut, nut.across_flats, nut.thickness, length)
+    length = joint.nut_trap.slot_length + nut.across_flats
+    path = joint.at * joint.nut_path(joint.nut_trap, nut.across_flats, nut.thickness, length)
     if blocking := parts_in_the_way(path, parts):
         messages.append(f"the nut can't be pushed in, {' and '.join(blocking)} is in the way")
-    missing = joint.nut.seat + nut.thickness - joint.tip_z
+    missing = joint.nut_trap.seat + nut.thickness - joint.tip_z
     if missing > 1e-6:
         messages.append(f"the screw is {missing:.1f} mm too short to reach through its nut")
     return messages
@@ -117,8 +117,8 @@ def seat_problems(joint: Joint, near_screw: dict[str, list[Solid]]) -> list[str]
     messages = []
     if not has_seat(near_screw[joint.head_part], joint, joint.head_seat_radius, joint.head_seat_z + SEAT_PROBE):
         messages.append(f"the head has no plastic to rest on in {joint.head_part}")
-    if joint.nut and not has_seat(
-        near_screw[joint.tip_part], joint, joint.nut_seat_radius, joint.nut.seat - SEAT_PROBE
+    if joint.nut_trap and not has_seat(
+        near_screw[joint.tip_part], joint, joint.nut_seat_radius, joint.nut_trap.seat - SEAT_PROBE
     ):
         messages.append(f"the nut has no plastic to rest on in {joint.tip_part}")
     return messages
@@ -144,7 +144,7 @@ def parts_in_the_way(shape: Shape, parts: dict[str, list[Shape]]) -> list[str]:
 def thin_walls(joint: Joint, parts: dict[str, list[Solid]]) -> Iterator[tuple[str, str, float]]:
     """The thinnest wall around the hole in each part, and around the nut, where it is below MIN_WALL."""
     start, end = joint.recess_depth, joint.tip_z
-    trap = joint.nut
+    trap = joint.nut_trap
     hole_depths = depths(start, end)
     if trap:
         behind_nut = trap.seat + trap.nut.thickness + END_GAP if trap.slot else end

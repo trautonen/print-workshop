@@ -186,7 +186,7 @@ def lid_left_joint(catalogue: Catalogue) -> Joint:
         at=Location((LID_SCREW_X, 0, LID_TOP_Z), (180, 0, 0)),  # On the lid's top, pointing down.
         head_part="lid",
         tip_part="body",
-        nut=NutTrap(catalogue.nut(diameter=3), seat=11, slot=(0, -1, 0)),  # Pushed in from the front.
+        nut_trap=NutTrap(catalogue.nut(diameter=3), seat=11, slot=(0, -1, 0)),  # Pushed in from the front.
     )
 ```
 
