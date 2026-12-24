@@ -77,7 +77,7 @@ def label_part(number: int, shape: BoxShape, label: str) -> Part:
 
 
 def filament_tag(filament: Filament) -> str:
-    """Marks the filament in the names that the slicer shows."""
+    """The mark of the filament in the names that the slicer shows."""
     return f"({filament.upper()})"
 
 

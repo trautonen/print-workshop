@@ -68,7 +68,7 @@ def split_evenly(sizes: list[float], limit: float) -> list[range]:
 
 
 def split_into(count: int, sizes: list[float], limit: float, start: int = 0) -> list[range] | None:
-    """The sizes from `start` on in `count` groups, or None when they don't fit."""
+    """The sizes from `start` on in `count` groups, or None when they do not fit."""
     if count == 1:
         return [range(start, len(sizes))] if sum(sizes[start:]) <= limit else None
     best, smallest = None, math.inf

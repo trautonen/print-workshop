@@ -1,7 +1,7 @@
 """The gauge block, with the places for the loose test pieces.
 
 The origin is the centre of the base's underside. X is the width, Y is the length with the front at negative Y, and Z
-points up. The gauge block stands on z = 0 behind the base, centred at GAUGE_CENTRE_Y. Its cuts are modelled around
+points up. The gauge block stands on z = 0 behind the base, centred at GAUGE_CENTRE_Y. Its cuts are modelled round
 the centre of the block and moved to their place at the end.
 """
 
@@ -70,7 +70,7 @@ def slider_channel(catalogue: Catalogue) -> Shape:
 
 
 def hinge_ears(catalogue: Catalogue) -> Shape:
-    """The ears around the axis at the origin, with feet that reach into the gauge block."""
+    """The ears round the axis at the origin, with feet that reach into the gauge block."""
     radius, foot_z = HINGE_KNUCKLE_DIAMETER / 2, GAUGE_HEIGHT - HINGE_AXIS_Z - CUT_OVERSHOOT
     foot = Polygon((-radius, foot_z), (radius, foot_z), (radius, 0), (-radius, 0), align=None)
     ears = along_x(Circle(radius), hinge_width(catalogue)) + along_x(foot, hinge_width(catalogue))

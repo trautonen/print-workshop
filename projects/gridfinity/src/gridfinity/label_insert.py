@@ -34,19 +34,19 @@ def build_label(shape: BoxShape, label: str) -> tuple[Shape, Shape]:
 
 
 def tab_outline(shape: BoxShape) -> Sketch:
-    """Flush with the shelf's front."""
+    """The tab that fills the finger notch, flush with the shelf's front."""
     length = shape.label_front_y + LABEL_CORNER_RADIUS - shape.shelf_front_y
     return Pos(0, shape.shelf_front_y) * Rectangle(TAB_WIDTH, length, align=(Align.CENTER, Align.MIN))
 
 
 def rib_groove(outline: Sketch, tab: Sketch) -> Shape:
-    """Runs round the label except at its tab."""
+    """The groove that runs round the label except at its tab."""
     groove = outline - offset(outline, -GROOVE_DEPTH) - offset(tab, TAB_KEEP_OUT)
     return Pos(0, 0, GROOVE_BOTTOM_Z) * extrude(as_sketch(groove), GROOVE_TOP_Z - GROOVE_BOTTOM_Z)
 
 
 def lip_chamfer(outline: Sketch, tab: Sketch) -> Shape:
-    """Runs along the label's lower edge except at its tab, whose front is part of the shelf's front."""
+    """The chamfer along the label's lower edge except at its tab, whose front is part of the shelf's front."""
     lower_edge = offset(outline, -LIP_CHAMFER)
     band = extrude(as_sketch(offset(outline, CUT_OVERSHOOT) - lower_edge), LIP_CHAMFER)
     kept = extrude(as_sketch(lower_edge), LIP_CHAMFER, taper=-45)

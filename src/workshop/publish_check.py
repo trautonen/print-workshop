@@ -60,7 +60,7 @@ class NotARepositoryError(Exception):
 
 
 def check_repository(root: Path) -> list[Finding]:
-    """Check every tracked file of the repository that contains `root`."""
+    """The findings in every tracked file of the repository that contains `root`."""
     top = repository_top(root)
     allowed_emails = read_allowed_emails(top)
     return [finding for name in tracked_files(top) for finding in check_tracked_file(top, name, allowed_emails)]
@@ -106,7 +106,7 @@ def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> 
 
 
 def check_content(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
-    """Check one file, or one entry of a 3MF file."""
+    """The findings in one file, or in one entry of a 3MF file."""
     suffix = PurePosixPath(name).suffix.lower()
     if suffix == ".gcode":
         yield Finding(name, None, Rule.GCODE, "sliced G-code does not belong in the repository")

@@ -33,7 +33,10 @@ RELATIONSHIPS = (
 
 
 def write_part(mesh: PartMesh, folder: Path) -> list[Path]:
-    """STEP as modelled, STL and 3MF as printed. Overwrites these files and touches no others."""
+    """Writes STEP as modelled, and STL and 3MF as printed, and returns their paths.
+
+    Overwrites these files and touches no others.
+    """
     part = mesh.part
     step, stl, project = (folder / f"{part.name}.{suffix}" for suffix in ("step", "stl", "3mf"))
     write_step(part_shapes(part), part.name, step)
@@ -77,7 +80,7 @@ def write_stl(mesh: trimesh.Trimesh, path: Path) -> None:
 
 
 def write_3mf(mesh: PartMesh, path: Path) -> None:
-    """One object whose bodies can each get their own filament.
+    """Writes one object whose bodies can each get their own filament.
 
     Holds geometry, names and seam painting only. Bambu Studio reads the names of the bodies from
     Metadata/model_settings.config and otherwise names them after the object.

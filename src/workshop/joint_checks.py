@@ -47,7 +47,7 @@ def check_joint(joint: Joint, model: Model) -> list[CheckResult]:
 
 
 def crop(shape: Shape, joint: Joint) -> list[Solid]:
-    """The part of a shape around the screw. Finding out if a point is inside a shape is slow with many faces."""
+    """The part of a shape round the screw. Finding out if a point is inside a shape is slow with many faces."""
     widest = max(joint.recess_diameter, 2 * joint.nut_trap.nut.across_flats if joint.nut_trap else 0.0)
     region = cylinder(
         widest + 4 * MIN_WALL,
@@ -105,7 +105,7 @@ def tip_problems(joint: Joint, near_screw: dict[str, list[Solid]]) -> list[str]:
 
 
 def wall_problems(joint: Joint, near_screw: dict[str, list[Solid]]) -> list[str]:
-    """The messages about plastic that is too thin around the hole or the nut."""
+    """The messages about plastic that is too thin round the hole or the nut."""
     return [
         f"only {wall:.1f} mm of plastic around the {place} in {name}, at least {MIN_WALL:g} mm is needed"
         for name, place, wall in thin_walls(joint, near_screw)
@@ -142,7 +142,7 @@ def parts_in_the_way(shape: Shape, parts: dict[str, list[Shape]]) -> list[str]:
 
 
 def thin_walls(joint: Joint, parts: dict[str, list[Solid]]) -> Iterator[tuple[str, str, float]]:
-    """The thinnest wall around the hole in each part, and around the nut, where it is below MIN_WALL."""
+    """The thinnest wall round the hole in each part, and round the nut, where it is below MIN_WALL."""
     start, end = joint.recess_depth, joint.tip_z
     trap = joint.nut_trap
     hole_depths = depths(start, end)
@@ -192,7 +192,7 @@ def depths(start: float, end: float) -> list[float]:
 
 
 def wall_at(solids: list[Solid], at: Location, edges: dict[float, float], z: float) -> float | None:
-    """The thinnest wall outside `edges`, the radius of the opening at each angle. None if the part isn't there."""
+    """The thinnest wall outside `edges`, the radius of the opening at each angle. None if the part is not there."""
     steps = [0.1 + WALL_STEP * index for index in range(math.ceil(MIN_WALL / WALL_STEP))]
     steps[-1] = min(steps[-1], MIN_WALL - 0.01)
     walls = []

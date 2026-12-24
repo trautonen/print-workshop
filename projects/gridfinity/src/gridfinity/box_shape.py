@@ -120,7 +120,7 @@ class BoxShape:
 
     @property
     def label_width(self) -> float:
-        """The same for every wall thickness, so a label fits any box of its size."""
+        """The width of the label insert, the same for every wall thickness, so a label fits any box of its size."""
         walls = 2 * DEFAULT_WALL_THICKNESS + 2 * LABEL_SIDE_WALL_THICKNESS
         return whole_lines(self.width - walls - 2 * LABEL_CLEARANCE_PER_SIDE)
 

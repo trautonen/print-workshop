@@ -35,8 +35,10 @@ class TextArea:
     name: str
     front_y: float
     back_y: float
-    text_width: float  # What is left between the side margins.
-    front_margin: float | None = None  # From the front to the letters. Without it, the text is centred.
+    text_width: float
+    """What is left between the side margins."""
+    front_margin: float | None = None
+    """From the front to the letters. Without it, the text is centred."""
 
     @property
     def length(self) -> float:

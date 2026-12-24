@@ -67,7 +67,7 @@ def load_config(project: Project, config_file: Path | None) -> BaseModel | None:
 
 
 def build_model(project: Project, config_file: Path | None, printer: Printer) -> Model:
-    """Calls the project's build function with its config, and with the printer if it has a parameter of that name."""
+    """The model that the project's build function returns for its config, and for the printer if it takes one."""
     config = load_config(project, config_file)
     build = import_from_project(project, project.settings.entry)
     if not callable(build):
@@ -105,7 +105,7 @@ def build_project(
 def check_project(
     repository: Path, project: Project, config_file: Path | None, printer_name: str | None = None
 ) -> list[CheckResult]:
-    """Builds the model in memory, so that the result never depends on old files."""
+    """The results of checking a model built in memory, so that they never depend on old files."""
     printer = printer_for(repository, project.folder, printer_name)
     model = build_model(project, config_file, printer)
     results = [result for part in model.parts for result in check_part(mesh_part(part), printer)]

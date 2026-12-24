@@ -38,14 +38,17 @@ def label_outline(shape: BoxShape, clearance_per_side: float = 0.0) -> Sketch:
 
 
 def pocket_ribs(shape: BoxShape) -> list[Shape]:
-    """One on the front wall of the pocket and one on the back wall."""
+    """The two ribs that hold the label, one on the front wall of the pocket and one on the back wall."""
     front_wall_y = shape.label_front_y - LABEL_CLEARANCE_PER_SIDE
     back_wall_y = shape.label_back_y + LABEL_CLEARANCE_PER_SIDE
     return [pocket_rib(shape, front_wall_y, inward=1), pocket_rib(shape, back_wall_y, inward=-1)]
 
 
 def pocket_rib(shape: BoxShape, wall_y: float, *, inward: int) -> Shape:
-    """A flat underside that the label's lip catches on, and a sloped top. `inward` is the sign of Y off the wall."""
+    """A rib with a flat underside that the label's lip catches on, and a sloped top.
+
+    `inward` is the sign of Y off the wall.
+    """
     root_y, tip_y = wall_y - inward * RIB_ROOT_DEPTH, wall_y + inward * RIB_REACH
     bottom_z = shape.label_bottom_z + RIB_ABOVE_FLOOR
     top_z = bottom_z + RIB_HEIGHT
@@ -57,7 +60,7 @@ def pocket_rib(shape: BoxShape, wall_y: float, *, inward: int) -> Shape:
 
 
 def finger_notch(shape: BoxShape) -> Shape:
-    """Cuts through the shelf's front and the front rib."""
+    """The notch that cuts through the shelf's front and the front rib."""
     front_y = shape.shelf_front_y - CUT_OVERSHOOT
     back_y = shape.label_front_y - LABEL_CLEARANCE_PER_SIDE + RIB_REACH + NOTCH_BEHIND_RIB
     height = LABEL_THICKNESS + CUT_OVERSHOOT

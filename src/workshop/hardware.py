@@ -210,7 +210,7 @@ def load_catalogue(repository: Path, filament: Filament) -> Catalogue:
 
 
 def catalogue_for(module_file: str, filament: Filament) -> Catalogue:
-    """The catalogue of the repository that contains a module. Call it with `__file__`."""
+    """The catalogue of the repository that contains the module whose `__file__` is `module_file`."""
     return load_catalogue(find_repository(Path(module_file)), filament)
 
 

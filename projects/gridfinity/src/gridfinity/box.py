@@ -38,7 +38,7 @@ from .profiles import profile_stack, rounded_slab
 
 
 def check_box(shape: BoxShape, plate: Grid) -> None:
-    """Stop with a message when the box does not fit the baseplate, or its floor, shelf or text does not fit the box."""
+    """Stops with a message when the box does not fit the baseplate, or its floor, shelf or text does not fit it."""
     if not shape.grid.fits_on(plate):
         raise WorkshopError(
             f"{shape.name}: a box of {shape.grid.size_text} cells does not fit the baseplate of {plate.size_text} cells"

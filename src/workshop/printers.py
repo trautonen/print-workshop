@@ -104,7 +104,7 @@ def printer_for(repository: Path, project_folder: Path, name: str | None = None)
 
 
 def load_known_printer(repository: Path, name: str, source: str) -> Printer:
-    """Loads a printer from printers/, and names the source of the name when there is no such printer."""
+    """The printer of this name in printers/. The error for an unknown name names the source of the name."""
     if name not in printer_names(repository):
         raise WorkshopError(f"{source}: there is no printer {name}. Printers: {', '.join(printer_names(repository))}")
     return load_printer(repository, name)

@@ -185,7 +185,7 @@ def check(
 
 
 def report(results: "list[CheckResult]") -> None:
-    """Print warnings and problems. Problems exit with 1."""
+    """Prints warnings and problems, and exits with 1 when there is a problem."""
     for result in results:
         typer.echo(str(result))
     problems = sum(result.level == "problem" for result in results)
