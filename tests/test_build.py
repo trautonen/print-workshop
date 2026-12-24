@@ -46,6 +46,14 @@ class Size(BaseModel):
 def build(config: Size) -> Model:
     return Model(parts=[Part("block", Box(config.width, 10, 5))])
 """
+PRINTER_SIZED_BLOCK = """\
+from build123d import Box
+from workshop.model import Model, Part
+from workshop.printers import Printer
+
+def build(printer: Printer) -> Model:
+    return Model(parts=[Part("block", Box(printer.plate.width, 10, 5))])
+"""
 
 AddDemo = Callable[..., Path]
 
@@ -220,6 +228,17 @@ def test_a_wrong_config_value_is_named(add_demo: AddDemo):
     assert result.exit_code == 1
     assert "wide.toml" in result.stderr
     assert "width" in result.stderr
+
+
+def test_a_project_can_size_its_parts_for_the_chosen_printer(repository: Path, add_demo: AddDemo):
+    add_demo(PRINTER_SIZED_BLOCK)
+    wide_printer = (repository / "printers/test.toml").read_text().replace("200", "300")
+    (repository / "printers/wide.toml").write_text(wide_printer)
+    (repository / "settings.local.toml").write_text('printer = "wide"\n')
+
+    assert run("build", "demo").exit_code == 0
+    assert run("check", "demo").exit_code == 0
+    assert trimesh.load_mesh(repository / "build/demo/block.stl").extents[0] == pytest.approx(300)
 
 
 def test_check_all_covers_every_example(add_demo: AddDemo):
