@@ -37,7 +37,7 @@ from .parameters import (
 )
 from .profiles import as_sketch, profile_stack, rounded_slab
 
-RIGHT = Rot(0, 0, 0)  # directions in which a connector points
+RIGHT = Rot(0, 0, 0)  # Directions in which a connector points.
 BACK = Rot(0, 0, 90)
 
 

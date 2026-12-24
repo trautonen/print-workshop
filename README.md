@@ -27,9 +27,9 @@ A `settings.local.toml` in a project's folder overrides it for that project. To 
 
 ```sh
 uv run workshop list
-uv run workshop new cable-clip     # add --private to create it in private/
-uv run workshop build cable-clip   # writes STEP, STL and 3MF files to build/
-uv run workshop check cable-clip   # checks the meshes without writing files
+uv run workshop new cable-clip     # Add --private to create it in private/.
+uv run workshop build cable-clip   # Writes STEP, STL and 3MF files to build/.
+uv run workshop check cable-clip   # Checks the meshes without writing files.
 ```
 
 A parametric project also needs `--config <file.toml>`. `workshop describe <project>` prints its parameters, and its `examples/` folder has files to start from.
@@ -42,7 +42,7 @@ Each project is a folder in `projects/` with a `project.toml` that describes it.
 
 ```sh
 uv run workshop hardware list
-uv run workshop fits               # names, clearances and when to use each
+uv run workshop fits               # Names, clearances and when to use each.
 ```
 
 List the screw lengths you own in `hardware/stock.local.toml`, which git ignores. A build then stops when a part needs a length you don't have:
@@ -57,7 +57,7 @@ lengths = [8, 12, 20]
 ## Checks
 
 ```sh
-uv run pre-commit install          # once, to run the checks on every commit
+uv run pre-commit install          # Once, to run the checks on every commit.
 uv run pre-commit run --all-files
 ```
 

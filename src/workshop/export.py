@@ -17,7 +17,7 @@ from workshop.meshes import PartMesh
 from workshop.model import ASSEMBLY_NAME, Model, Part, inlay_file_name
 
 XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n'
-SEAM_ENFORCER = "4"  # Bambu Studio's paint code for a whole triangle marked "enforce seam"
+SEAM_ENFORCER = "4"  # Bambu Studio's paint code for a whole triangle marked "enforce seam".
 CONTENT_TYPES = (
     f"{XML_HEADER}"
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'

@@ -81,8 +81,8 @@ Pattern: *what it belongs to*, then *feature*, then *dimension*. The name should
 A good parameter block shows source and derivation:
 
 ```python
-SD_CARD_WIDTH = 24.0  # SD Association specification
-SD_SLOT_CLEARANCE_PER_SIDE = 0.25  # 0.20 printed a bit tight
+SD_CARD_WIDTH = 24.0  # From the SD Association specification.
+SD_SLOT_CLEARANCE_PER_SIDE = 0.25  # Printed a bit tight at 0.20.
 SD_SLOT_WIDTH = SD_CARD_WIDTH + 2 * SD_SLOT_CLEARANCE_PER_SIDE
 ```
 

@@ -18,7 +18,7 @@ from workshop.errors import WorkshopError
 from workshop.model import Part
 
 TOLERANCE = 0.001
-ANGULAR_TOLERANCE = 0.1  # radians
+ANGULAR_TOLERANCE = 0.1  # In radians.
 
 
 @dataclass(frozen=True)
