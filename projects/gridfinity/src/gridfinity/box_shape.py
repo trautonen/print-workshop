@@ -1,0 +1,142 @@
+"""The sizes of a box that its body, its text and its label insert share."""
+
+import math
+from dataclasses import dataclass
+from typing import Self
+
+from workshop.filament import Filament
+
+from .cells import Baseplate, Cell, Grid
+from .config import BoxConfig, LabelStyle
+from .parameters import (
+    BOX_CLEARANCE_PER_SIDE,
+    DEFAULT_WALL_THICKNESS,
+    HEIGHT_UNIT,
+    INSERT_SHELF_BELOW_LEDGE,
+    LABEL_CLEARANCE_PER_SIDE,
+    LABEL_FRONT_WALL_THICKNESS,
+    LABEL_SIDE_WALL_THICKNESS,
+    LABEL_THICKNESS,
+    LEDGE_BELOW_RIM,
+    LEDGE_INSET,
+    LINE_WIDTH,
+    LIP_HEIGHT,
+    SHELF_BELOW_RIM,
+    SHELF_FRONT_HEIGHT,
+    SHELF_UNDERSIDE_ANGLE,
+)
+
+
+@dataclass(frozen=True)
+class BoxShape:
+    """The sizes of one box, calculated from its config and the baseplate it stands on.
+
+    A box is centred on the origin and stands on z = 0, with its front at negative Y.
+    """
+
+    name: str
+    grid: Grid
+    height_units: int
+    wall_thickness: float
+    has_lip: bool
+    has_shelf: bool
+    shelf_depth: float
+    label: str | None
+    label_style: LabelStyle
+    text_height: float
+    filament: Filament
+    label_filament: Filament
+
+    @classmethod
+    def from_config(cls, number: int, config: BoxConfig, baseplate: Baseplate, default_filament: Filament) -> Self:
+        columns, rows, height_units = config.size
+        filament = config.filament or default_filament
+        return cls(
+            name=config.name or f"box {number}",
+            grid=baseplate.box_grid(columns, rows, config.edge),
+            height_units=height_units,
+            wall_thickness=config.wall,
+            has_lip=config.stacking_lip,
+            has_shelf=config.label is not None if config.label_shelf is None else config.label_shelf,
+            shelf_depth=config.shelf_depth,
+            label=config.label,
+            label_style=config.label_style,
+            text_height=config.text_height,
+            filament=filament,
+            label_filament=config.label_filament or filament,
+        )
+
+    @property
+    def cells(self) -> list[Cell]:
+        return self.grid.centered_cells
+
+    @property
+    def width(self) -> float:
+        return self.grid.width - 2 * BOX_CLEARANCE_PER_SIDE
+
+    @property
+    def length(self) -> float:
+        return self.grid.length - 2 * BOX_CLEARANCE_PER_SIDE
+
+    @property
+    def rim_z(self) -> float:
+        """The height without the lip."""
+        return self.height_units * HEIGHT_UNIT
+
+    @property
+    def top_z(self) -> float:
+        return self.rim_z + LIP_HEIGHT if self.has_lip else self.rim_z
+
+    @property
+    def holds_insert(self) -> bool:
+        return self.has_shelf and self.label_style == "insert"
+
+    @property
+    def ledge_z(self) -> float:
+        """The lip's lower edge, which covers the back of the label pocket. A box without a lip has the same height."""
+        return self.rim_z - LEDGE_BELOW_RIM
+
+    @property
+    def ledge_y(self) -> float:
+        return self.length / 2 - LEDGE_INSET
+
+    @property
+    def shelf_top_z(self) -> float:
+        return self.ledge_z - INSERT_SHELF_BELOW_LEDGE if self.holds_insert else self.rim_z - SHELF_BELOW_RIM
+
+    @property
+    def shelf_front_y(self) -> float:
+        return self.length / 2 - DEFAULT_WALL_THICKNESS - self.shelf_depth
+
+    @property
+    def shelf_wall_z(self) -> float:
+        """Where the shelf's sloped underside would meet the inner face of a wall of default thickness."""
+        slope = math.tan(math.radians(SHELF_UNDERSIDE_ANGLE))
+        return self.shelf_top_z - SHELF_FRONT_HEIGHT - self.shelf_depth * slope
+
+    @property
+    def label_width(self) -> float:
+        """The same for every wall thickness, so a label fits any box of its size."""
+        walls = 2 * DEFAULT_WALL_THICKNESS + 2 * LABEL_SIDE_WALL_THICKNESS
+        return whole_lines(self.width - walls - 2 * LABEL_CLEARANCE_PER_SIDE)
+
+    @property
+    def label_length(self) -> float:
+        room = self.ledge_y - self.shelf_front_y - LABEL_FRONT_WALL_THICKNESS
+        return whole_lines(room - 2 * LABEL_CLEARANCE_PER_SIDE)
+
+    @property
+    def label_back_y(self) -> float:
+        return self.ledge_y - LABEL_CLEARANCE_PER_SIDE
+
+    @property
+    def label_front_y(self) -> float:
+        return self.label_back_y - self.label_length
+
+    @property
+    def label_bottom_z(self) -> float:
+        return self.shelf_top_z - LABEL_THICKNESS
+
+
+def whole_lines(size: float) -> float:
+    return round(size / LINE_WIDTH) * LINE_WIDTH

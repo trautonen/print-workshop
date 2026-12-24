@@ -1,0 +1,181 @@
+"""Baseplate tiles.
+
+The origin is the front left corner of the whole plate, on its underside. X is its width, Y its length and Z
+points up.
+"""
+
+import math
+from dataclasses import dataclass
+
+from build123d import Align, Box, Cylinder, Part, Polygon, Pos, Rectangle, Rot, extrude, offset
+from build123d.topology import Shape
+
+from workshop.errors import WorkshopError
+from workshop.printers import Printer
+
+from .cells import Baseplate, Cell, Grid
+from .config import Magnets
+from .parameters import (
+    BASE_HEIGHT,
+    CONNECTOR_CLEARANCE_PER_SIDE,
+    CONNECTOR_HEAD_DEPTH,
+    CONNECTOR_HEAD_WIDTH,
+    CONNECTOR_HEIGHT,
+    CONNECTOR_NECK_DEPTH,
+    CONNECTOR_NECK_WIDTH,
+    CONNECTOR_ROOT_DEPTH,
+    CONNECTOR_SLOT_HEIGHT,
+    CUT_OVERSHOOT,
+    MAGNET_FLOOR_THICKNESS,
+    MAGNET_HOLE_DEPTH,
+    MAGNET_HOLE_DIAMETER,
+    MAGNET_PAD_SIZE,
+    OPENING_FROM_CELL_EDGE,
+    PRINTER_MARGIN_PER_SIDE,
+    SOCKET_CORNER_RADIUS,
+    SOCKET_PROFILE,
+)
+from .profiles import as_sketch, profile_stack, rounded_slab
+
+RIGHT = Rot(0, 0, 0)  # directions in which a connector points
+BACK = Rot(0, 0, 90)
+
+
+@dataclass(frozen=True)
+class Tile:
+    """The columns and rows of the plate that one tile covers."""
+
+    columns: range
+    rows: range
+
+
+def plate_tiles(grid: Grid, printer: Printer) -> list[Tile]:
+    """The fewest tiles that fit the nozzle that reaches the largest area."""
+    nozzle = max(printer.nozzles, key=lambda nozzle: nozzle.reach_width * nozzle.reach_length)
+    column_groups = split_evenly(grid.column_widths, nozzle.reach_width - 2 * PRINTER_MARGIN_PER_SIDE)
+    row_groups = split_evenly(grid.row_lengths, nozzle.reach_length - 2 * PRINTER_MARGIN_PER_SIDE)
+    return [Tile(columns, rows) for rows in row_groups for columns in column_groups]
+
+
+def split_evenly(sizes: list[float], limit: float) -> list[range]:
+    """The fewest groups of neighbours that each fit the limit, with the largest group as small as possible."""
+    if max(sizes) > limit:
+        raise WorkshopError(
+            f"a baseplate cell of {max(sizes):g} mm does not fit the printer, which has room for {limit:g} mm"
+        )
+    splits = (split_into(count, sizes, limit) for count in range(1, len(sizes) + 1))
+    return next(split for split in splits if split is not None)
+
+
+def split_into(count: int, sizes: list[float], limit: float, start: int = 0) -> list[range] | None:
+    """The sizes from `start` on in `count` groups, or None when they don't fit."""
+    if count == 1:
+        return [range(start, len(sizes))] if sum(sizes[start:]) <= limit else None
+    best, smallest = None, math.inf
+    for end in range(start + 1, len(sizes)):
+        if sum(sizes[start:end]) > limit:
+            break
+        rest = split_into(count - 1, sizes, limit, end)
+        if rest is None:
+            continue
+        groups = [range(start, end), *rest]
+        largest = max(sum(sizes[index] for index in group) for group in groups)
+        if largest < smallest:
+            best, smallest = groups, largest
+    return best
+
+
+def build_tile(baseplate: Baseplate, tile: Tile) -> Shape:
+    has_magnets = baseplate.magnets != Magnets.NONE
+    base_height = MAGNET_FLOOR_THICKNESS + MAGNET_HOLE_DEPTH if has_magnets else BASE_HEIGHT
+    body = tile_slab(baseplate.grid, tile, base_height + SOCKET_PROFILE[-1][0])
+    for cell in (baseplate.grid.cell(column, row) for column in tile.columns for row in tile.rows):
+        body = body - cell_socket(cell, base_height) - cell_opening(cell, base_height, has_magnets=has_magnets)
+        if has_magnets:
+            # Every cell gets all four, so a box's corner magnets find one wherever it stands.
+            body = body - magnet_holes(cell, base_height)
+    return body + connectors(baseplate.grid, tile) - connector_slots(baseplate.grid, tile)
+
+
+def tile_slab(grid: Grid, tile: Tile, height: float) -> Shape:
+    """The tile's share of the plate, so only the plate's own corners are round."""
+    plate = Pos(grid.width / 2, grid.length / 2) * rounded_slab(
+        grid.width, grid.length, SOCKET_CORNER_RADIUS, 0, height
+    )
+    left_x, right_x = grid.column_edges[tile.columns.start], grid.column_edges[tile.columns.stop]
+    front_y, back_y = grid.row_edges[tile.rows.start], grid.row_edges[tile.rows.stop]
+    share = Box(right_x - left_x, back_y - front_y, height, align=Align.MIN)
+    return plate & (Pos(left_x, front_y) * share)
+
+
+def cell_socket(cell: Cell, base_height: float) -> Shape:
+    """The space for a box's foot."""
+    top_z = base_height + SOCKET_PROFILE[-1][0]
+    socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, SOCKET_PROFILE, base_height)
+    above = rounded_slab(cell.width, cell.length, SOCKET_CORNER_RADIUS, top_z, top_z + CUT_OVERSHOOT)
+    return Pos(cell.center_x, cell.center_y) * (socket + above)
+
+
+def cell_opening(cell: Cell, base_height: float, *, has_magnets: bool) -> Part:
+    """The hole in the middle of a cell, which saves filament. It leaves a pad round each magnet."""
+    outline: Shape = Rectangle(cell.width - 2 * OPENING_FROM_CELL_EDGE, cell.length - 2 * OPENING_FROM_CELL_EDGE)
+    if has_magnets:
+        pad_x, pad_y = (cell.width - MAGNET_PAD_SIZE) / 2, (cell.length - MAGNET_PAD_SIZE) / 2
+        pad = Rectangle(MAGNET_PAD_SIZE, MAGNET_PAD_SIZE)
+        outline = outline - [Pos(x, y) * pad for x in (-pad_x, pad_x) for y in (-pad_y, pad_y)]
+    opening = extrude(as_sketch(outline), base_height + 2 * CUT_OVERSHOOT)
+    return Pos(cell.center_x, cell.center_y, -CUT_OVERSHOOT) * opening
+
+
+def magnet_holes(cell: Cell, base_height: float) -> list[Shape]:
+    hole = Cylinder(MAGNET_HOLE_DIAMETER / 2, MAGNET_HOLE_DEPTH, align=(Align.CENTER, Align.CENTER, Align.MAX))
+    return [Pos(x, y, base_height) * hole for x, y in cell.magnet_centers]
+
+
+def connectors(grid: Grid, tile: Tile) -> list[Shape]:
+    """Dovetails on the right and back, which reach into the next tiles."""
+    shapes = []
+    if tile.columns.stop < len(grid.column_widths):
+        shapes += connector_row(grid, tile, tile.columns.stop, RIGHT, connector_outline(), CONNECTOR_HEIGHT)
+    if tile.rows.stop < len(grid.row_lengths):
+        shapes += connector_row(grid, tile, tile.rows.stop, BACK, connector_outline(), CONNECTOR_HEIGHT)
+    return shapes
+
+
+def connector_slots(grid: Grid, tile: Tile) -> list[Shape]:
+    """The space on the left and front for the dovetails of the tiles before this one."""
+    outline = connector_outline(CONNECTOR_CLEARANCE_PER_SIDE)
+    shapes = []
+    if tile.columns.start > 0:
+        shapes += connector_row(grid, tile, tile.columns.start, RIGHT, outline, CONNECTOR_SLOT_HEIGHT)
+    if tile.rows.start > 0:
+        shapes += connector_row(grid, tile, tile.rows.start, BACK, outline, CONNECTOR_SLOT_HEIGHT)
+    return shapes
+
+
+def connector_row(grid: Grid, tile: Tile, edge: int, direction: Rot, outline: Shape, height: float) -> list[Shape]:
+    """One connector per cell along the edge between two columns or rows."""
+    connector = direction * extrude(as_sketch(outline), height)
+    if direction is RIGHT:
+        x = grid.column_edges[edge]
+        return [Pos(x, grid.cell(tile.columns.start, row).center_y) * connector for row in tile.rows]
+    y = grid.row_edges[edge]
+    return [Pos(grid.cell(column, tile.rows.start).center_x, y) * connector for column in tile.columns]
+
+
+def connector_outline(clearance_per_side: float = 0.0) -> Shape:
+    """A dovetail that points right, from an edge at X = 0."""
+    head_x = CONNECTOR_NECK_DEPTH
+    tip_x = CONNECTOR_NECK_DEPTH + CONNECTOR_HEAD_DEPTH
+    neck_y, head_y = CONNECTOR_NECK_WIDTH / 2, CONNECTOR_HEAD_WIDTH / 2
+    outline = Polygon(
+        (-CONNECTOR_ROOT_DEPTH, -neck_y),
+        (head_x, -neck_y),
+        (head_x, -head_y),
+        (tip_x, -head_y),
+        (tip_x, head_y),
+        (head_x, head_y),
+        (head_x, neck_y),
+        (-CONNECTOR_ROOT_DEPTH, neck_y),
+    )
+    return offset(outline, clearance_per_side) if clearance_per_side else outline
