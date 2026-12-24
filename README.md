@@ -83,8 +83,6 @@ lengths = [8, 12, 20]
 
 ## Checks
 
-Pre-commit's pyright check needs the render extra installed with `uv sync --extra render`.
-
 ```sh
 uv run pre-commit install          # Once, to run the checks on every commit.
 uv run pre-commit run --all-files
