@@ -1,4 +1,4 @@
 name = "fit-test-plate"
 description = "Test pieces for every named fit, with real screws, nuts and an SD card"
-entry = "fit_test_plate:build"
-parameters = "fit_test_plate:PlateConfig"
+entry = "fit_test_plate.assembly:build"
+parameters = "fit_test_plate.config:FitTestPlateConfig"

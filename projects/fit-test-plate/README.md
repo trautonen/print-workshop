@@ -6,11 +6,23 @@ Test pieces for every fit in `hardware/fits.toml`. Print them once per filament,
 uv run workshop build fit-test-plate --config projects/fit-test-plate/examples/petg.toml
 ```
 
+## Config
+
+| Key | Default | Meaning |
+|---|---|---|
+| `filament` | required | `"pla"` or `"petg"`: the filament whose clearances from `hardware/fits.toml` the test pieces use |
+
 ## Print settings
 
 - 0.4 mm nozzle, 0.2 mm layers, no supports.
 - All seven parts fit on one plate and already lie the right way up.
 - Use the filament and settings of your real parts.
+
+## Assembly
+
+Push the nuts into the slots at the front of the base, then screw the lid onto the base. The loose test pieces go into the gauge block.
+
+Hardware: M3 x 14 (two), M4 x 14 and M5 x 14 button heads, M4 x 12 slotted cylinder head, 3 x 16 wood screw, two M3 nuts, two M4 nuts, one M5 nut and one M3 washer.
 
 ## What to test
 
@@ -24,4 +36,6 @@ uv run workshop build fit-test-plate --config projects/fit-test-plate/examples/p
 | `sliding` | Drop the block into the channel | It slides freely |
 | `hinge` | Put the leaf between the ears and the pin through both | It turns freely without much play |
 
-Hardware: M3 x 14 (two), M4 x 14 and M5 x 14 button heads, M4 x 12 slotted cylinder head, 3 x 16 wood screw, two M3 nuts, two M4 nuts, one M5 nut and one M3 washer.
+## Credits
+
+- [Roboto](https://github.com/googlefonts/roboto-2) by Google, Apache License 2.0: the font of the engravings
