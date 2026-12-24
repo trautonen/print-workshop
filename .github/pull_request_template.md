@@ -5,12 +5,12 @@
 ## Verification
 
 - `uv run pre-commit run --all-files`:
-- `uv run workshop check <project>`: problems: , warnings:
+- `uv run workshop check <project>` (a parametric project also needs `--config <file.toml>`): problems: , warnings:
 - Test print: part: , filament: , printer: , measured dimension: , expected value:
 
 ## Renders
 
-<!-- Required when the geometry of any part changes, including through shared code in src/workshop/. Run `uv run workshop render <project> --against main`, paste the table it prints, and upload the PNGs it writes into this pull request description. Otherwise, write 'No geometry changes' and say how you know. -->
+<!-- Required when the geometry of any part changes, including through shared code in src/workshop/. Run `uv run workshop render <project> --against main`, paste the table it prints, and upload the PNGs it writes into this pull request description. A parametric project also needs `--config <file.toml>`: run the comparison for each example that shows the changed geometry. Otherwise, write 'No geometry changes' and say how you know. -->
 
 ## Checklist
 
