@@ -46,7 +46,7 @@ A project whose parts depend on the size of the printer adds a parameter named `
 ## Rules
 
 1. *Parameters.* Every dimension is a named value in millimetres. A comment gives its source: measured, a standard, the hardware, or a printed fit test. Values that follow from others are calculated, not typed again.
-2. *Fits.* A clearance is its own parameter, is stated per side, and is never added silently to a nominal size.
+2. *Fits.* A clearance comes from a named fit in `hardware/fits.toml`, is stated per side, and is never added silently to a nominal size. If no fit is right, it is its own parameter with a comment that says why.
 3. *Two kinds of values.* Options that a user may change go in the Pydantic model with limits. Values that must stay fixed, such as the Gridfinity standard, are constants.
 4. *Impossible combinations* stop the build before any geometry is made. The message says what to change.
 5. *Coordinates.* The module's first lines state the origin and what X, Y and Z mean. The origin sits on a mating face or an axis of symmetry.

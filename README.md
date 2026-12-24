@@ -36,6 +36,24 @@ A parametric project also needs `--config <file.toml>`. `workshop describe <proj
 
 Each project is a folder in `projects/` with a `project.toml` that describes it. [docs/modeling-rules.md](docs/modeling-rules.md) explains how its code is laid out.
 
+## Screws and fits
+
+`hardware/` holds the sizes of screws, nuts and washers, and the clearance that each kind of fit needs.
+
+```sh
+uv run workshop hardware list
+uv run workshop fits               # names, clearances and when to use each
+```
+
+List the screw lengths you own in `hardware/stock.local.toml`, which git ignores. A build then stops when a part needs a length you don't have:
+
+```toml
+[[screw]]
+type = "machine-button"
+diameter = 3.0
+lengths = [8, 12, 20]
+```
+
 ## Checks
 
 ```sh
