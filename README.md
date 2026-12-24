@@ -1,6 +1,6 @@
 # print-workshop
 
-3D-printable parts written as Python code, with print presets. This repository is not meant as a general CAD framework.
+3D-printable parts written as Python code, with their print settings. This repository is not meant as a general CAD framework.
 
 ## Setup
 
@@ -29,7 +29,7 @@ A `settings.local.toml` in a project's folder overrides it for that project. The
 uv run workshop list
 uv run workshop new cable-clip     # Add --private to create it in private/.
 uv run workshop build cable-clip   # Writes STEP, STL and 3MF files to build/.
-uv run workshop check cable-clip   # Checks the meshes without writing files.
+uv run workshop check cable-clip   # Checks the meshes and screw joints without writing files.
 ```
 
 A parametric project also needs `--config <file.toml>`. `workshop describe <project>` prints its parameters, and its `examples/` folder has files to start from.
@@ -45,7 +45,7 @@ uv run workshop hardware list
 uv run workshop hardware fits      # Names, clearances and when to use each.
 ```
 
-List the screw lengths you own in `hardware/stock.local.toml`, which git ignores. A build then stops when a part needs a length you don't have:
+List the screw lengths you own in `hardware/stock.local.toml`, which git ignores. A build then stops when a part needs a length you do not have:
 
 ```toml
 [[screw]]
