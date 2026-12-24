@@ -45,7 +45,7 @@ Contents follow this order:
 6. Helpers below their first caller.
 7. Lookup tables of functions.
 
-A 3D result is typed `Shape`, imported from `build123d.topology`. A 2D outline is typed `Sketch`. `Part` always means `workshop.model.Part`. Do not import build123d's `Part`, including under another name such as `Part as Solid`.
+A 3D result is typed `Shape`, imported from `build123d.topology`. A 2D outline is typed `Sketch`. Adding sketches gives a result typed `Compound | Wire`, and cutting sketches gives a result typed `Compound`. The return type of `offset` is `Curve | Sketch | Part | Compound`. None of these operations has a return type of just `Sketch`. Before returning or extruding such a result, rebuild it from its faces with `Sketch(outline.faces())`, as Gridfinity's `profiles.as_sketch` does. This needs no cast. `Part` always means `workshop.model.Part`. Do not import build123d's `Part`, including under another name such as `Part as Solid`.
 
 ## What `build` returns
 
@@ -64,7 +64,7 @@ A parametric project takes its Pydantic model as the first argument: `build(conf
 
 A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: SdCardBoxConfig, printer: Printer)`. It gets the printer named by `--printer` on `workshop build` or `workshop check`, or else the one the local settings choose. No project assumes a certain printer.
 
-- Parts are modelled where they sit in the assembly. `print_rotation` turns each one onto the plate.
+- Parts are modelled where they sit in the assembly. `print_rotation` turns each one onto the plate. A part printed separately and fitted afterwards, such as Gridfinity's label insert, may be modelled where it sits and then moved by the assembly to its own origin for printing. Export lowers each part only in Z, so a part left where it sits would also be offset on the plate in X and Y. Such a part therefore does not appear in its fitted position in `assembly.step`.
 - `inlays` are the bodies that can print in a second colour.
 - `hardware` holds cards, devices and other things that are not printed. They appear in `assembly.step` for interference checks and are never exported for printing. The joint checks also test the screws, nuts and washers of joints, see [Screw joints](#screw-joints).
 - `xy_scale` enlarges a part in X and Y for filament shrinkage. `seam` paints where the seam goes. `bodies` states how many separate bodies the mesh has, if it is not one.
