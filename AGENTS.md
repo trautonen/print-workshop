@@ -12,3 +12,5 @@
 10. Commit messages are a single line: an imperative summary of at most 72 characters, all in lower case including names such as "python" and "github", without a type prefix or a final period: "add a check for private data before publishing". Do not add a body or trailers. Each commit contains one logical change.
 11. Never run `git clean` with `-x` or `-X`. It deletes ignored files that this repository cannot restore, such as `plans/`, `scratch/` and `*.local.toml`, and with a second `-f` also `private/`.
 12. Code of a part follows [docs/modeling-rules.md](docs/modeling-rules.md): layout, naming, and what `build` returns.
+13. Take every clearance from a named fit that `uv run workshop hardware fits` lists, and every screw size from `hardware/`. Never type such a number into a project. If no fit is right, the parameter's comment says why.
+14. Every comment and docstring starts with a capital letter and ends with a period, also at the end of a code line.

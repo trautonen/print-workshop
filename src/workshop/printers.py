@@ -1,6 +1,5 @@
 """The printers in printers/, and which one the local settings choose."""
 
-import tomllib
 from pathlib import Path
 from typing import Annotated, Self
 
@@ -11,12 +10,11 @@ from pydantic import (
     Field,
     NonNegativeFloat,
     PositiveFloat,
-    ValidationError,
     model_validator,
 )
 
 from workshop.errors import WorkshopError
-from workshop.projects import describe_validation_error
+from workshop.toml_files import read_file
 
 PRINTERS_FOLDER = "printers"
 LOCAL_SETTINGS_FILE = "settings.local.toml"
@@ -110,13 +108,3 @@ def printer_names(repository: Path) -> list[str]:
 
 def load_printer(repository: Path, name: str) -> Printer:
     return read_file(repository, repository / PRINTERS_FOLDER / f"{name}.toml", Printer)
-
-
-def read_file[T: BaseModel](repository: Path, file: Path, model: type[T]) -> T:
-    place = file.relative_to(repository)
-    try:
-        return model.model_validate(tomllib.loads(file.read_text(encoding="utf-8")))
-    except ValidationError as error:
-        raise WorkshopError("\n".join(f"{place}: {line}" for line in describe_validation_error(error))) from error
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
-        raise WorkshopError(f"{place}: {error}") from error

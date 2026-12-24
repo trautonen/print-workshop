@@ -117,7 +117,7 @@ def cavity(shape: BoxShape) -> Shape:
     width, length = shape.width - 2 * wall, shape.length - 2 * wall
     corner_radius = max(BOX_CORNER_RADIUS - wall, MIN_CAVITY_CORNER_RADIUS)
     # The lip leaves the wall at 45 degrees, so the narrowing starts as far below the ledge as it goes inwards.
-    lip_start_z = -LEDGE_BELOW_RIM - (LEDGE_INSET - wall)  # above the rim, as in the lip's profile
+    lip_start_z = -LEDGE_BELOW_RIM - (LEDGE_INSET - wall)  # Above the rim, as in the lip's profile.
     straight_top_z = shape.rim_z + (lip_start_z if shape.has_lip else CUT_OVERSHOOT)
     straight = rounded_slab(width, length, corner_radius, FLOOR_TOP_Z, straight_top_z)
     straight = fillet(straight.edges().group_by(Axis.Z)[0], FLOOR_FILLET_RADIUS)

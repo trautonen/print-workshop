@@ -1,0 +1,92 @@
+# Sizes of screws, nuts and washers in mm. Each type and diameter has one entry. The length of a screw is chosen where
+# it is used, so it isn't listed here.
+
+[[screw]]
+type = "machine-button"
+diameter = 3.0
+standard = "ISO 7380-1"
+head = "button"
+head_diameter = 5.7
+head_height = 1.65
+dimensions_from = "standard"
+
+[[screw]]
+type = "machine-button"
+diameter = 4.0
+standard = "ISO 7380-1"
+head = "button"
+head_diameter = 7.6
+head_height = 2.2
+dimensions_from = "standard"
+
+[[screw]]
+type = "machine-button"
+diameter = 5.0
+standard = "ISO 7380-1"
+head = "button"
+head_diameter = 9.5
+head_height = 2.75
+dimensions_from = "standard"
+
+[[screw]]
+type = "machine-cylinder"
+diameter = 4.0
+standard = "ISO 1207"
+head = "cylinder"
+head_diameter = 6.9
+head_height = 2.9
+dimensions_from = "measured"
+
+[[screw]]
+type = "wood-countersunk"
+diameter = 3.0
+head = "countersunk"
+head_diameter = 5.5
+head_angle = 90.0
+pilot_diameter = 2.2
+dimensions_from = "measured"
+
+[[nut]]
+diameter = 3.0
+standard = "ISO 4032"
+across_flats = 5.5
+thickness = 2.4
+dimensions_from = "standard"
+
+[[nut]]
+diameter = 4.0
+standard = "ISO 4032"
+across_flats = 7.0
+thickness = 3.2
+dimensions_from = "standard"
+
+[[nut]]
+diameter = 5.0
+standard = "ISO 4032"
+across_flats = 8.0
+thickness = 4.7
+dimensions_from = "standard"
+
+[[washer]]
+diameter = 3.0
+standard = "ISO 7089"
+inner_diameter = 3.2
+outer_diameter = 7.0
+thickness = 0.55
+dimensions_from = "standard"
+
+[[washer]]
+diameter = 4.0
+standard = "ISO 7089"
+inner_diameter = 4.3
+outer_diameter = 9.0
+thickness = 0.9
+dimensions_from = "standard"
+
+[[washer]]
+diameter = 5.0
+standard = "ISO 7089"
+inner_diameter = 5.3
+outer_diameter = 10.0
+thickness = 1.1
+dimensions_from = "standard"

@@ -35,9 +35,9 @@ def run(*arguments: str):
     ("size", "level"),
     [
         ((180, 150, 180), None),
-        ((150, 180, 180), None),  # fits when turned by 90 degrees
+        ((150, 180, 180), None),  # Fits when turned by 90 degrees.
         ((190, 100, 100), Level.WARNING),
-        ((190, 100, 190), Level.PROBLEM),  # too wide for the right nozzle and too high for the left one
+        ((190, 100, 190), Level.PROBLEM),  # Too wide for the right nozzle and too high for the left one.
     ],
 )
 def test_a_part_is_compared_with_every_nozzle(repository: Path, size: tuple[float, float, float], level: Level | None):

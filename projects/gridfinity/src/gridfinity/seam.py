@@ -16,7 +16,7 @@ def seam_mask(
     The outside is painted down its back left corner and the inside down its back right corner, so the two seams do
     not stack in one corner.
     """
-    corners = vertices[triangles]  # (triangle, corner, axis)
+    corners = vertices[triangles]  # Indexed by triangle, corner and axis.
     normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
     directions = normals[:, :2] / np.maximum(np.linalg.norm(normals, axis=1), 1e-12)[:, None]
     back_left, back_right = np.array([-1.0, 1.0]), np.array([1.0, 1.0])

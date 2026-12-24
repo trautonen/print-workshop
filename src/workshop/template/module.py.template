@@ -7,12 +7,12 @@ from build123d import Axis, Circle, Part as Solid, RectangleRounded, chamfer, ex
 
 from workshop.model import Model, Part
 
-PLATE_WIDTH = 40.0  # chosen
-PLATE_LENGTH = 20.0  # chosen
-PLATE_THICKNESS = 4.0  # chosen
-PLATE_CORNER_RADIUS = 3.0  # chosen
-PLATE_EDGE_CHAMFER = 0.6  # chosen
-HOLE_DIAMETER = 5.0  # chosen
+PLATE_WIDTH = 40.0  # Chosen.
+PLATE_LENGTH = 20.0  # Chosen.
+PLATE_THICKNESS = 4.0  # Chosen.
+PLATE_CORNER_RADIUS = 3.0  # Chosen.
+PLATE_EDGE_CHAMFER = 0.6  # Chosen.
+HOLE_DIAMETER = 5.0  # Chosen.
 
 
 def build() -> Model:

@@ -23,6 +23,12 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: hardware-check
+        name: hardware check
+        entry: uv run --locked workshop hardware check
+        language: system
+        files: ^hardware/
+        pass_filenames: false
       - id: publish-check
         name: publish-check
         entry: uv run --locked workshop publish-check

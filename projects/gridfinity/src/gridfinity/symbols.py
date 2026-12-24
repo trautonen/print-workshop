@@ -12,12 +12,12 @@ from build123d.topology import Shape
 
 from workshop.errors import WorkshopError
 
-HEAD_WIDTH_RATIO = 0.85  # to the symbol's height
-SHANK_WIDTH_RATIO = 0.5  # to the head's width
-BAR_WIDTH_RATIO = 0.13  # of a slot or a cross, to the head's width
-VIEW_GAP_RATIO = 0.12  # between the two views of a screw, to the symbol's height
-SHANK_OVERLAP = 0.1  # mm that the shank reaches into the head, to join it
-HEX_FACE_GAP = 0.4  # mm, the lines between the faces of a hex head
+HEAD_WIDTH_RATIO = 0.85  # Of the symbol's height.
+SHANK_WIDTH_RATIO = 0.5  # Of the head's width.
+BAR_WIDTH_RATIO = 0.13  # Of the head's width, for a slot or a cross.
+VIEW_GAP_RATIO = 0.12  # Of the symbol's height, between the two views of a screw.
+SHANK_OVERLAP = 0.1  # In mm, how far the shank reaches into the head to join it.
+HEX_FACE_GAP = 0.4  # In mm, the lines between the faces of a hex head.
 
 ABOVE = (Align.CENTER, Align.MIN)
 BELOW = (Align.CENTER, Align.MAX)
@@ -148,12 +148,12 @@ def hexagon(across_flats: float, *, flat_on_top: bool) -> Shape:
 
 # The height of each head, to its width, and the function that draws it.
 HEADS: dict[str, tuple[float, Callable[[float, float], Shape]]] = {
-    "button": (0.29, button_head),  # ISO 7380
-    "socket": (0.55, socket_head),  # ISO 4762
-    "countersunk": ((1 - SHANK_WIDTH_RATIO) / 2, countersunk_head),  # ISO 10642, a 90 degree cone
-    "pan": (0.38, pan_head),  # ISO 7045 and 14583
-    "flange": (0.29, flange_head),  # ISO 7380-2
-    "hex": (0.4, hex_head),  # ISO 4017
+    "button": (0.29, button_head),  # ISO 7380.
+    "socket": (0.55, socket_head),  # ISO 4762.
+    "countersunk": ((1 - SHANK_WIDTH_RATIO) / 2, countersunk_head),  # ISO 10642, a 90 degree cone.
+    "pan": (0.38, pan_head),  # ISO 7045 and 14583.
+    "flange": (0.29, flange_head),  # ISO 7380-2.
+    "hex": (0.4, hex_head),  # ISO 4017.
 }
 DRIVES: dict[str, Callable[[float], Shape]] = {
     "hex": hex_recess,
