@@ -254,6 +254,17 @@ def test_check_all_covers_every_example(add_demo: AddDemo):
     assert "too_wide" in result.stdout
 
 
+def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo):
+    folder = add_demo(SIZED_BLOCK, extra_settings='parameters = "demo:Size"\n')
+    (folder / "examples").mkdir()
+    (folder / "examples/fits.toml").write_text("width = 30\n")
+
+    result = run("check", "--all", "--config", str(folder / "examples/fits.toml"))
+
+    assert result.exit_code != 0
+    assert "Checking" not in result.stdout
+
+
 def test_new_project_builds_and_passes_its_checks(repository: Path):
     assert run("new", "cable-clip").exit_code == 0
     assert run("build", "cable-clip").exit_code == 0

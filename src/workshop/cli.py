@@ -18,11 +18,13 @@ if TYPE_CHECKING:
     from workshop.checks import CheckResult
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
+OptionalProjectName = Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")]
 ConfigFile = Annotated[Path | None, typer.Option("--config", help="TOML file for a parametric project.")]
 PrinterName = Annotated[
     str | None,
     typer.Option("--printer", help="Name of a printer in printers/. Overrides every settings.local.toml."),
 ]
+SelectAll = Annotated[bool, typer.Option("--all", help="Every public project, with each of its examples.")]
 
 
 @contextmanager
@@ -153,33 +155,46 @@ def build(name: ProjectName, config: ConfigFile = None, printer: PrinterName = N
 @app.command("check")
 @error_messages()
 def check(
-    name: Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")] = None,
+    name: OptionalProjectName = None,
     config: ConfigFile = None,
-    check_all: Annotated[bool, typer.Option("--all", help="Every public project, with each of its examples.")] = False,
+    check_all: SelectAll = False,
     printer: PrinterName = None,
 ) -> None:
     """Check the meshes and screw joints of a project without writing files."""
-    from workshop.build import check_project, example_configs
+    from workshop.build import check_project
 
-    if check_all == (name is not None):
-        raise WorkshopError("give either a project name or --all")
     repository = find_repository(Path.cwd())
-    runs: list[tuple[Project, Path | None]] = []
-    if name is not None:
-        runs.append((get_project(repository, name), config))
-    else:
-        projects, broken = find_projects(repository)
-        for project in broken:
-            raise WorkshopError(describe_broken_project(repository, project))
-        for project in projects:
-            if not project.is_private:
-                configs = example_configs(project) if project.settings.parameters else [None]
-                runs += [(project, file) for file in configs]
     results = []
-    for project, file in runs:
+    for project, file in select_runs(repository, name, config, check_all):
         typer.echo(f"Checking {project.settings.name}{f' {file.stem}' if file else ''}")
         results += check_project(repository, project, file, printer)
     report(results)
+
+
+def select_runs(
+    repository: Path, name: str | None, config: Path | None, select_all: bool
+) -> list[tuple[Project, Path | None]]:
+    """The projects to run, each with its config file. `--all` means every public project with each example."""
+    from workshop.build import example_configs
+
+    if select_all == (name is not None):
+        raise WorkshopError("arguments: give either a project name or --all. Pass exactly one of them")
+    if select_all and config is not None:
+        raise WorkshopError(
+            "option --config: it cannot be combined with --all, which uses the example configs of each project. "
+            "Remove one of them"
+        )
+    if name is not None:
+        return [(get_project(repository, name), config)]
+    projects, broken = find_projects(repository)
+    for project in broken:
+        raise WorkshopError(describe_broken_project(repository, project))
+    runs: list[tuple[Project, Path | None]] = []
+    for project in projects:
+        if not project.is_private:
+            configs = example_configs(project) if project.settings.parameters else [None]
+            runs += [(project, file) for file in configs]
+    return runs
 
 
 def report(results: "list[CheckResult]") -> None:
