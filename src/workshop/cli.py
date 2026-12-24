@@ -1,4 +1,6 @@
-"""The workshop command line: listing, creating, building and checking projects, and the hardware catalogue."""
+"""The workshop command line: listing, creating, building, checking and rendering projects, and the hardware
+catalogue.
+"""
 
 import json
 from collections.abc import Iterator
@@ -18,6 +20,7 @@ from workshop.publish_check import NotARepositoryError, check_repository, reposi
 
 if TYPE_CHECKING:
     from workshop.checks import CheckResult
+    from workshop.render import PartPair, Run
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
 OptionalProjectName = Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")]
@@ -168,14 +171,17 @@ def check(
     repository = find_repository(Path.cwd())
     results = []
     for project, file in select_runs(repository, name, config, check_all):
-        typer.echo(f"Checking {project.settings.name}{f' {file.stem}' if file else ''}")
+        typer.echo(f"Checking {run_label(project, file)}")
         results += check_project(repository, project, file, printer)
     report(results)
 
 
-def select_runs(
-    repository: Path, name: str | None, config: Path | None, select_all: bool
-) -> list[tuple[Project, Path | None]]:
+def run_label(project: Project, config: Path | None) -> str:
+    """The name of the project, followed by the stem of the config file when there is one."""
+    return f"{project.settings.name} {config.stem}" if config else project.settings.name
+
+
+def select_runs(repository: Path, name: str | None, config: Path | None, select_all: bool) -> "list[Run]":
     """The projects to run, each with its config file. `--all` means every public project with each example."""
     from workshop.build import example_configs
 
@@ -191,7 +197,7 @@ def select_runs(
     projects, broken = find_projects(repository)
     for project in broken:
         raise WorkshopError(describe_broken_project(repository, project))
-    runs: list[tuple[Project, Path | None]] = []
+    runs: list[Run] = []
     for project in projects:
         if not project.is_private:
             configs = example_configs(project) if project.settings.parameters else [None]
@@ -226,26 +232,31 @@ def render(
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config, render_all)
     for run_report in render_runs(repository, runs, view_names, against, printer):
-        title = f"{run_report.project.settings.name}{f' {run_report.config.stem}' if run_report.config else ''}"
+        label = run_label(run_report.project, run_report.config)
         # The Markdown table is the output of a comparison, so the file names go to stderr then.
         for file in run_report.files:
             typer.echo(file.relative_to(repository), err=against is not None)
-        for first, second in run_report.overlaps:
+        if run_report.overlaps:
             typer.echo(
-                f"project {title}: {first} and {second} share volume, so the assembly is not rendered. "
-                "Move the parts apart to render it",
+                f"project {label}: parts share volume, so the assembly is not rendered. "
+                f"Move the parts apart to render it. Overlapping pairs: {join_pairs(run_report.overlaps)}",
                 err=True,
             )
-        for first, second in run_report.base_overlaps:
+        if run_report.base_overlaps:
             typer.echo(
-                f"project {title}: {first} and {second} share volume at {against}, "
-                "so the assembly there is not compared. Compare with a ref without the overlap to include it",
+                f"project {label}: parts share volume at {against}, so the assembly there is not compared. "
+                "Compare with a ref without the overlap to include it. "
+                f"Overlapping pairs: {join_pairs(run_report.base_overlaps)}",
                 err=True,
             )
         if against is not None:
             if len(runs) > 1:
-                typer.echo(f"\n### {title}\n")
+                typer.echo(f"\n### {label}\n")
             typer.echo(markdown_table(run_report.comparisons))
+
+
+def join_pairs(pairs: "list[PartPair]") -> str:
+    return ", ".join(f"{first} and {second}" for first, second in pairs)
 
 
 def report(results: "list[CheckResult]") -> None:

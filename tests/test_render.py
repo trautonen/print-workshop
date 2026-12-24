@@ -1,19 +1,21 @@
+import re
 import shutil
 import subprocess
 from collections.abc import Sequence
 from contextlib import nullcontext
+from itertools import batched, combinations
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
 from build123d import Box, Cylinder, Pos, import_step
+from conftest import PRINTER_SIZED_BLOCK, AddDemo
 from typer.testing import CliRunner
 
 from workshop.build import output_folder
 from workshop.cli import app
 from workshop.errors import WorkshopError
-from workshop.export import part_shapes, write_assembly, write_step
 from workshop.model import Hardware, Model, Part
 from workshop.projects import Project, get_project
 
@@ -26,11 +28,6 @@ render = pytest.importorskip("workshop.render")
 NO_EGL_REASON = render.egl_problem()
 pytestmark = pytest.mark.skipif(NO_EGL_REASON is not None, reason=str(NO_EGL_REASON))
 
-SETTINGS = """\
-name = "demo"
-description = "A block with a label"
-entry = "demo:build"
-"""
 BLOCK = """\
 from build123d import Box, Cylinder, Pos
 from workshop.model import Hardware, Model, Part
@@ -39,13 +36,13 @@ def build() -> Model:
     block = Part("block", Box(20, 10, 5), inlays={"label": Pos(0, 0, 2.5) * Box(8, 4, 1)})
     return Model(parts=[block], hardware=[Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))])
 """
-PRINTER_SIZED_BLOCK = """\
-from build123d import Box
+OVERLAPPING_BLOCKS = """\
+from build123d import Box, Pos
 from workshop.model import Model, Part
-from workshop.printers import Printer
 
-def build(printer: Printer) -> Model:
-    return Model(parts=[Part("block", Box(printer.plate.width, 10, 5))])
+def build() -> Model:
+    names = ["first", "second", "third"]
+    return Model(parts=[Part(name, Pos(2 * index, 0, 0) * Box(10, 10, 10)) for index, name in enumerate(names)])
 """
 VIEWS = ["iso", "top"]
 
@@ -63,9 +60,7 @@ def load_vtk_modules(tmp_path_factory: pytest.TempPathFactory) -> None:
 
 def write_model(model: Model, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    for part in model.parts:
-        write_step(part_shapes(part), part.name, folder / f"{part.name}.step")
-    write_assembly(model, folder)
+    render.write_model_steps(model, folder)
 
 
 def block_model(height: float) -> Model:
@@ -79,22 +74,9 @@ def statuses(renders: "RunRenders") -> "dict[str, Status]":
     return {item.part: item.status for item in renders.comparisons}
 
 
-def two_blocks(distance: float) -> Model:
-    """Two 10 mm cubes, with `distance` between their centres along x."""
-    return Model(parts=[Part("first", Box(10, 10, 10)), Part("second", Pos(distance, 0, 0) * Box(10, 10, 10))])
-
-
-def named_blocks(*names: str) -> Model:
-    """A row of cubes with the given part names, far enough apart not to overlap."""
-    return Model(parts=[Part(name, Pos(20 * index, 0, 0) * Box(10, 10, 10)) for index, name in enumerate(names)])
-
-
-def write_demo_project(repository: Path, code: str = BLOCK) -> Path:
-    folder = repository / "projects/demo"
-    (folder / "src").mkdir(parents=True)
-    (folder / "project.toml").write_text(SETTINGS)
-    (folder / "src/demo.py").write_text(code)
-    return folder
+def named_blocks(*names: str, distance: float = 20) -> Model:
+    """A row of 10 mm cubes with the given part names and `distance` between their centres, by default apart."""
+    return Model(parts=[Part(name, Pos(distance * index, 0, 0) * Box(10, 10, 10)) for index, name in enumerate(names)])
 
 
 def write_wide_printer(repository: Path) -> None:
@@ -145,18 +127,20 @@ def fake_build_process(
 
 
 @pytest.fixture
-def demo_with_base(repository: Path, tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Project, Path]:
+def demo_with_base(
+    repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory
+) -> tuple[Path, Project, Path]:
     """The repository, its demo project, and a base folder that holds the same project."""
     root = repository.resolve()
-    write_demo_project(root)
+    add_demo(BLOCK)
     project = get_project(root, "demo")
     base = tmp_path_factory.mktemp("base")
     shutil.copytree(project.folder, base / "projects/demo")
     return root, project, base
 
 
-def test_rendering_twice_gives_identical_files_and_keeps_other_files(repository: Path):
-    write_demo_project(repository)
+def test_rendering_twice_gives_identical_files_and_keeps_other_files(repository: Path, add_demo: AddDemo):
+    add_demo(BLOCK)
     renders = repository / "build/demo/renders"
     arguments = ["render", "demo", "--views", ",".join(VIEWS)]
 
@@ -171,8 +155,8 @@ def test_rendering_twice_gives_identical_files_and_keeps_other_files(repository:
     assert {file.name: file.read_bytes() for file in renders.iterdir()} == files
 
 
-def test_rendering_with_a_printer_name_draws_the_model_for_that_printer(repository: Path):
-    write_demo_project(repository, PRINTER_SIZED_BLOCK)
+def test_rendering_with_a_printer_name_draws_the_model_for_that_printer(repository: Path, add_demo: AddDemo):
+    add_demo(PRINTER_SIZED_BLOCK)
     write_wide_printer(repository)
     image = repository / "build/demo/renders/block.top.png"
 
@@ -200,7 +184,7 @@ def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged
 
 
 def test_parts_that_share_volume_get_no_assembly_renders(tmp_path: Path):
-    write_model(two_blocks(distance=5), tmp_path / "head")
+    write_model(named_blocks("first", "second", distance=5), tmp_path / "head")
 
     renders = render.render_run(tmp_path / "head", VIEWS)
 
@@ -209,8 +193,71 @@ def test_parts_that_share_volume_get_no_assembly_renders(tmp_path: Path):
     assert not any(name.startswith("assembly.") for name in renders.images)
 
 
+def test_render_prints_one_overlap_notice_for_the_head_and_one_for_the_base(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = demo_with_base
+    (project.folder / "src/demo.py").write_text(OVERLAPPING_BLOCKS)
+    head_parts = ["first", "second", "third"]
+    base_parts = ["left", "middle", "right"]
+    head_pairs = list(combinations(head_parts, 2))
+    base_pairs = list(combinations(base_parts, 2))
+    fake = fake_build_process(project, model=named_blocks(*base_parts, distance=2))
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake)
+
+    def overlap_notices(stderr: str) -> list[list[tuple[str, ...]]]:
+        """The pairs of parts on each line that names several parts. A line with a file path names only one."""
+        part_name = re.compile("|".join(head_parts + base_parts))
+        named = [part_name.findall(line) for line in stderr.splitlines()]
+        return [list(batched(parts, 2, strict=True)) for parts in named if len(parts) > 1]
+
+    alone = CliRunner().invoke(app, ["render", "demo", "--views", "iso"])
+    compared = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+
+    assert alone.exit_code == 0, alone.output
+    assert overlap_notices(alone.stderr) == [head_pairs]
+    assert compared.exit_code == 0, compared.output
+    assert overlap_notices(compared.stderr) == [head_pairs, base_pairs]
+    renders = {file.name for file in (root / "build/demo/renders").iterdir()}
+    assert {"first.iso.png", "second.iso.png", "third.iso.png"} <= renders
+    assert not any(name.startswith("assembly.") for name in renders)
+
+
+def test_a_comparison_prints_only_the_table_to_stdout_and_the_file_names_to_stderr(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = demo_with_base
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(8)))
+
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 0, result.output
+    lines = [line for line in result.stdout.splitlines() if line]
+    assert all(line.startswith("|") for line in lines)
+    assert {"block", "assembly"} <= {line.split("|")[1].strip() for line in lines}
+    written = {file.name for file in (root / "build/demo/renders").iterdir()}
+    assert "compare.block.png" in written
+    assert written <= {Path(line).name for line in result.stderr.splitlines()}
+
+
+def test_a_private_project_cannot_be_compared_and_writes_nothing(
+    repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+):
+    add_demo(BLOCK, private=True)
+    base = tmp_path_factory.mktemp("base")
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+
+    result = CliRunner().invoke(app, ["render", "demo", "--views", "iso", "--against", "main"])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert not (repository / "build").exists()
+
+
 def test_parts_that_do_not_overlap_get_assembly_renders(tmp_path: Path):
-    write_model(two_blocks(distance=20), tmp_path / "head")
+    write_model(named_blocks("first", "second", distance=20), tmp_path / "head")
 
     renders = render.render_run(tmp_path / "head", VIEWS)
 
@@ -219,8 +266,8 @@ def test_parts_that_do_not_overlap_get_assembly_renders(tmp_path: Path):
 
 
 def test_the_head_assembly_is_rendered_when_only_the_base_parts_share_volume(tmp_path: Path):
-    write_model(two_blocks(distance=5), tmp_path / "base")
-    write_model(two_blocks(distance=20), tmp_path / "head")
+    write_model(named_blocks("first", "second", distance=5), tmp_path / "base")
+    write_model(named_blocks("first", "second", distance=20), tmp_path / "head")
 
     renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
@@ -257,8 +304,8 @@ def test_comparison_with_an_empty_base_adds_every_part_and_the_assembly(tmp_path
 
 
 @pytest.mark.parametrize("views", ["nonsense", "iso,nonsense", ""])
-def test_render_rejects_an_unknown_view_and_an_empty_list_of_views(repository: Path, views: str):
-    write_demo_project(repository)
+def test_render_rejects_an_unknown_view_and_an_empty_list_of_views(repository: Path, add_demo: AddDemo, views: str):
+    add_demo(BLOCK)
 
     result = CliRunner().invoke(app, ["render", "demo", "--views", views])
 
@@ -291,10 +338,10 @@ def test_base_checkout_holds_the_ref_and_is_removed_with_its_untracked_files(rep
 
 
 def test_base_build_is_skipped_when_the_base_has_no_such_project(
-    repository: Path, tmp_path_factory: pytest.TempPathFactory
+    repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory
 ):
     root = repository.resolve()
-    write_demo_project(root)
+    add_demo(BLOCK)
     base = tmp_path_factory.mktemp("base")
 
     assert render.build_base(root, base, get_project(root, "demo"), None, "main") is None
@@ -330,8 +377,10 @@ def test_base_build_that_exits_1_but_wrote_its_files_is_used(
     assert folder == output_folder(base, project, None)
 
 
-def test_head_steps_use_the_printer_that_is_named_instead_of_the_local_settings(repository: Path, tmp_path: Path):
-    write_demo_project(repository, PRINTER_SIZED_BLOCK)
+def test_head_steps_use_the_printer_that_is_named_instead_of_the_local_settings(
+    repository: Path, add_demo: AddDemo, tmp_path: Path
+):
+    add_demo(PRINTER_SIZED_BLOCK)
     write_wide_printer(repository)
     project = get_project(repository.resolve(), "demo")
 

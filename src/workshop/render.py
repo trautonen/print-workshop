@@ -33,7 +33,7 @@ from workshop.export import part_shapes, write_assembly, write_step
 from workshop.fonts import FONT_PATH
 from workshop.joint_checks import MAX_SHARED_VOLUME, shared_volume
 from workshop.meshes import mesh_shape
-from workshop.model import ASSEMBLY_NAME
+from workshop.model import ASSEMBLY_NAME, Model
 from workshop.printers import LOCAL_SETTINGS_FILE, printer_for
 from workshop.projects import SETTINGS_FILE, Project
 
@@ -97,6 +97,10 @@ EGL_MESSAGE = (
 
 type Bounds = NDArray[np.float64]
 """Two rows, the lowest and the highest corner of a box."""
+type PartPair = tuple[str, str]
+"""The names of two parts that share volume."""
+type Run = tuple[Project, Path | None]
+"""A project with its config file, or with None when it runs without one."""
 
 
 @dataclass(frozen=True)
@@ -123,7 +127,7 @@ class Scenes:
     parts: dict[str, Scene]
     assembly: Scene | None
 
-    def overlaps(self) -> list[tuple[str, str]]:
+    def overlaps(self) -> list[PartPair]:
         """The pairs of different parts that share volume."""
         pairs = []
         for (first, scene), (second, other) in itertools.combinations(self.parts.items(), 2):
@@ -167,9 +171,9 @@ class RunRenders:
     images: dict[str, bytes]
     """PNG files by name."""
     comparisons: list[Comparison]
-    overlaps: list[tuple[str, str]]
+    overlaps: list[PartPair]
     """The pairs of parts that share volume. The assembly is not rendered then."""
-    base_overlaps: list[tuple[str, str]]
+    base_overlaps: list[PartPair]
     """The pairs of parts of the base that share volume. The assembly of the base is not compared then."""
 
 
@@ -424,6 +428,11 @@ def write_head_steps(
 ) -> None:
     """Builds the working tree's model and writes the STEP files that renders and base builds are compared on."""
     model = build_model(project, config, printer_for(repository, project.folder, printer_name))
+    write_model_steps(model, folder)
+
+
+def write_model_steps(model: Model, folder: Path) -> None:
+    """Writes one STEP file per part and then the assembly into an existing folder."""
     for part in model.parts:
         write_step(part_shapes(part), part.name, folder / f"{part.name}.step")
     write_assembly(model, folder)
@@ -526,13 +535,13 @@ class RunReport:
     config: Path | None
     files: list[Path]
     comparisons: list[Comparison]
-    overlaps: list[tuple[str, str]]
-    base_overlaps: list[tuple[str, str]]
+    overlaps: list[PartPair]
+    base_overlaps: list[PartPair]
 
 
 def render_runs(
     repository: Path,
-    runs: Sequence[tuple[Project, Path | None]],
+    runs: Sequence[Run],
     views: Sequence[str],
     against: str | None,
     printer_name: str | None,
@@ -558,7 +567,7 @@ def render_runs(
 
 def render_each(
     repository: Path,
-    runs: Sequence[tuple[Project, Path | None]],
+    runs: Sequence[Run],
     views: Sequence[str],
     base: Path | None,
     ref: str | None,
