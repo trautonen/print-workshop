@@ -85,9 +85,11 @@ def output_folder(repository: Path, project: Project, config: Path | None) -> Pa
     return folder if config is None else folder / config.stem
 
 
-def build_project(repository: Path, project: Project, config: Path | None) -> tuple[list[Path], list[CheckResult]]:
+def build_project(
+    repository: Path, project: Project, config: Path | None, printer_name: str | None = None
+) -> tuple[list[Path], list[CheckResult]]:
     """Writes the files and checks the same meshes. The files are written even when a check fails."""
-    printer = printer_for(repository, project.folder)
+    printer = printer_for(repository, project.folder, printer_name)
     model = build_model(project, config, printer)
     folder = output_folder(repository, project, config)
     folder.mkdir(parents=True, exist_ok=True)
@@ -100,9 +102,11 @@ def build_project(repository: Path, project: Project, config: Path | None) -> tu
     return [*files, write_assembly(model, folder)], results
 
 
-def check_project(repository: Path, project: Project, config: Path | None) -> list[CheckResult]:
+def check_project(
+    repository: Path, project: Project, config: Path | None, printer_name: str | None = None
+) -> list[CheckResult]:
     """Builds the model in memory, so that the result never depends on old files."""
-    printer = printer_for(repository, project.folder)
+    printer = printer_for(repository, project.folder, printer_name)
     model = build_model(project, config, printer)
     results = [result for part in model.parts for result in check_part(mesh_part(part), printer)]
     return results + check_joints(model)

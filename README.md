@@ -21,7 +21,7 @@ uv installs Python 3.13 if it is missing.
 printer = "x2d"
 ```
 
-A `settings.local.toml` in a project's folder overrides it for that project. To add a printer, add a file to `printers/`.
+A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build` and `workshop check` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`.
 
 ## Projects
 
@@ -60,6 +60,8 @@ lengths = [8, 12, 20]
 uv run pre-commit install          # Once, to run the checks on every commit.
 uv run pre-commit run --all-files
 ```
+
+`.agent-kit/catalogue/checks.json` declares CI checks in check-only form except the gitleaks secret scan, which runs only in pre-commit and CI.
 
 `uv run workshop publish-check` looks for private data, such as home-directory paths and photo locations, in every file git would publish.
 

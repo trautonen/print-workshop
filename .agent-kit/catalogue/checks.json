@@ -1,0 +1,9 @@
+{
+  "ruff-check": { "command": "uv run --locked ruff check --no-fix" },
+  "ruff-format": { "command": "uv run --locked ruff format --check" },
+  "pyright": { "command": "uv run --locked pyright" },
+  "pytest": { "command": "uv run --locked pytest -q" },
+  "publish-check": { "command": "uv run --locked workshop publish-check" },
+  "hardware-check": { "command": "uv run --locked workshop hardware check" },
+  "workshop-check": { "command": "uv run --locked workshop check --all --printer x2d" }
+}

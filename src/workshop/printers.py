@@ -1,4 +1,4 @@
-"""The printers in printers/, and which one the local settings choose."""
+"""The printers in printers/, and which one the --printer name or else the local settings choose."""
 
 from pathlib import Path
 from typing import Annotated, Self
@@ -86,20 +86,28 @@ class LocalSettings(BaseModel):
     printer: str
 
 
-def printer_for(repository: Path, project_folder: Path) -> Printer:
-    """The printer in the project's local settings, or else in the repository's."""
+def printer_for(repository: Path, project_folder: Path, name: str | None = None) -> Printer:
+    """The printer called name if one is given, else the one in the project's local settings or the repository's."""
+    if name is not None:
+        return load_known_printer(repository, name, "--printer")
     for folder in (project_folder, repository):
         file = folder / LOCAL_SETTINGS_FILE
         if file.is_file():
             settings = read_file(repository, file, LocalSettings)
-            if settings.printer not in printer_names(repository):
-                raise WorkshopError(
-                    f"{file.relative_to(repository)}: there is no printer {settings.printer}. "
-                    f"Printers: {', '.join(printer_names(repository))}"
-                )
-            return load_printer(repository, settings.printer)
-    choices = "\n".join(f'printer = "{name}"' for name in printer_names(repository))
-    raise WorkshopError(f"no printer is set. Create {LOCAL_SETTINGS_FILE} in the repository with one of:\n{choices}")
+            return load_known_printer(repository, settings.printer, str(file.relative_to(repository)))
+    names = printer_names(repository)
+    choices = "\n".join(f'printer = "{printer_name}"' for printer_name in names)
+    raise WorkshopError(
+        f"no printer is set. Pass --printer with one of: {', '.join(names)}.\n"
+        f"Or create {LOCAL_SETTINGS_FILE} in the repository with one of:\n{choices}"
+    )
+
+
+def load_known_printer(repository: Path, name: str, source: str) -> Printer:
+    """Loads a printer from printers/, and names the source of the name when there is no such printer."""
+    if name not in printer_names(repository):
+        raise WorkshopError(f"{source}: there is no printer {name}. Printers: {', '.join(printer_names(repository))}")
+    return load_printer(repository, name)
 
 
 def printer_names(repository: Path) -> list[str]:
