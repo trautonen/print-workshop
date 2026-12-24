@@ -144,22 +144,25 @@ class Catalogue:
     owned_lengths: Mapping[ScrewKey, tuple[float, ...]] | None
     """None when there is no list of owned lengths. Every length is then allowed."""
 
-    def screw(self, type: str, *, diameter: float, length: float) -> Screw:
+    def screw(self, screw_type: str, *, diameter: float, length: float) -> Screw:
         types = sorted({known_type for known_type, _ in self.screws})
-        if type not in types:
-            raise WorkshopError(f"there is no screw type {type}. Types: {', '.join(types)}")
-        size = self.screws.get((type, diameter))
+        if screw_type not in types:
+            raise WorkshopError(f"there is no screw type {screw_type}. Types: {', '.join(types)}")
+        size = self.screws.get((screw_type, diameter))
         if size is None:
-            diameters = [known for known_type, known in self.screws if known_type == type]
-            raise WorkshopError(f"there is no {type} with diameter {diameter:g}. Diameters: {join_sizes(diameters)}")
+            diameters = [known for known_type, known in self.screws if known_type == screw_type]
+            raise WorkshopError(
+                f"there is no {screw_type} with diameter {diameter:g}. Diameters: {join_sizes(diameters)}"
+            )
         if self.owned_lengths is not None:
-            lengths = self.owned_lengths.get((type, diameter), ())
+            lengths = self.owned_lengths.get((screw_type, diameter), ())
             if length not in lengths:
                 raise WorkshopError(
-                    f"{type} {diameter:g} x {length:g} is not in {STOCK_FILE}. Lengths there: {join_sizes(lengths)}"
+                    f"{screw_type} {diameter:g} x {length:g} is not in {STOCK_FILE}. "
+                    f"Lengths there: {join_sizes(lengths)}"
                 )
         return Screw(
-            type=type,
+            type=screw_type,
             diameter=size.diameter,
             length=length,
             standard=size.standard,
@@ -226,9 +229,12 @@ def load_owned_lengths(
     if not file.exists():
         return None
     entries = index_screws(STOCK_FILE, read_file(repository, file, StockEntries).screw)
-    for type_, diameter in entries:
-        if (type_, diameter) not in screws:
-            raise WorkshopError(f"{STOCK_FILE}: {type_} {diameter:g} is not in {SIZES_FILE}")
+    for screw_type, diameter in entries:
+        if (screw_type, diameter) not in screws:
+            raise WorkshopError(
+                f"{STOCK_FILE}: {screw_type} {diameter:g} is not in {SIZES_FILE}. "
+                f"Add the size to {SIZES_FILE} or remove the entry from {STOCK_FILE}"
+            )
     return {key: entry.lengths for key, entry in entries.items()}
 
 
