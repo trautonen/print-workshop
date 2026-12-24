@@ -32,8 +32,8 @@ def error_messages() -> Iterator[None]:
 
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
-hardware_app = typer.Typer(no_args_is_help=True, help="Screws, nuts and washers, and how they fit.")
-app.add_typer(hardware_app, name="hardware")
+hardware_commands = typer.Typer(no_args_is_help=True, help="Screws, nuts and washers, and how they fit.")
+app.add_typer(hardware_commands, name="hardware")
 
 
 @app.callback()
@@ -69,7 +69,7 @@ def new_project(
     typer.echo(f"Created {folder.relative_to(repository)}")
 
 
-@hardware_app.command("list")
+@hardware_commands.command("list")
 @error_messages()
 def list_hardware() -> None:
     """List the sizes of screws, nuts and washers in mm."""
@@ -95,7 +95,7 @@ def list_hardware() -> None:
         )
 
 
-@hardware_app.command("fits")
+@hardware_commands.command("fits")
 @error_messages()
 def list_fits(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON instead of a table.")] = False,
@@ -113,7 +113,7 @@ def list_fits(
             typer.echo(f"{'':{width}}        Not for: {fit.not_for}")
 
 
-@hardware_app.command("check")
+@hardware_commands.command("check")
 @error_messages()
 def check_hardware() -> None:
     """Check the files in hardware/."""
