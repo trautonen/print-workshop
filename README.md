@@ -32,7 +32,7 @@ uv run workshop build cable-clip   # Writes STEP, STL and 3MF files to build/.
 uv run workshop check cable-clip   # Checks the meshes and screw joints without writing files.
 ```
 
-A parametric project also needs `--config <file.toml>`. `workshop describe <project>` prints its config, and its `examples/` folder has files to start from.
+A parametric project also needs `--config <file.toml>`. `workshop describe <project>` prints the JSON Schema of its config, and its `examples/` folder has files to start from.
 
 Each project is a folder in `projects/` with a `project.toml` that describes it. [docs/modeling-rules.md](docs/modeling-rules.md) explains how its code is laid out.
 
