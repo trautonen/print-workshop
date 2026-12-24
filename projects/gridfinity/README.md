@@ -24,7 +24,7 @@ Each `[[box]]` makes one box:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `size` | required | Cells in X, cells in Y, and height in units of 7 mm |
+| `size` | required | Cells in X, cells in Y, and height in units of 7 mm. The box must fit the baseplate |
 | `name` | `box 1`, `box 2`, ... | Name in the slicer |
 | `edge` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner |
 | `stacking_lip` | `true` | Lip that another box stands on |

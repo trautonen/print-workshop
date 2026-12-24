@@ -8,7 +8,7 @@ from build123d.topology import Shape
 from workshop.errors import WorkshopError
 
 from .box_shape import BoxShape
-from .cells import Cell, Point
+from .cells import Cell, Grid, Point
 from .config import Magnets
 from .label_insert import finger_notch, label_pocket, pocket_ribs
 from .label_text import label_text
@@ -35,8 +35,12 @@ from .profiles import profile_stack, rounded_slab
 FLOOR_FILLET_TOP_Z = FLOOR_TOP_Z + FLOOR_FILLET_RADIUS
 
 
-def check_box(shape: BoxShape) -> None:
-    """Stop with a message when the floor, the label shelf or its text does not fit the box."""
+def check_box(shape: BoxShape, plate: Grid) -> None:
+    """Stop with a message when the box does not fit the baseplate, or its floor, shelf or text does not fit the box."""
+    if not shape.grid.fits_on(plate):
+        raise WorkshopError(
+            f"{shape.name}: a box of {shape.grid.size_text} cells does not fit the baseplate of {plate.size_text} cells"
+        )
     if shape.rim_z < FLOOR_FILLET_TOP_Z:
         raise WorkshopError(
             f"{shape.name}: {shape.height_units} height units leave no room for the rounded floor. "

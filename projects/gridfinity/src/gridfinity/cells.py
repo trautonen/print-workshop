@@ -44,6 +44,19 @@ class Grid:
         return sum(self.row_lengths)
 
     @property
+    def size_text(self) -> str:
+        return f"{len(self.column_widths)} x {len(self.row_lengths)}"
+
+    def fits_on(self, plate: "Grid") -> bool:
+        """Whether the plate has enough columns and rows. A grid without widened cells can also be turned 90 degrees."""
+        columns, rows = len(self.column_widths), len(self.row_lengths)
+        plate_columns, plate_rows = len(plate.column_widths), len(plate.row_lengths)
+        if columns <= plate_columns and rows <= plate_rows:
+            return True
+        has_widened_cells = max(*self.column_widths, *self.row_lengths) > CELL_SIZE
+        return not has_widened_cells and rows <= plate_columns and columns <= plate_rows
+
+    @property
     def column_edges(self) -> list[float]:
         """X of every line between columns, with the grid's left and right edge."""
         return list(accumulate(self.column_widths, initial=0.0))

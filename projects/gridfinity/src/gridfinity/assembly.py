@@ -30,7 +30,7 @@ def build(config: GridfinityConfig, printer: Printer) -> Model:
         for number, box in enumerate(config.box, start=1)
     ]
     for shape in shapes:
-        check_box(shape)
+        check_box(shape, baseplate.grid)
     tiles = [
         Part(f"tile_{number}", build_tile(baseplate, tile))
         for number, tile in enumerate(plate_tiles(baseplate.grid, printer), start=1)
