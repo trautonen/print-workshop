@@ -81,10 +81,14 @@ Pattern: *what it belongs to*, then *feature*, then *dimension*. The name should
 A good parameter block shows source and derivation:
 
 ```python
+HARDWARE = catalogue_for(__file__, Filament.PLA)
+
 SD_CARD_WIDTH = 24.0  # From the SD Association specification.
-SD_SLOT_CLEARANCE_PER_SIDE = 0.25  # Printed a bit tight at 0.20.
-SD_SLOT_WIDTH = SD_CARD_WIDTH + 2 * SD_SLOT_CLEARANCE_PER_SIDE
+SD_SLOT_WIDTH = HARDWARE.fitted(SD_CARD_WIDTH, "drop_in")
+TONGUE_CLEARANCE_PER_SIDE = HARDWARE.clearance("push_together")
 ```
+
+`fitted` adds the clearance on both sides, and `clearance` returns it for one side. Both come from `workshop.hardware`. When a fit prints too tight or too loose, correct it in `hardware/fits.toml`, not in the project.
 
 Numbers may appear directly in code only when they are part of the geometry itself: `0`, `1`, `2 *` for both sides, `/ 2` for a centre, and 90 or 180 degrees.
 
@@ -122,7 +126,7 @@ lid = chamfer(top_outer_edges, LID_EDGE_CHAMFER)
 ### Other patterns
 
 - *Symmetric parts:* model one half or one feature, then `mirror` it. Don't type the coordinates twice.
-- *Related values that travel together* go in a frozen dataclass, for example `Screw(diameter, head_diameter, head_height, length)`.
+- *Related values that travel together* go in a frozen dataclass, for example `Hinge(pin_diameter, knuckle_diameter, width)`.
 - *Values calculated from a config* are properties on the shape's dataclass. They are not calculated again in each function.
 - *Building a part* reads top to bottom: outer shape, hollow, added features, cuts, edge finishing.
 - *Moving parts* take their position as an argument, for example `build_lid(open_angle=0)`, so both end positions can be checked for interference.
