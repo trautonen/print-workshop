@@ -1,7 +1,7 @@
 [project]
 name = "print-workshop"
 version = "0.1.0"
-description = "3D-printable parts written as Python code, with print presets"
+description = "3D-printable parts written as Python code, with their print settings"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

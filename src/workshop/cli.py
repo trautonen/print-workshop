@@ -158,7 +158,7 @@ def check(
     check_all: Annotated[bool, typer.Option("--all", help="Every public project, with each of its examples.")] = False,
     printer: PrinterName = None,
 ) -> None:
-    """Check the meshes of a project without writing files."""
+    """Check the meshes and screw joints of a project without writing files."""
     from workshop.build import check_project, example_configs
 
     if check_all == (name is not None):
