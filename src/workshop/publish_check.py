@@ -84,7 +84,7 @@ def read_allowed_emails(top: Path) -> frozenset[str]:
     if not pyproject.is_file():
         return frozenset()
     settings = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    return frozenset(settings.get("tool", {}).get("workshop", {}).get("publish-check", {}).get("allowed-emails", []))
+    return frozenset(settings.get("tool", {}).get("workshop", {}).get("publish-check", {}).get("allowed_emails", []))
 
 
 def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
@@ -127,7 +127,7 @@ def check_text(name: str, text: str, allowed_emails: frozenset[str]) -> Iterator
         if HOME_PATH.search(line):
             yield Finding(name, number, Rule.HOME_PATH, "use a path relative to the repository")
         if any(not is_allowed_email(email, allowed_emails) for email in EMAIL.findall(line)):
-            yield Finding(name, number, Rule.EMAIL, "remove the address, or list it under allowed-emails")
+            yield Finding(name, number, Rule.EMAIL, "remove the address, or list it under allowed_emails")
 
 
 def is_allowed_email(email: str, allowed_emails: frozenset[str]) -> bool:
