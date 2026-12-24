@@ -54,6 +54,7 @@ MIN_WALL_THICKNESS = 0.8  # Two lines.
 MAX_WALL_THICKNESS = 2.0
 FLOOR_TOP_Z = 6.0
 FLOOR_FILLET_RADIUS = 3.5
+FLOOR_FILLET_TOP_Z = FLOOR_TOP_Z + FLOOR_FILLET_RADIUS  # Where the rounding of the floor ends.
 # The floor fillet runs round a corner only when the corner is rounder than the fillet. At equal radii the floor's
 # corner shrinks to a point, which meshes with open edges.
 MIN_CAVITY_CORNER_RADIUS = FLOOR_FILLET_RADIUS + 0.25
@@ -100,6 +101,8 @@ TEXT_MARGIN = 1.0  # Above the capitals and below the descenders.
 # Label symbols.
 SYMBOL_HEIGHT_RATIO = 1.15  # Of the text height.
 SYMBOL_GAP_RATIO = 0.2  # Of the text height, between a symbol and the text next to it.
+SYMBOL_SHANK_OVERLAP = 0.1  # How far the shank of a screw reaches into its head to join it.
+SYMBOL_HEX_FACE_GAP = 0.4  # The lines between the faces of a hex head.
 
 # Painted seam.
 SEAM_STRIP_WIDTH_PER_SIDE = 0.3

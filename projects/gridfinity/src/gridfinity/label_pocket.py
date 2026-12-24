@@ -1,0 +1,65 @@
+"""The pocket in the shelf that holds the label insert, and the outline that the label and its pocket share.
+
+The box is centred on the origin and stands on z = 0. X is the width, Y is the length with the front at negative Y, and
+Z points up.
+"""
+
+from build123d import Align, Box, Plane, Polygon, Pos, RectangleRounded, Sketch, extrude
+from build123d.topology import Shape
+
+from .box_shape import BoxShape
+from .parameters import (
+    CUT_OVERSHOOT,
+    LABEL_CLEARANCE_PER_SIDE,
+    LABEL_CORNER_RADIUS,
+    LABEL_THICKNESS,
+    NOTCH_BEHIND_RIB,
+    NOTCH_WIDTH,
+    RIB_ABOVE_FLOOR,
+    RIB_HEIGHT,
+    RIB_LEAD_IN,
+    RIB_REACH,
+    RIB_ROOT_DEPTH,
+)
+
+
+def label_pocket(shape: BoxShape) -> Shape:
+    outline = label_outline(shape, LABEL_CLEARANCE_PER_SIDE)
+    return Pos(0, 0, shape.label_bottom_z) * extrude(outline, shape.ledge_z - shape.label_bottom_z)
+
+
+def label_outline(shape: BoxShape, clearance_per_side: float = 0.0) -> Sketch:
+    outline = RectangleRounded(
+        shape.label_width + 2 * clearance_per_side,
+        shape.label_length + 2 * clearance_per_side,
+        LABEL_CORNER_RADIUS + clearance_per_side,
+    )
+    return Pos(0, (shape.label_front_y + shape.label_back_y) / 2) * outline
+
+
+def pocket_ribs(shape: BoxShape) -> list[Shape]:
+    """One on the front wall of the pocket and one on the back wall."""
+    front_wall_y = shape.label_front_y - LABEL_CLEARANCE_PER_SIDE
+    back_wall_y = shape.label_back_y + LABEL_CLEARANCE_PER_SIDE
+    return [pocket_rib(shape, front_wall_y, inward=1), pocket_rib(shape, back_wall_y, inward=-1)]
+
+
+def pocket_rib(shape: BoxShape, wall_y: float, *, inward: int) -> Shape:
+    """A flat underside that the label's lip catches on, and a sloped top. `inward` is the sign of Y off the wall."""
+    root_y, tip_y = wall_y - inward * RIB_ROOT_DEPTH, wall_y + inward * RIB_REACH
+    bottom_z = shape.label_bottom_z + RIB_ABOVE_FLOOR
+    top_z = bottom_z + RIB_HEIGHT
+    profile = Polygon(
+        (root_y, bottom_z), (tip_y, bottom_z), (tip_y, top_z - RIB_LEAD_IN), (wall_y, top_z), (root_y, top_z)
+    )
+    straight_width = shape.label_width - 2 * LABEL_CORNER_RADIUS
+    return extrude(Plane.YZ * profile, straight_width / 2, both=True)
+
+
+def finger_notch(shape: BoxShape) -> Shape:
+    """Cuts through the shelf's front and the front rib."""
+    front_y = shape.shelf_front_y - CUT_OVERSHOOT
+    back_y = shape.label_front_y - LABEL_CLEARANCE_PER_SIDE + RIB_REACH + NOTCH_BEHIND_RIB
+    height = LABEL_THICKNESS + CUT_OVERSHOOT
+    notch = Box(NOTCH_WIDTH, back_y - front_y, height, align=(Align.CENTER, Align.MIN, Align.MIN))
+    return Pos(0, front_y, shape.label_bottom_z) * notch

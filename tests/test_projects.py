@@ -96,7 +96,7 @@ def test_new_project_is_listed(repository: Path):
     created = run("new", "cable-clip", "--private")
 
     assert created.exit_code == 0
-    assert (repository / "private/cable-clip/src/cable_clip.py").is_file()
+    assert (repository / "private/cable-clip/src/cable_clip/assembly.py").is_file()
     assert "cable-clip" in run("list").stdout
 
 

@@ -7,7 +7,7 @@ points up.
 import math
 from dataclasses import dataclass
 
-from build123d import Align, Box, Cylinder, Part, Polygon, Pos, Rectangle, Rot, extrude, offset
+from build123d import Align, Box, Cylinder, Polygon, Pos, Rectangle, Rot, Sketch, extrude, offset
 from build123d.topology import Shape
 
 from workshop.errors import WorkshopError
@@ -105,7 +105,7 @@ def tile_slab(grid: Grid, tile: Tile, height: float) -> Shape:
     left_x, right_x = grid.column_edges[tile.columns.start], grid.column_edges[tile.columns.stop]
     front_y, back_y = grid.row_edges[tile.rows.start], grid.row_edges[tile.rows.stop]
     share = Box(right_x - left_x, back_y - front_y, height, align=Align.MIN)
-    return plate & (Pos(left_x, front_y) * share)
+    return (Pos(left_x, front_y) * share) & plate
 
 
 def cell_socket(cell: Cell, base_height: float) -> Shape:
@@ -116,14 +116,14 @@ def cell_socket(cell: Cell, base_height: float) -> Shape:
     return Pos(cell.center_x, cell.center_y) * (socket + above)
 
 
-def cell_opening(cell: Cell, base_height: float, *, has_magnets: bool) -> Part:
+def cell_opening(cell: Cell, base_height: float, *, has_magnets: bool) -> Shape:
     """The hole in the middle of a cell, which saves filament. It leaves a pad round each magnet."""
-    outline: Shape = Rectangle(cell.width - 2 * OPENING_FROM_CELL_EDGE, cell.length - 2 * OPENING_FROM_CELL_EDGE)
+    outline: Sketch = Rectangle(cell.width - 2 * OPENING_FROM_CELL_EDGE, cell.length - 2 * OPENING_FROM_CELL_EDGE)
     if has_magnets:
         pad_x, pad_y = (cell.width - MAGNET_PAD_SIZE) / 2, (cell.length - MAGNET_PAD_SIZE) / 2
         pad = Rectangle(MAGNET_PAD_SIZE, MAGNET_PAD_SIZE)
-        outline = outline - [Pos(x, y) * pad for x in (-pad_x, pad_x) for y in (-pad_y, pad_y)]
-    opening = extrude(as_sketch(outline), base_height + 2 * CUT_OVERSHOOT)
+        outline = as_sketch(outline - [Pos(x, y) * pad for x in (-pad_x, pad_x) for y in (-pad_y, pad_y)])
+    opening = extrude(outline, base_height + 2 * CUT_OVERSHOOT)
     return Pos(cell.center_x, cell.center_y, -CUT_OVERSHOOT) * opening
 
 
@@ -153,9 +153,9 @@ def connector_slots(grid: Grid, tile: Tile) -> list[Shape]:
     return shapes
 
 
-def connector_row(grid: Grid, tile: Tile, edge: int, direction: Rot, outline: Shape, height: float) -> list[Shape]:
+def connector_row(grid: Grid, tile: Tile, edge: int, direction: Rot, outline: Sketch, height: float) -> list[Shape]:
     """One connector per cell along the edge between two columns or rows."""
-    connector = direction * extrude(as_sketch(outline), height)
+    connector = direction * extrude(outline, height)
     if direction is RIGHT:
         x = grid.column_edges[edge]
         return [Pos(x, grid.cell(tile.columns.start, row).center_y) * connector for row in tile.rows]
@@ -163,7 +163,7 @@ def connector_row(grid: Grid, tile: Tile, edge: int, direction: Rot, outline: Sh
     return [Pos(grid.cell(column, tile.rows.start).center_x, y) * connector for column in tile.columns]
 
 
-def connector_outline(clearance_per_side: float = 0.0) -> Shape:
+def connector_outline(clearance_per_side: float = 0.0) -> Sketch:
     """A dovetail that points right, from an edge at X = 0."""
     head_x = CONNECTOR_NECK_DEPTH
     tip_x = CONNECTOR_NECK_DEPTH + CONNECTOR_HEAD_DEPTH
@@ -178,4 +178,4 @@ def connector_outline(clearance_per_side: float = 0.0) -> Shape:
         (head_x, neck_y),
         (-CONNECTOR_ROOT_DEPTH, neck_y),
     )
-    return offset(outline, clearance_per_side) if clearance_per_side else outline
+    return as_sketch(offset(outline, clearance_per_side)) if clearance_per_side else outline

@@ -83,7 +83,7 @@ def test_stops_when_no_printer_is_set(repository: Path, command: str):
 def test_the_printer_option_overrides_every_local_settings_file(
     repository: Path, command: str, settings_folder: str | None
 ):
-    # The template's plate is 40 mm wide, so it does not fit the tiny printer and does fit the test printer.
+    # The template's bracket is 40 mm wide, so it does not fit the tiny printer and does fit the test printer.
     (repository / "printers/tiny.toml").write_text(SMALL_PRINTER.replace("50", "10"))
     run("new", "cable-clip")
     (repository / "settings.local.toml").unlink()
