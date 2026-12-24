@@ -1,4 +1,7 @@
-"""Where the seam of a box is painted."""
+"""Where the seam of a box is painted.
+
+The mask works on the mesh of a box that is centred on the origin in X and Y, with its back at positive Y.
+"""
 
 import math
 

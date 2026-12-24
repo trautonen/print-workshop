@@ -1,4 +1,8 @@
-"""The sizes of a box that its body, its text and its label insert share."""
+"""The sizes of a box that its body, its text and its label insert share.
+
+The box is centred on the origin and stands on z = 0. X is the width, Y is the length with the front at negative Y, and
+Z points up.
+"""
 
 import math
 from dataclasses import dataclass

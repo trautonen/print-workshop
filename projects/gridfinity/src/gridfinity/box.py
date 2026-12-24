@@ -1,8 +1,11 @@
-"""Boxes, centred on the origin and standing on z = 0, with their front at negative Y."""
+"""Boxes, centred on the origin and standing on z = 0.
+
+X is the width, Y is the length with the front at negative Y, and Z points up.
+"""
 
 import math
 
-from build123d import Align, Axis, Cylinder, Part, Plane, Polygon, Pos, extrude, fillet
+from build123d import Align, Axis, Cylinder, Plane, Polygon, Pos, extrude, fillet
 from build123d.topology import Shape
 
 from workshop.errors import WorkshopError
@@ -10,13 +13,14 @@ from workshop.errors import WorkshopError
 from .box_shape import BoxShape
 from .cells import Cell, Grid, Point
 from .config import Magnets
-from .label_insert import finger_notch, label_pocket, pocket_ribs
+from .label_pocket import finger_notch, label_pocket, pocket_ribs
 from .label_text import label_text
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
     BOX_CORNER_RADIUS,
     CUT_OVERSHOOT,
     FLOOR_FILLET_RADIUS,
+    FLOOR_FILLET_TOP_Z,
     FLOOR_TOP_Z,
     FOOT_PROFILE,
     HEIGHT_UNIT,
@@ -31,8 +35,6 @@ from .parameters import (
     SHELF_UNDERSIDE_ANGLE,
 )
 from .profiles import profile_stack, rounded_slab
-
-FLOOR_FILLET_TOP_Z = FLOOR_TOP_Z + FLOOR_FILLET_RADIUS
 
 
 def check_box(shape: BoxShape, plate: Grid) -> None:
@@ -129,7 +131,7 @@ def cavity(shape: BoxShape) -> Shape:
     return straight + lip + above
 
 
-def label_shelf(shape: BoxShape) -> Part:
+def label_shelf(shape: BoxShape) -> Shape:
     """A shelf along the back wall, with an underside that prints without supports."""
     back_y = shape.length / 2
     slope = math.tan(math.radians(SHELF_UNDERSIDE_ANGLE))
