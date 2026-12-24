@@ -7,11 +7,10 @@ from build123d import Align, Part, Pos, Text, extrude
 from build123d.topology import Shape
 
 from workshop.errors import WorkshopError
+from workshop.fonts import CAP_HEIGHT_RATIO, FONT_PATH
 
 from .box_shape import BoxShape
 from .parameters import (
-    CAP_HEIGHT_RATIO,
-    FONT_PATH,
     INSERT_TEXT_FRONT_MARGIN,
     INSERT_TEXT_SIDE_MARGIN,
     LEDGE_INSET,
@@ -137,4 +136,4 @@ def text_line(label: str, text_height: float) -> TextLine:
 
 
 def text_outline(text: str, text_height: float) -> Text:
-    return Text(text, text_height / CAP_HEIGHT_RATIO, font_path=FONT_PATH, align=(Align.MIN, Align.NONE))
+    return Text(text, text_height / CAP_HEIGHT_RATIO, font_path=str(FONT_PATH), align=(Align.MIN, Align.NONE))

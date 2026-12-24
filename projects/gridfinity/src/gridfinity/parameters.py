@@ -90,14 +90,12 @@ LIP_CHAMFER = 0.15  # 45 degrees on the lip's lower edge, so it slides over the 
 TAB_KEEP_OUT = 0.01  # keeps the groove and the chamfer from leaving a skin on the tab
 
 # Label text
-DEFAULT_TEXT_HEIGHT = 5.0  # of the capitals. Strokes of 5 mm Arial Bold are 0.96 to 1.01 mm wide
+DEFAULT_TEXT_HEIGHT = 5.0  # of the capitals. Straight strokes are 1.0 mm wide at 5 mm
 TEXT_DEPTH = 0.6
 SHELF_TEXT_SIDE_MARGIN = 2.0  # from the box walls
 INSERT_TEXT_SIDE_MARGIN = 0.5  # from the ends of the label insert, which stand clear of the box walls
 INSERT_TEXT_FRONT_MARGIN = 1.4  # from the front edge of the label insert
 TEXT_MARGIN = 1.0  # above the capitals and below the descenders
-FONT_PATH = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
-CAP_HEIGHT_RATIO = 0.716  # of Arial Bold, to the font size
 
 # Label symbols
 SYMBOL_HEIGHT_RATIO = 1.15  # to the text height
