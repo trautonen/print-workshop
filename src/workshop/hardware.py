@@ -147,19 +147,19 @@ class Catalogue:
     def screw(self, screw_type: str, *, diameter: float, length: float) -> Screw:
         types = sorted({known_type for known_type, _ in self.screws})
         if screw_type not in types:
-            raise WorkshopError(f'there is no screw type "{screw_type}". Types: {", ".join(types)}')
+            raise WorkshopError(f'screw type "{screw_type}": there is no such screw type. Types: {", ".join(types)}')
         size = self.screws.get((screw_type, diameter))
         if size is None:
             diameters = [known for known_type, known in self.screws if known_type == screw_type]
             raise WorkshopError(
-                f"there is no {screw_type} with diameter {diameter:g}. Diameters: {join_sizes(diameters)}"
+                f'screw "{screw_type}" {diameter:g}: there is no such size. Diameters: {join_sizes(diameters)}'
             )
         if self.owned_lengths is not None:
             lengths = self.owned_lengths.get((screw_type, diameter), ())
             if length not in lengths:
                 raise WorkshopError(
-                    f"{screw_type} {diameter:g} x {length:g} is not in {STOCK_FILE}. "
-                    f"Lengths there: {join_sizes(lengths)}"
+                    f'screw "{screw_type}" {diameter:g} x {length:g}: the length is not in {STOCK_FILE}. '
+                    f"Lengths: {join_sizes(lengths)}"
                 )
         return Screw(
             type=screw_type,
@@ -176,19 +176,19 @@ class Catalogue:
     def nut(self, *, diameter: float) -> Nut:
         nut = self.nuts.get(diameter)
         if nut is None:
-            raise WorkshopError(f"there is no nut with diameter {diameter:g}. Diameters: {join_sizes(self.nuts)}")
+            raise WorkshopError(f"nut {diameter:g}: there is no such size. Diameters: {join_sizes(self.nuts)}")
         return nut
 
     def washer(self, *, diameter: float) -> Washer:
         washer = self.washers.get(diameter)
         if washer is None:
-            raise WorkshopError(f"there is no washer with diameter {diameter:g}. Diameters: {join_sizes(self.washers)}")
+            raise WorkshopError(f"washer {diameter:g}: there is no such size. Diameters: {join_sizes(self.washers)}")
         return washer
 
     def clearance(self, fit: str) -> float:
         """Clearance per side."""
         if fit not in self.fits:
-            raise WorkshopError(f'there is no fit "{fit}". Fits: {", ".join(self.fits)}')
+            raise WorkshopError(f'fit "{fit}": there is no such fit. Fits: {", ".join(self.fits)}')
         return self.fits[fit].filament.get(self.filament, self.fits[fit].clearance_per_side)
 
     def fitted(self, size: float, fit: str) -> float:

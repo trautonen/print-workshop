@@ -171,7 +171,7 @@ def get_project(repository: Path, name: str) -> Project:
         if project.folder.name == name:
             raise WorkshopError(describe_broken_project(repository, project))
     names = ", ".join(project.settings.name for project in projects) or "none"
-    raise WorkshopError(f'there is no project named "{name}". Projects: {names}')
+    raise WorkshopError(f'project "{name}": there is no such project. Projects: {names}')
 
 
 def describe_broken_project(repository: Path, project: BrokenProject) -> str:
