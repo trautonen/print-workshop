@@ -1,7 +1,11 @@
+import json
 import os
+import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from itertools import pairwise
 from pathlib import Path
+from typing import TypedDict, Unpack
 
 import pytest
 
@@ -50,6 +54,57 @@ def build(config: Size) -> Model:
 """
 
 AddDemo = Callable[..., Path]
+
+
+class GhOptions(TypedDict):
+    """The options that a gh command is started with."""
+
+    cwd: Path
+    env: Mapping[str, str]
+    input: str | None
+    capture_output: object
+    encoding: object
+    check: object
+
+
+class FakeGh:
+    """A stand-in for the subprocess module that answers gh commands for pull request 14 and never reaches GitHub.
+
+    `pr edit` replaces the body and keeps the attached paths. A command that starts with the words in `failing` exits
+    with 1 and writes `error` to stderr. The working folder and the environment of each command are appended to
+    `folders` and `environments`.
+    """
+
+    error = "gh reports a problem"
+
+    def __init__(
+        self, body: str = "", *, state: str = "OPEN", version: str = "2.108.0", failing: str | None = None
+    ) -> None:
+        self.body = body
+        self.state = state
+        self.version = version
+        self.failing = failing
+        self.commands: list[str] = []
+        self.folders: list[Path] = []
+        self.environments: list[Mapping[str, str]] = []
+        self.attached: list[str] = []
+
+    def run(self, command: list[str], **options: Unpack[GhOptions]) -> "subprocess.CompletedProcess[str]":
+        words = " ".join(command[1:])
+        self.commands.append(words)
+        self.folders.append(options["cwd"])
+        self.environments.append(options["env"])
+        if self.failing is not None and words.startswith(self.failing):
+            return subprocess.CompletedProcess(command, 1, stdout="", stderr=self.error)
+        output = ""
+        if words == "--version":
+            output = f"gh version {self.version} (2026-12-16)\n"
+        elif words.startswith("pr view"):
+            output = json.dumps({"number": 14, "body": self.body, "state": self.state})
+        elif words.startswith("pr edit 14 --body-file -"):
+            self.body = options["input"] or ""
+            self.attached = [path for flag, path in pairwise(command) if flag == "--attach"]
+        return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
 
 
 def write_wide_printer(repository: Path) -> None:

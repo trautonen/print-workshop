@@ -11,9 +11,10 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from build123d import Box, Cylinder, Pos
-from conftest import PRINTER, PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, write_wide_printer
+from conftest import PRINTER, PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, FakeGh, write_wide_printer
 from typer.testing import CliRunner
 
+from workshop import pull_request
 from workshop.build import output_folder
 from workshop.cli import app
 from workshop.errors import WorkshopError
@@ -387,6 +388,69 @@ def test_each_comparison_table_of_several_runs_has_a_heading_that_names_its_exam
     assert table_statuses(large)["block"] == render.Status.CHANGED
     assert "small" in small.splitlines()[0]
     assert table_statuses(small)["block"] == render.Status.UNCHANGED
+
+
+def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and_attaches_their_images(
+    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = sized_demo_with_base
+    gh = FakeGh("Text\n\n## Renders\n\nAn earlier table\n\n## Checklist\n")
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(8)))
+    monkeypatch.setattr(pull_request, "subprocess", gh)
+    # The renders folder keeps the images of earlier runs, which are not part of this comparison.
+    earlier_image = root / "build/demo/small/renders/compare.earlier.png"
+    earlier_image.parent.mkdir(parents=True)
+    earlier_image.write_bytes(b"")
+
+    result = run("render", "--all", "--views", "iso", "--against", "main", "--pr")
+
+    assert result.exit_code == 0, result.output
+    assert re.findall(r"^##+ .*", gh.body, flags=re.MULTILINE) == [
+        "## Renders",
+        "### demo large",
+        "### demo small",
+        "## Checklist",
+    ]
+    assert "An earlier table" not in gh.body
+    assert sorted(gh.attached) == [
+        f"build/demo/{example}/renders/compare.{part}.png"
+        for example in ("large", "small")
+        for part in ("assembly", "block")
+    ]
+    assert re.findall(r"\]\((.*)\)", gh.body) == gh.attached
+    assert all((root / path).is_file() for path in gh.attached)
+
+
+@pytest.mark.parametrize(
+    ("removed_parts", "has_remark"), [([], True), (["fourth"], False)], ids=["unchanged", "one part removed"]
+)
+def test_the_renders_section_has_a_remark_below_the_table_only_when_every_part_is_unchanged(
+    demo_with_base: tuple[Path, Project, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    removed_parts: list[str],
+    has_remark: bool,
+):
+    _, project, base = demo_with_base
+    # The parts overlap on both sides, so there is no assembly whose image would show that a part is gone.
+    (project.folder / "src/demo.py").write_text(OVERLAPPING_BLOCKS)
+    kept_parts = ["first", "second", "third"]
+    base_model = named_blocks(*kept_parts, *removed_parts, distance=2)
+    gh = FakeGh()
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=base_model))
+    monkeypatch.setattr(pull_request, "subprocess", gh)
+
+    result = run("render", "demo", "--views", "iso", "--against", "main", "--pr")
+
+    assert result.exit_code == 0, result.output
+    assert table_statuses(gh.body) == {
+        **dict.fromkeys(kept_parts, render.Status.UNCHANGED),
+        **dict.fromkeys(removed_parts, render.Status.REMOVED),
+    }
+    assert gh.attached == []
+    is_table_last = gh.body.splitlines()[-1].startswith("|")
+    assert is_table_last != has_remark
 
 
 def test_a_private_project_cannot_be_compared_and_writes_nothing(

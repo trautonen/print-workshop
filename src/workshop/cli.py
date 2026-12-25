@@ -4,10 +4,12 @@ import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
+from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
+from typer.core import TyperCommand
 
 from workshop.errors import WorkshopError
 from workshop.filament import Filament
@@ -15,10 +17,13 @@ from workshop.hardware import join_sizes, load_catalogue, load_fits
 from workshop.new_project import create_project
 from workshop.projects import Project, describe_broken_project, find_projects, find_repository, get_project
 from workshop.publish_check import NotARepositoryError, check_repository, repository_top, tracked_files
+from workshop.pull_request import ComparedRun, resolve_pull_request, write_renders_section
 
 if TYPE_CHECKING:
+    from typer._click.core import Context
+
     from workshop.checks import CheckResult
-    from workshop.render import PartPair, Run
+    from workshop.render import PartPair, Run, RunReport
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
 OptionalProjectName = Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")]
@@ -205,7 +210,19 @@ def select_runs(repository: Path, name: str | None, config: Path | None, select_
     return runs
 
 
-@app.command("render")
+class RenderCommand(TyperCommand):
+    """The render command, whose `--pr` option takes an optional number. Typer has no such options."""
+
+    def parse_args(self, ctx: "Context", args: list[str]) -> list[str]:
+        """Gives `--pr` an empty value when no number follows it, so that it does not take the project name."""
+        filled = [
+            "--pr=" if argument == "--pr" and not following.isdecimal() else argument
+            for argument, following in pairwise([*args, ""])
+        ]
+        return super().parse_args(ctx, filled)
+
+
+@app.command("render", cls=RenderCommand)
 @error_messages()
 def render(
     name: OptionalProjectName = None,
@@ -223,38 +240,90 @@ def render(
         ),
     ] = None,
     printer: PrinterName = None,
+    pull_request: Annotated[
+        str | None,
+        typer.Option(
+            "--pr",
+            metavar="[<number>]",
+            help="Write the comparison into the Renders section of this pull request and attach its images. "
+            "Leave the number out for the pull request of the current branch. Give --against too.",
+        ),
+    ] = None,
 ) -> None:
     """Write PNG renders of every part and the assembly to build/."""
+    if pull_request is not None and against is None:
+        raise WorkshopError("option --pr: it publishes a comparison, and there is none. Add --against <git-ref>")
+    requested_number = parse_pull_request_number(pull_request)
+
     from workshop.render import markdown_table, parse_views, prepare_renderer, render_runs
 
     view_names = parse_views(views)
     prepare_renderer()
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config, render_all)
+    number = None if pull_request is None else resolve_pull_request(repository, requested_number)
+    compared_runs = []
     for run_report in render_runs(repository, runs, view_names, against, printer):
         run_name = describe_run(run_report.project, run_report.config)
         # The Markdown table is the output of a comparison, so the file names go to stderr then.
         for file in run_report.files:
             typer.echo(file.relative_to(repository), err=against is not None)
-        if run_report.renders.overlaps:
-            typer.echo(
-                f"project {run_name}: parts share volume, so the assembly is not rendered. "
-                f"Move the parts apart to render it. Overlapping pairs: {join_pairs(run_report.renders.overlaps)}",
-                err=True,
-            )
-        if run_report.renders.base_overlaps:
-            typer.echo(
-                f"project {run_name}: parts share volume at {against}, so the assembly there is not compared. "
-                "Compare with a ref without the overlap to include it. "
-                f"Overlapping pairs: {join_pairs(run_report.renders.base_overlaps)}",
-                err=True,
-            )
-        if run_report.empty_base_reason is not None:
-            typer.echo(f"project {run_name}: {run_report.empty_base_reason}", err=True)
+        print_notices(run_report, run_name, against)
         if against is not None:
-            if len(runs) > 1:
-                typer.echo(f"\n### {run_name}\n")
-            typer.echo(markdown_table(run_report.renders.comparisons, view_names))
+            heading = f"### {run_name}" if len(runs) > 1 else None
+            table = markdown_table(run_report.renders.comparisons, view_names)
+            if heading is not None:
+                typer.echo(f"\n{heading}\n")
+            typer.echo(table)
+            compared_runs.append(compared_run(repository, run_report, heading, table))
+    if number is not None:
+        write_renders_section(repository, number, compared_runs)
+        typer.echo(f"Updated the Renders section of pull request {number}", err=True)
+
+
+def parse_pull_request_number(text: str | None) -> int | None:
+    """The number given to `--pr`, or None when the option is missing or has no number."""
+    if not text:
+        return None
+    if not text.isdecimal():
+        raise WorkshopError(
+            f"option --pr: {text} is not a number. "
+            "Give the number of a pull request, or leave it out for the one of the current branch"
+        )
+    return int(text)
+
+
+def compared_run(repository: Path, run_report: "RunReport", heading: str | None, table: str) -> ComparedRun:
+    """The run as the Renders section shows it, with the comparison images that this run wrote."""
+    from workshop.render import Status
+
+    files = {file.name: file.relative_to(repository) for file in run_report.files}
+    comparisons = run_report.renders.comparisons
+    return ComparedRun(
+        heading,
+        table,
+        images={item.part: files[item.image] for item in comparisons if item.image is not None},
+        is_unchanged=all(item.status == Status.UNCHANGED for item in comparisons),
+    )
+
+
+def print_notices(run_report: "RunReport", run_name: str, against: str | None) -> None:
+    """Prints to stderr which assemblies are left out of the renders and why the base is empty."""
+    if run_report.renders.overlaps:
+        typer.echo(
+            f"project {run_name}: parts share volume, so the assembly is not rendered. "
+            f"Move the parts apart to render it. Overlapping pairs: {join_pairs(run_report.renders.overlaps)}",
+            err=True,
+        )
+    if run_report.renders.base_overlaps:
+        typer.echo(
+            f"project {run_name}: parts share volume at {against}, so the assembly there is not compared. "
+            "Compare with a ref without the overlap to include it. "
+            f"Overlapping pairs: {join_pairs(run_report.renders.base_overlaps)}",
+            err=True,
+        )
+    if run_report.empty_base_reason is not None:
+        typer.echo(f"project {run_name}: {run_report.empty_base_reason}", err=True)
 
 
 def join_pairs(pairs: "list[PartPair]") -> str:

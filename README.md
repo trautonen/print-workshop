@@ -61,7 +61,7 @@ Files go in `build/<project>/renders/`, or `build/<project>/<config>/renders/` w
 uv run workshop render <project> --against main
 ```
 
-`--against <git-ref>` compares two versions of the project and prints a Markdown table for the pull request. The head is the working tree, including uncommitted changes. The base is the commit that the given ref names. Private projects cannot use `--against`.
+`--against <git-ref>` compares two versions of the project and prints a Markdown table. The head is the working tree, including uncommitted changes. The base is the commit that the given ref names. Private projects cannot use `--against`.
 
 The comparison treats the base as empty in these cases:
 
@@ -73,7 +73,20 @@ The comparison treats the base as empty in these cases:
 
 Every part is then reported as added, and the command prints the reason. The assembly is reported as added too, unless parts of the project overlap in the working tree. The table leaves the assembly out in that case.
 
-The command writes a base/head comparison image named `compare.<part>.png` only for each part that changed or was added. The assembly gets `compare.assembly.png` under the same condition. When only the base's parts overlap, the assembly is reported as added and the command says why. Paste the table and upload the PNGs into the pull request description.
+The command writes a base/head comparison image named `compare.<part>.png` only for each part that changed or was added. The assembly gets `compare.assembly.png` under the same condition. When only the base's parts overlap, the assembly is reported as added and the command says why.
+
+```sh
+# Updates the pull request of the current branch.
+uv run workshop render <project> --against main --pr
+# Updates the pull request with the given number.
+uv run workshop render <project> --against main --pr <number>
+```
+
+`--pr` also writes the table and the comparison images into the Renders section of the pull request. It adds the section at the end of the description when there is none. `--pr` needs `--against`. Without `--pr`, the command only prints the table and writes the PNGs to `build/`.
+
+`--pr` needs an open pull request and the GitHub CLI `gh`, version 2.99.0 or later. Log in with `gh auth login` to an account with push access to the repository.
+
+Each run replaces the whole Renders section. To show several examples or projects, use `--all` in place of both the project name and `--config`, so that one run covers them all. One run can attach at most 50 images. Above that limit, render one named project, with one config file if it is parametric.
 
 A status covers only what the rendered views show. A change that none of them shows is reported as unchanged, so choose views with `--views` that show it.
 

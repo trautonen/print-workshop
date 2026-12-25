@@ -10,7 +10,7 @@
 
 ## Renders
 
-<!-- Required when the geometry of any part changes, including through shared code in src/workshop/. Run `uv run workshop render <project> --against main`, paste the table it prints, and upload the PNGs it writes into this pull request description. A parametric project also needs `--config <file.toml>`: run the comparison for each example that shows the changed geometry. Otherwise, write 'No geometry changes' and say how you know. -->
+<!-- Required when the geometry of any part changes, including through shared code in src/workshop/. After you open the pull request, run `uv run workshop render <project> --against main --pr`, which fills in this section. A parametric project also needs `--config <file.toml>`. When several examples or projects show the change, use `--all` in place of the project name and `--config`, because each run replaces the section. If no geometry changes, write 'No geometry changes' and say how you know. -->
 
 ## Checklist
 
