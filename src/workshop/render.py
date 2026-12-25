@@ -494,7 +494,7 @@ def compare_scene(
     file_name = f"{name}.compare.png"
     if base is None:
         rows = [(view, None, head_renders[view]) for view in views]
-        return Comparison(name, Status.ADDED, file_name), (file_name, compare_image(rows))
+        return Comparison(name, Status.ADDED, file_name), (file_name, draw_comparison_image(rows))
     # Different triangles of the same face change a few pixels, so equal bodies are not left to the renders.
     if have_equal_bodies(base, head, cached_fill_same_space):
         return Comparison(name, Status.UNCHANGED, None), None
@@ -505,16 +505,16 @@ def compare_scene(
     if all(base_renders[view] == framed_head[view] for view in views):
         return Comparison(name, Status.UNCHANGED, None), None
     rows = [(view, base_renders[view], framed_head[view]) for view in views]
-    return Comparison(name, Status.CHANGED, file_name), (file_name, compare_image(rows))
+    return Comparison(name, Status.CHANGED, file_name), (file_name, draw_comparison_image(rows))
 
 
-def compare_image(rows: Sequence[tuple[str, bytes | None, bytes]]) -> bytes:
-    """The comparison sheet as a PNG file, with one row per view: the base, the head, and the changed pixels."""
+def draw_comparison_image(rows: Sequence[tuple[str, bytes | None, bytes]]) -> bytes:
+    """The comparison image as a PNG file, with one row per view: the base, the head, and the changed pixels."""
     cell_width = round(IMAGE_SIZE[0] * COMPARISON_SCALE)
     cell_height = round(IMAGE_SIZE[1] * COMPARISON_SCALE)
     width = COMPARISON_VIEW_NAME_WIDTH + len(COMPARISON_COLUMNS) * cell_width
-    sheet = Image.new("RGB", (width, COMPARISON_HEADER_HEIGHT + len(rows) * cell_height), BACKGROUND_COLOUR)
-    draw = ImageDraw.Draw(sheet)
+    comparison_image = Image.new("RGB", (width, COMPARISON_HEADER_HEIGHT + len(rows) * cell_height), BACKGROUND_COLOUR)
+    draw = ImageDraw.Draw(comparison_image)
     font = ImageFont.truetype(str(FONT_PATH), COMPARISON_FONT_SIZE)
     for column, title in enumerate(COMPARISON_COLUMNS):
         draw.text((COMPARISON_VIEW_NAME_WIDTH + column * cell_width + 10, 8), title, fill="black", font=font)
@@ -525,8 +525,8 @@ def compare_image(rows: Sequence[tuple[str, bytes | None, bytes]]) -> bytes:
         draw.text((10, top + 8), view, fill="black", font=font)
         for column, pixels in enumerate((base_pixels, head_pixels, changed_pixels(base_pixels, head_pixels))):
             cell = Image.fromarray(pixels).resize((cell_width, cell_height), Image.Resampling.LANCZOS)
-            sheet.paste(cell, (COMPARISON_VIEW_NAME_WIDTH + column * cell_width, top))
-    return encode_png(np.asarray(sheet, dtype=np.uint8))
+            comparison_image.paste(cell, (COMPARISON_VIEW_NAME_WIDTH + column * cell_width, top))
+    return encode_png(np.asarray(comparison_image, dtype=np.uint8))
 
 
 def changed_pixels(base: NDArray[np.uint8], head: NDArray[np.uint8]) -> NDArray[np.uint8]:
