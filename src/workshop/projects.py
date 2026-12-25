@@ -42,6 +42,7 @@ VALIDATION_MESSAGES = {
     "int_from_float": ("{subject} has a fractional part", "Give a whole number"),
     "float_parsing": ("{subject} is not a number", "Give a number"),
     "float_type": ("{subject} is not a number", "Give a number"),
+    "finite_number": ("{subject} is not a finite number", "Give a finite number"),
     "bool_parsing": ("{subject} is not true or false", "Give true or false"),
     "bool_type": ("{subject} is not true or false", "Give true or false"),
     "list_type": ("{subject} is not a list", "Give {name} as a list in square brackets"),

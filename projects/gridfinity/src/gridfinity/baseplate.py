@@ -6,6 +6,7 @@ points up.
 
 import math
 from dataclasses import dataclass
+from functools import cache
 
 from build123d import Align, Box, Cylinder, Polygon, Pos, Rectangle, Rot, Sketch, extrude, offset
 from build123d.topology import Shape
@@ -17,6 +18,7 @@ from .cells import Baseplate, Cell, Grid
 from .config import Magnets
 from .parameters import (
     BASE_HEIGHT,
+    CELL_SIZE,
     CONNECTOR_CLEARANCE_PER_SIDE,
     CONNECTOR_HEAD_DEPTH,
     CONNECTOR_HEAD_WIDTH,
@@ -26,13 +28,15 @@ from .parameters import (
     CONNECTOR_ROOT_DEPTH,
     CONNECTOR_SLOT_HEIGHT,
     CUT_OVERSHOOT,
-    MAGNET_FLOOR_THICKNESS,
     MAGNET_HOLE_DEPTH,
     MAGNET_HOLE_DIAMETER,
     MAGNET_PAD_SIZE,
+    MIN_FLOOR_THICKNESS_ABOVE_SLOT,
     OPENING_FROM_CELL_EDGE,
     PRINTER_MARGIN_PER_SIDE,
+    SEAT_GAP,
     SOCKET_CORNER_RADIUS,
+    SOCKET_DEPTH,
     SOCKET_PROFILE,
 )
 from .profiles import as_sketch, profile_stack, rounded_slab
@@ -49,6 +53,21 @@ class Tile:
     rows: range
 
 
+def check_baseplate(baseplate: Baseplate) -> None:
+    """Stops with a message when the base is too low for a connector slot or the floor above the slots is too thin."""
+    if CONNECTOR_HEIGHT <= 0:
+        raise WorkshopError(
+            f"baseplate: a BASE_HEIGHT of {BASE_HEIGHT:g} mm is too low for a connector slot, its top gap and "
+            f"{MIN_FLOOR_THICKNESS_ABOVE_SLOT:g} mm of floor above it. Raise BASE_HEIGHT in parameters.py"
+        )
+    if baseplate.base_height - MIN_FLOOR_THICKNESS_ABOVE_SLOT < CONNECTOR_SLOT_HEIGHT:
+        raise WorkshopError(
+            f"baseplate: the {baseplate.base_height:g} mm socket floor leaves less than "
+            f"{MIN_FLOOR_THICKNESS_ABOVE_SLOT:g} mm above the {CONNECTOR_SLOT_HEIGHT:g} mm connector slots. "
+            "Raise MAGNET_FLOOR_THICKNESS in parameters.py"
+        )
+
+
 def plate_tiles(grid: Grid, printer: Printer) -> list[Tile]:
     """The fewest tiles that fit the nozzle that reaches the largest area."""
     nozzle = max(printer.nozzles, key=lambda nozzle: nozzle.reach_width * nozzle.reach_length)
@@ -60,36 +79,43 @@ def plate_tiles(grid: Grid, printer: Printer) -> list[Tile]:
 def split_evenly(sizes: list[float], limit: float) -> list[range]:
     """The fewest groups of neighbours that each fit the limit, with the largest group as small as possible."""
     if max(sizes) > limit:
-        raise WorkshopError(
-            f"baseplate: a cell of {max(sizes):g} mm does not fit the printer, which has room for {limit:g} mm. "
+        advice = (
             "Use a smaller area or no widened side in that direction"
+            if limit >= CELL_SIZE
+            else "Choose a larger printer with --printer or in settings.local.toml"
         )
-    splits = (split_into(count, sizes, limit) for count in range(1, len(sizes) + 1))
+        raise WorkshopError(
+            f"baseplate: a cell of {max(sizes):g} mm does not fit the printer, "
+            f"which has room for {limit:g} mm. {advice}"
+        )
+
+    # The cache holds each remainder for these sizes and this limit. Without it the time grows exponentially.
+    @cache
+    def split_into(count: int, start: int) -> list[range] | None:
+        """The sizes from `start` on in `count` groups, or None when they do not fit."""
+        if count == 1:
+            return [range(start, len(sizes))] if sum(sizes[start:]) <= limit else None
+        best, smallest = None, math.inf
+        for end in range(start + 1, len(sizes)):
+            if sum(sizes[start:end]) > limit:
+                break
+            rest = split_into(count - 1, end)
+            if rest is None:
+                continue
+            groups = [range(start, end), *rest]
+            largest = max(sum(sizes[index] for index in group) for group in groups)
+            if largest < smallest:
+                best, smallest = groups, largest
+        return best
+
+    splits = (split_into(count, 0) for count in range(1, len(sizes) + 1))
     return next(split for split in splits if split is not None)
-
-
-def split_into(count: int, sizes: list[float], limit: float, start: int = 0) -> list[range] | None:
-    """The sizes from `start` on in `count` groups, or None when they do not fit."""
-    if count == 1:
-        return [range(start, len(sizes))] if sum(sizes[start:]) <= limit else None
-    best, smallest = None, math.inf
-    for end in range(start + 1, len(sizes)):
-        if sum(sizes[start:end]) > limit:
-            break
-        rest = split_into(count - 1, sizes, limit, end)
-        if rest is None:
-            continue
-        groups = [range(start, end), *rest]
-        largest = max(sum(sizes[index] for index in group) for group in groups)
-        if largest < smallest:
-            best, smallest = groups, largest
-    return best
 
 
 def build_tile(baseplate: Baseplate, tile: Tile) -> Shape:
     has_magnets = baseplate.magnets != Magnets.NONE
-    base_height = MAGNET_FLOOR_THICKNESS + MAGNET_HOLE_DEPTH if has_magnets else BASE_HEIGHT
-    body = tile_slab(baseplate.grid, tile, base_height + SOCKET_PROFILE[-1][0])
+    base_height = baseplate.base_height
+    body = tile_slab(baseplate.grid, tile, base_height + SOCKET_DEPTH)
     for cell in (baseplate.grid.cell(column, row) for column in tile.columns for row in tile.rows):
         body = body - cell_socket(cell, base_height) - cell_opening(cell, base_height, has_magnets=has_magnets)
         if has_magnets:
@@ -111,10 +137,11 @@ def tile_slab(grid: Grid, tile: Tile, height: float) -> Shape:
 
 def cell_socket(cell: Cell, base_height: float) -> Shape:
     """The space for a box's foot."""
-    top_z = base_height + SOCKET_PROFILE[-1][0]
-    socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, SOCKET_PROFILE, base_height)
-    above = rounded_slab(cell.width, cell.length, SOCKET_CORNER_RADIUS, top_z, top_z + CUT_OVERSHOOT)
-    return Pos(cell.centre_x, cell.centre_y) * (socket + above)
+    # The straight bottom of the profile goes on down to the floor, which leaves the gap under a seated foot. The top of
+    # the profile passes the top of the tile by RIDGE_CUT_DEPTH, so it also cuts the land on the ridges.
+    profile = [(-SEAT_GAP, SOCKET_PROFILE[0][1]), *SOCKET_PROFILE]
+    socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, profile, base_height + SEAT_GAP)
+    return Pos(cell.centre_x, cell.centre_y) * socket
 
 
 def cell_opening(cell: Cell, base_height: float, *, has_magnets: bool) -> Shape:

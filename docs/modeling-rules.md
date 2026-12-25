@@ -11,7 +11,7 @@ Every project is a package from its first commit.
 ```text
 src/sd_card_box/
     __init__.py       empty
-    parameters.py     every fixed value with its source, plus DEFAULT_, MIN_ and MAX_ limits
+    parameters.py     every fixed value, with any source or reason, plus DEFAULT_, MIN_ and MAX_ limits
     config.py         Pydantic models for parametric projects only
     outlines.py       helper shapes shared by several parts
     joints.py         screw joints that assembly passes to the parts they join
@@ -73,7 +73,7 @@ A project whose parts depend on the size of the printer adds a parameter named `
 
 ## Rules
 
-1. *Parameters.* Every dimension is a named value in millimetres. Every constant has a source comment: a measurement, a standard, the catalogue, a printed fit test, or `Chosen.`. A section comment may give the source for the values under it. Values that follow from others are calculated, not typed again.
+1. *Parameters.* Every dimension is a named value in millimetres. A constant has a comment when it has a source (a measurement, a standard, the catalogue or a printed fit test) or a reason that helps a reader. A plain design value needs no comment. A section comment may give the source for the values under it. Values that follow from others are calculated, not typed again.
 2. *Fits.* A clearance comes from a named fit in `hardware/fits.toml`, is stated per side, and is never added silently to a nominal size. If no fit is right, it is its own parameter with a comment that says why.
 3. *Two kinds of values.* Options that a user may change go in the Pydantic model with limits. Values that must stay fixed, such as the Gridfinity standard, are constants in `parameters.py`. That file also holds the `DEFAULT_`, `MIN_` and `MAX_` values that `config.py` uses.
 4. *Impossible combinations* stop the build before any geometry is made. The message says what to change.

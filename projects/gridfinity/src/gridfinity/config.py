@@ -1,6 +1,7 @@
 """The config of a baseplate and its boxes."""
 
-from enum import StrEnum
+import math
+from enum import ReprEnum, StrEnum
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, PositiveFloat, PositiveInt, model_validator
@@ -11,11 +12,16 @@ from workshop.filament import Filament
 from .parameters import (
     CELL_SIZE,
     DEFAULT_AREA_CLEARANCE,
+    DEFAULT_NOZZLE_DIAMETER,
     DEFAULT_SHELF_DEPTH,
     DEFAULT_TEXT_HEIGHT,
     DEFAULT_WALL_THICKNESS,
+    FINE_NOZZLE_DIAMETER,
+    LEFTOVER_TOLERANCE,
     MAX_WALL_THICKNESS,
+    MIN_TEXT_HEIGHT,
     MIN_WALL_THICKNESS,
+    STANDARD_NOZZLE_DIAMETER,
 )
 
 type LabelStyle = Literal["inlay", "insert"]
@@ -29,19 +35,51 @@ class Magnets(StrEnum):
     ALL = "all"
 
 
-class BaseplateConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+class NozzleDiameter(float, ReprEnum):
+    FINE = FINE_NOZZLE_DIAMETER
+    STANDARD = STANDARD_NOZZLE_DIAMETER
 
-    area: tuple[PositiveFloat, PositiveFloat]
+
+class BaseplateConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    area: tuple[PositiveFloat, PositiveFloat] | None = None
+    grid: tuple[PositiveInt, PositiveInt] | None = None
     widened: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
     clearance: NonNegativeFloat = DEFAULT_AREA_CLEARANCE
     magnets: Magnets = Magnets.NONE
     filament: Filament = Filament.PLA
 
     @model_validator(mode="after")
+    def check_area_or_grid(self) -> Self:
+        if self.area is not None and self.grid is not None:
+            raise ValueError("area and grid are both set. Remove one of them")
+        if self.area is None and self.grid is None:
+            raise ValueError("neither area nor grid is set. Add area or grid")
+        return self
+
+    @model_validator(mode="after")
+    def check_grid_options(self) -> Self:
+        if self.grid is None:
+            return self
+        # Each entry is an option of an area and why a grid does not use it.
+        options = (
+            ("clearance", "grid already gives the size of the baseplate"),
+            ("widened", "a grid has no leftover space"),
+        )
+        for option, reason in options:
+            if option in self.model_fields_set:
+                raise ValueError(
+                    f"{option} has no effect because {reason}. Remove {option} or set area instead of grid"
+                )
+        return self
+
+    @model_validator(mode="after")
     def check_area(self) -> Self:
+        if self.area is None:
+            return self
         smallest = CELL_SIZE + self.clearance
-        if min(self.area) < smallest:
+        if min(self.area) - self.clearance < CELL_SIZE - LEFTOVER_TOLERANCE:
             raise ValueError(
                 f"area has no room for one cell and the clearance. Make area at least {smallest:g} mm on each side"
             )
@@ -56,7 +94,7 @@ class BaseplateConfig(BaseModel):
 
 
 class BoxConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     size: tuple[PositiveInt, PositiveInt, PositiveInt]
     name: Text | None = None
@@ -67,7 +105,7 @@ class BoxConfig(BaseModel):
     label_style: LabelStyle = "inlay"
     label_filament: Filament | None = None
     shelf_depth: PositiveFloat = DEFAULT_SHELF_DEPTH
-    text_height: PositiveFloat = DEFAULT_TEXT_HEIGHT
+    text_height: float = Field(default=DEFAULT_TEXT_HEIGHT, ge=MIN_TEXT_HEIGHT)
     wall: float = Field(default=DEFAULT_WALL_THICKNESS, ge=MIN_WALL_THICKNESS, le=MAX_WALL_THICKNESS)
     filament: Filament | None = None
 
@@ -75,14 +113,62 @@ class BoxConfig(BaseModel):
     def check_label(self) -> Self:
         if self.label is not None and self.label_shelf is False:
             raise ValueError("a label needs a shelf. Remove label or set label_shelf = true")
+        has_label = self.label is not None
+        missing_shelf_reason = "the box has no label shelf"
+        missing_label_reason = "the box has no label"
+        # Each entry is an option, whether the box uses it, why it does not, and what to change.
+        options = (
+            ("shelf_depth", self.has_shelf, missing_shelf_reason, "Remove shelf_depth or set label_shelf = true"),
+            ("label_style", self.has_shelf, missing_shelf_reason, "Remove label_style or set label_shelf = true"),
+            ("text_height", has_label, missing_label_reason, "Remove text_height or add a label"),
+            (
+                "label_filament",
+                has_label,
+                missing_label_reason,
+                'Remove label_filament or add a label with label_style = "insert"',
+            ),
+            (
+                "label_filament",
+                self.label_style == "insert",
+                "an inlay label is part of the box",
+                'Remove label_filament or set label_style = "insert"',
+            ),
+        )
+        for option, is_used, reason, advice in options:
+            if option in self.model_fields_set and not is_used:
+                raise ValueError(f"{option} has no effect because {reason}. {advice}")
         return self
+
+    @property
+    def has_shelf(self) -> bool:
+        """Whether the box has a label shelf."""
+        return self.label is not None if self.label_shelf is None else self.label_shelf
 
 
 class GridfinityConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    nozzle_diameter: NozzleDiameter = NozzleDiameter(DEFAULT_NOZZLE_DIAMETER)
     baseplate: BaseplateConfig
     box: tuple[BoxConfig, ...] = ()
+
+    @model_validator(mode="after")
+    def check_nozzle_diameter_used(self) -> Self:
+        if "nozzle_diameter" in self.model_fields_set and not self.box:
+            raise ValueError(
+                "nozzle_diameter has no effect because there is no box. Remove nozzle_diameter or add a box"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def check_baseplate_filament(self) -> Self:
+        is_used = any(box.filament is None for box in self.box)
+        if "filament" in self.baseplate.model_fields_set and not is_used:
+            raise ValueError(
+                "baseplate: filament has no effect because no box uses it. "
+                "Remove baseplate.filament or have a box that leaves filament out"
+            )
+        return self
 
     @model_validator(mode="after")
     def check_box_widened(self) -> Self:
@@ -99,3 +185,21 @@ class GridfinityConfig(BaseModel):
                     "Add front or back to baseplate.widened, or change widened on the box"
                 )
         return self
+
+    @model_validator(mode="after")
+    def check_wall_multiple(self) -> Self:
+        for number, box in enumerate(self.box, start=1):
+            if not is_whole_multiple(box.wall, self.nozzle_diameter):
+                advice = "Give wall a multiple of the nozzle diameter"
+                if is_whole_multiple(box.wall, NozzleDiameter.FINE):
+                    advice += f", or set nozzle_diameter = {NozzleDiameter.FINE:g}"
+                raise ValueError(
+                    f"box {number}: wall = {box.wall} is not a multiple of "
+                    f"nozzle_diameter = {self.nozzle_diameter:g}. {advice}"
+                )
+        return self
+
+
+def is_whole_multiple(size: float, step: float) -> bool:
+    """Whether `size` is a whole multiple of `step`, apart from floating-point noise."""
+    return math.isclose(size, round(size / step) * step)

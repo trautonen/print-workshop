@@ -15,19 +15,21 @@ from .config import BoxConfig, LabelStyle
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
     DEFAULT_WALL_THICKNESS,
+    FLOOR_TOP_Z,
     HEIGHT_UNIT,
     INSERT_SHELF_BELOW_LEDGE,
     LABEL_CLEARANCE_PER_SIDE,
     LABEL_FRONT_WALL_THICKNESS,
+    LABEL_LINE_WIDTH,
     LABEL_SIDE_WALL_THICKNESS,
     LABEL_THICKNESS,
     LEDGE_BELOW_RIM,
     LEDGE_INSET,
-    LINE_WIDTH,
     LIP_HEIGHT,
     SHELF_BELOW_RIM,
+    SHELF_COMPARISON_DECIMALS,
     SHELF_FRONT_HEIGHT,
-    SHELF_UNDERSIDE_ANGLE,
+    SHELF_UNDERSIDE_SLOPE,
 )
 
 
@@ -64,7 +66,7 @@ class BoxShape:
             height_units=height_units,
             wall_thickness=config.wall,
             has_lip=config.stacking_lip,
-            has_shelf=config.label is not None if config.label_shelf is None else config.label_shelf,
+            has_shelf=config.has_shelf,
             shelf_depth=config.shelf_depth,
             label=config.label,
             label_style=config.label_style,
@@ -108,6 +110,20 @@ class BoxShape:
         return self.length / 2 - LEDGE_INSET
 
     @property
+    def opening_front_y(self) -> float:
+        """The front edge of the opening at the top of the box.
+
+        That is LEDGE_INSET behind the outer front face with a stacking lip, and wall_thickness behind it without one.
+        """
+        inset = LEDGE_INSET if self.has_lip else self.wall_thickness
+        return inset - self.length / 2
+
+    @property
+    def cavity_back_y(self) -> float:
+        """The inner face of the back wall."""
+        return self.length / 2 - self.wall_thickness
+
+    @property
     def shelf_top_z(self) -> float:
         return self.ledge_z - INSERT_SHELF_BELOW_LEDGE if self.holds_insert else self.rim_z - SHELF_BELOW_RIM
 
@@ -116,10 +132,33 @@ class BoxShape:
         return self.length / 2 - DEFAULT_WALL_THICKNESS - self.shelf_depth
 
     @property
-    def shelf_wall_z(self) -> float:
-        """Where the shelf's sloped underside would meet the inner face of a wall of default thickness."""
-        slope = math.tan(math.radians(SHELF_UNDERSIDE_ANGLE))
-        return self.shelf_top_z - SHELF_FRONT_HEIGHT - self.shelf_depth * slope
+    def shelf_front_bottom_z(self) -> float:
+        """The height of the lower edge of the shelf's front, where the sloped underside starts."""
+        return self.shelf_top_z - SHELF_FRONT_HEIGHT
+
+    @property
+    def max_shelf_depth(self) -> float:
+        """The deepest shelf_depth whose sloped underside meets a default wall's inner face at or above the floor top.
+
+        A default wall is DEFAULT_WALL_THICKNESS thick. The wall thickness of the box does not change the limit.
+        """
+        # Rounded, so that floating-point noise does not refuse a shelf that ends exactly at the floor.
+        return round((self.shelf_front_bottom_z - FLOOR_TOP_Z) / SHELF_UNDERSIDE_SLOPE, SHELF_COMPARISON_DECIMALS)
+
+    @property
+    def front_shelf_depth_limit(self) -> float:
+        """The shelf_depth at which a shelf reaches the front edge of the opening.
+
+        A shelf of exactly this depth is already refused, unlike one of max_shelf_depth.
+        """
+        return self.length / 2 - DEFAULT_WALL_THICKNESS - self.opening_front_y
+
+    def height_units_for_shelf(self, shelf_depth: float) -> int:
+        """The lowest number of height units, from that of the box up, that allows a shelf of this depth."""
+        missing_height = (shelf_depth - self.max_shelf_depth) * SHELF_UNDERSIDE_SLOPE
+        # Rounded, so that floating-point noise does not add a height unit.
+        missing_units = math.ceil(round(missing_height / HEIGHT_UNIT, SHELF_COMPARISON_DECIMALS))
+        return self.height_units + max(missing_units, 0)
 
     @property
     def label_width(self) -> float:
@@ -146,4 +185,4 @@ class BoxShape:
 
 
 def whole_lines(size: float) -> float:
-    return round(size / LINE_WIDTH) * LINE_WIDTH
+    return round(size / LABEL_LINE_WIDTH) * LABEL_LINE_WIDTH

@@ -1,8 +1,8 @@
 """Every dimension in mm, unless its comment says otherwise."""
 
-BRACKET_WIDTH = 40.0  # Chosen.
-BRACKET_LENGTH = 20.0  # Chosen.
-BRACKET_THICKNESS = 4.0  # Chosen.
-BRACKET_CORNER_RADIUS = 3.0  # Chosen.
-BRACKET_EDGE_CHAMFER = 0.6  # Chosen.
-HOLE_DIAMETER = 5.0  # Chosen.
+BRACKET_WIDTH = 40.0
+BRACKET_LENGTH = 20.0
+BRACKET_THICKNESS = 4.0
+BRACKET_CORNER_RADIUS = 3.0
+BRACKET_EDGE_CHAMFER = 0.6
+HOLE_DIAMETER = 5.0

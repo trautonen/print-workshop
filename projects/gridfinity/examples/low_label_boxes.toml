@@ -1,0 +1,15 @@
+# Two 1x1x3 boxes with the stacking lip: one with a label inlaid in its shelf, one with a printed label insert.
+[baseplate]
+grid = [1, 1]
+magnets = "none"
+
+[[box]]
+name = "1x1x3 label inlay"
+size = [1, 1, 3]
+label = "{washer} M3"
+
+[[box]]
+name = "1x1x3 label insert"
+size = [1, 1, 3]
+label = "{nut} M3"
+label_style = "insert"

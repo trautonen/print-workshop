@@ -1,24 +1,33 @@
 # Gridfinity
 
-Baseplates for a rectangular area of any size, and boxes and labels that fit them. One config file describes a baseplate and its boxes:
+Baseplates for a rectangular area of any size or with a given number of cells, and boxes and labels that fit them. One config file describes a baseplate and its boxes:
 
 ```sh
 uv run workshop build gridfinity --config projects/gridfinity/examples/widened_cells.toml
 ```
 
-The baseplate fills the area with 42 mm cells and widens one outer column and row by the leftover space. It is split into tiles that fit the printer and lock together.
+A baseplate either fills a rectangular area or has a given number of 42 mm cells. A baseplate for an area widens one outer column and row by the leftover space. Both kinds are split into tiles that fit the printer and lock together.
 
 ## Config
+
+An option is refused when the rest of the config leaves it unused, such as `text_height` on a box without a label. This also holds when the option is set to its default value, so leave the key out. `label_shelf = false` on a box without a label is accepted and only states that the box has no shelf.
+
+One key applies to the whole config. Put it above `[baseplate]`, because TOML assigns a key below a table heading to that table:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `nozzle_diameter` | `0.4` | Diameter in mm of the nozzle that the boxes are printed with: `0.4` or `0.2`. It is one value for all boxes of the config, and it is refused when the config has no box |
 
 `[baseplate]` describes the baseplate:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `area` | required | Width in X and length in Y, in mm, of the space for the baseplate, such as the inside of a drawer or a box |
-| `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty |
-| `clearance` | `0.5` | Total amount in mm by which the baseplate is smaller than `area` in each direction. Half of it is left free on each side |
+| `area` | none | Width in X and length in Y, in mm, of the space for the baseplate, such as the inside of a drawer or a box. Exactly one of `area` and `grid` must be set |
+| `grid` | none | Columns in X and rows in Y, as whole numbers of 42 mm cells: `[3, 3]` makes a baseplate of 126 by 126 mm. Exactly one of `area` and `grid` must be set |
+| `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty. A side that you set in a direction without leftover space is refused. The key is refused with `grid` |
+| `clearance` | `0.5` | Total amount in mm by which the baseplate is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
 | `magnets` | `"none"` | `"corners"` makes magnet holes in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
-| `filament` | `"pla"` | `"pla"` or `"petg"`. PETG boxes and labels are made 0.8 % larger in X and Y, because PETG shrinks more than PLA. The baseplate tiles are not scaled. The 0.8 % is a published starting value that no print has measured yet |
+| `filament` | `"pla"` | `"pla"` or `"petg"`. It is the filament of the boxes that set none of their own, and it is refused when there is no such box. PETG boxes and labels are made 0.8 % larger in X and Y, because PETG shrinks more than PLA. The baseplate tiles are not scaled. The 0.8 % is a published starting value that no print has measured yet |
 
 Each `[[box]]` makes one box:
 
@@ -26,22 +35,22 @@ Each `[[box]]` makes one box:
 |---|---|---|
 | `size` | required | Cells in X, cells in Y, and height in units of 7 mm. The box must fit the baseplate |
 | `name` | `box 1`, `box 2`, ... | Name in the slicer |
-| `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner |
+| `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner. Needs leftover space in that direction and a side in `baseplate.widened` for it: `"left"` or `"right"` for x, `"front"` or `"back"` for y. `"both"` needs the two conditions in x and in y. A baseplate with `grid` has no leftover space |
 | `stacking_lip` | `true` | Lip that another box stands on |
 | `label` | none | Text, with symbols such as `{screw socket hex}`, `{nut}` and `{washer}` |
 | `label_shelf` | `true` with a label | Shelf at the back that carries the label |
-| `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf |
-| `label_filament` | the box's filament | Filament of a separate label |
-| `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is |
-| `text_height` | `5` | Height of the capitals in mm |
-| `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0 |
+| `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf. Needs a shelf |
+| `label_filament` | the box's filament | Filament of a separate label. Needs a label with `label_style = "insert"` |
+| `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is. The height of the box limits the depth, see [Labels](#labels). A shelf that would reach the stacking lip at the front, or the front wall without a lip, is refused. Needs a shelf |
+| `text_height` | `5` | Height of the capitals in mm, at least 3. Needs a label |
+| `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0: a whole multiple of `nozzle_diameter`, so it goes in steps of 0.4 mm or 0.2 mm |
 | `filament` | the baseplate's filament | `"pla"` or `"petg"` |
 
 A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `countersunk`, `pan`, `flange` and `hex`. Drives are `hex`, `torx`, `phillips`, `pozidriv`, `slot` and `square`. A hex head takes no drive.
 
 ## Print settings
 
-- 0.4 mm nozzle. The walls and labels are whole numbers of 0.4 mm lines.
+- 0.4 mm nozzle by default. A config whose boxes are printed with a 0.2 mm nozzle sets `nozzle_diameter = 0.2`, and a config without boxes leaves the key out. Walls are whole multiples of the nozzle diameter. Labels are whole numbers of 0.4 mm lines for both nozzles, so a label insert has the same size for both.
 - Boxes print as they stand, labels face down. Neither needs supports.
 - Give the text of a box or label its own filament for a second colour.
 - The seam is painted along the back corners of each box.
@@ -54,7 +63,15 @@ Hardware: one magnet per hole when `magnets` is `"corners"` or `"all"`. The magn
 
 ## Labels
 
-Text uses Roboto Condensed Bold, which is in `src/workshop/fonts/` with its license. `text_height` is the height of the capitals. A 1x1 box has room for 35 mm of text, about 12 characters at the default height.
+Text uses Roboto Condensed Bold, which is in `src/workshop/fonts/` with its license. `text_height` is the height of the capitals. The build refuses a character that the font cannot draw and names it. A pair of curly brackets always encloses a symbol name, so text such as `{M3}` cannot be printed in curly brackets. On a 1x1 box, a shelf has about 35 mm of room for text at the default `wall`, and a label insert has 33.8 mm.
+
+A label shelf needs a box of at least 3 height units, because a 2 unit box is too low for a shelf with printable text. At 3 units the deepest shelf is 12.2 mm for `"inlay"` and 12 mm for `"insert"`, and the underside of the shelf runs into the rounded floor.
+
+The following is about depth at the default `shelf_depth` and the default 5 mm `text_height`. On an inlay shelf, capitals, digits, accented letters, descenders, round and square brackets, single curly brackets and symbols fit, also together. A few rare characters do not, such as some capitals with two stacked accents.
+
+On a label insert, capitals, digits, common accented letters, descenders and symbols each fit on their own, and so does a single curly bracket. Round and square brackets need more depth, as do some combinations, such as a descender with an accent or a symbol. Such a label needs a smaller `text_height` or a deeper `shelf_depth`, and a deeper shelf for an insert needs a box of at least 4 height units. The build refuses any label that does not fit and says what to change.
+
+`label_shelf = true` with `label_style = "insert"` and no `label` makes a box with an empty pocket. A label that you print later fits it when you make it for a box with the same `size`, `widened` and `shelf_depth` on the same baseplate.
 
 ## Credits
 
