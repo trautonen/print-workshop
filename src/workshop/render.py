@@ -618,7 +618,7 @@ def readable_base_settings(settings_file: Path) -> dict[str, object] | None:
     return settings if isinstance(settings.get("name"), str) else None
 
 
-def config_for_base(repository: Path, base: Path, config_file: Path) -> Path:
+def config_file_for_base(repository: Path, base: Path, config_file: Path) -> Path:
     """The place in the base of a config file of the repository. A file from outside the repository is used as it is."""
     config_file = config_file.resolve()
     return base / config_file.relative_to(repository) if config_file.is_relative_to(repository) else config_file
@@ -647,7 +647,7 @@ def empty_base_reason(repository: Path, base: Path, project: Project, config_fil
                 f"it takes no config file at {ref} and takes one in the working tree, "
                 "so every part is reported as added. Compare with a ref where the project takes a config file"
             )
-        base_config_file = config_for_base(repository, base, config_file)
+        base_config_file = config_file_for_base(repository, base, config_file)
         if not base_config_file.is_file():
             return (
                 f"the config file {base_config_file.relative_to(base)} does not exist at {ref}, "
@@ -677,7 +677,7 @@ def build_base(
     """
     project_folder = project.folder.relative_to(repository)
     command = ["uv", "run", "--no-dev", "workshop", "build", project.settings.name]
-    base_config_file = None if config_file is None else config_for_base(repository, base, config_file)
+    base_config_file = None if config_file is None else config_file_for_base(repository, base, config_file)
     if base_config_file is not None:
         command += ["--config", str(base_config_file)]
     if base_printer_name is not None:
@@ -694,9 +694,9 @@ def build_base(
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
     if not (folder / f"{ASSEMBLY_NAME}.step").is_file():
-        is_outside_config = base_config_file is not None and not base_config_file.is_relative_to(base)
+        is_outside_config_file = base_config_file is not None and not base_config_file.is_relative_to(base)
         # The build starts an error about a config file with the path of the file.
-        if is_outside_config and str(base_config_file) in process.stderr:
+        if is_outside_config_file and str(base_config_file) in process.stderr:
             raise WorkshopError(
                 f"config file {base_config_file}: the build of project {project.settings.name} at {ref} does not "
                 "accept it. Compare with a newer ref, or use a config file that is in the repository both at that ref "

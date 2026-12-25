@@ -925,17 +925,17 @@ def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_adde
     assert commands == []
 
 
-@pytest.mark.parametrize("config_in_repository", [True, False])
+@pytest.mark.parametrize("config_file_in_repository", [True, False])
 def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported_as_added_with_a_notice(
     sized_demo_with_base: tuple[Path, Project, Path],
     tmp_path_factory: pytest.TempPathFactory,
     monkeypatch: pytest.MonkeyPatch,
-    config_in_repository: bool,
+    config_file_in_repository: bool,
 ):
     _, project, base = sized_demo_with_base
     settings_file = base / "projects/demo/project.toml"
     settings_file.write_text(settings_file.read_text().replace('config = "demo:Size"\n', ""))
-    folder = project.folder / "examples" if config_in_repository else tmp_path_factory.mktemp("configs")
+    folder = project.folder / "examples" if config_file_in_repository else tmp_path_factory.mktemp("configs")
     config_file = folder / "new.toml"
     config_file.write_text("width = 30\n")
     commands: list[list[str]] = []
@@ -1070,24 +1070,24 @@ def test_base_build_fails_when_it_writes_no_assembly(
         render.build_base(root, base, project, None, "main")
 
 
-@pytest.mark.parametrize("names_config", [True, False])
+@pytest.mark.parametrize("names_config_file", [True, False])
 def test_a_base_build_that_rejects_a_config_file_from_outside_the_repository_is_reported_as_such(
     sized_demo_with_base: tuple[Path, Project, Path],
     tmp_path_factory: pytest.TempPathFactory,
     monkeypatch: pytest.MonkeyPatch,
-    names_config: bool,
+    names_config_file: bool,
 ):
     root, project, base = sized_demo_with_base
     config_file = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
     config_file.write_text("width = 30\n")
-    stderr = f"{config_file}: width: it is unknown" if names_config else "the build failed"
+    stderr = f"{config_file}: width: it is unknown" if names_config_file else "the build failed"
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, stderr=stderr))
 
     with pytest.raises(WorkshopError) as raised:
         render.build_base(root, base, project, config_file, "main")
 
     first_line = str(raised.value).splitlines()[0]
-    assert ("config file" in first_line) == names_config
+    assert ("config file" in first_line) == names_config_file
     assert stderr in str(raised.value)
 
 

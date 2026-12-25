@@ -44,7 +44,7 @@ def rendered_projects(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     names: list[str] = []
 
     def render_runs(_repository: Path, runs: "Sequence[Run]", *_: object) -> list[object]:
-        names.extend(project.settings.name for project, _config in runs)
+        names.extend(project.settings.name for project, _config_file in runs)
         return []
 
     stand_in = SimpleNamespace(
