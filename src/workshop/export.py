@@ -42,8 +42,8 @@ def write_part(mesh: PartMesh, folder: Path) -> list[Path]:
     write_step(part_shapes(part), part.name, step)
     write_stl(mesh.body, stl)
     inlay_files = []
-    for label, inlay in mesh.inlays.items():
-        path = folder / f"{inlay_file_name(part.name, label)}.stl"
+    for inlay_name, inlay in mesh.inlays.items():
+        path = folder / f"{inlay_file_name(part.name, inlay_name)}.stl"
         write_stl(inlay, path)
         inlay_files.append(path)
     write_3mf(mesh, project)
@@ -60,7 +60,10 @@ def write_assembly(model: Model, folder: Path) -> Path:
 
 
 def part_shapes(part: Part) -> list[Shape]:
-    return [labelled(part.shape, part.name), *(labelled(shape, label) for label, shape in part.inlays.items())]
+    return [
+        labelled(part.shape, part.name),
+        *(labelled(shape, inlay_name) for inlay_name, shape in part.inlays.items()),
+    ]
 
 
 def labelled(shape: Shape, label: str) -> Shape:
@@ -86,9 +89,9 @@ def write_3mf(mesh: PartMesh, path: Path) -> None:
     Metadata/model_settings.config and otherwise names them after the object.
     """
     part = mesh.part
-    title = attribute(part.title or part.name)
-    bodies = [(part.body_label or part.name, mesh.body, mesh.painted)]
-    bodies += [(label, inlay, np.zeros(len(inlay.faces), dtype=bool)) for label, inlay in mesh.inlays.items()]
+    object_name = attribute(part.object_name or part.name)
+    bodies = [(part.body_name or part.name, mesh.body, mesh.painted)]
+    bodies += [(inlay_name, inlay, np.zeros(len(inlay.faces), dtype=bool)) for inlay_name, inlay in mesh.inlays.items()]
     assembly_id = len(bodies) + 1
     objects = "".join(
         object_xml(number, name, body, painted) for number, (name, body, painted) in enumerate(bodies, start=1)
@@ -98,7 +101,7 @@ def write_3mf(mesh: PartMesh, path: Path) -> None:
         f"{XML_HEADER}"
         '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
         f"<resources>{objects}"
-        f'<object id="{assembly_id}" name="{title}" type="model"><components>{components}</components></object>'
+        f'<object id="{assembly_id}" name="{object_name}" type="model"><components>{components}</components></object>'
         f'</resources><build><item objectid="{assembly_id}"/></build></model>'
     )
     names = "".join(
@@ -107,7 +110,7 @@ def write_3mf(mesh: PartMesh, path: Path) -> None:
     )
     settings = (
         f"{XML_HEADER}"
-        f'<config><object id="{assembly_id}"><metadata key="name" value="{title}"/>{names}</object></config>'
+        f'<config><object id="{assembly_id}"><metadata key="name" value="{object_name}"/>{names}</object></config>'
     )
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", CONTENT_TYPES)

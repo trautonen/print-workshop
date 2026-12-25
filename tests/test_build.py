@@ -122,7 +122,7 @@ def test_an_inlay_moves_with_its_part():
 
 
 def test_a_part_and_its_inlay_are_one_object_with_two_named_bodies(tmp_path: Path):
-    part = Part("block", Box(20, 10, 5), body_label="box (PLA)", inlays={"text (PLA)": Pos(0, 0, 3) * Box(4, 4, 1)})
+    part = Part("block", Box(20, 10, 5), body_name="box (PLA)", inlays={"text (PLA)": Pos(0, 0, 3) * Box(4, 4, 1)})
 
     write_part(mesh_part(part), tmp_path)
 
@@ -153,12 +153,12 @@ def test_painted_triangles_are_marked(tmp_path: Path):
 
 
 def test_names_are_escaped(tmp_path: Path):
-    title = 'A & "B" <C>'
+    object_name = 'A & "B" <C>'
 
-    write_part(mesh_part(Part("block", Box(20, 10, 5), title=title)), tmp_path)
+    write_part(mesh_part(Part("block", Box(20, 10, 5), object_name=object_name)), tmp_path)
 
     names = {item.get("name") for item in model_file(tmp_path / "block.3mf").findall(".//m:object", NAMESPACE)}
-    assert title in names
+    assert object_name in names
 
 
 @pytest.mark.parametrize("name", ["../x", "assembly"])
