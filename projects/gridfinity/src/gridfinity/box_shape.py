@@ -27,6 +27,7 @@ from .parameters import (
     LINE_WIDTH,
     LIP_HEIGHT,
     SHELF_BELOW_RIM,
+    SHELF_COMPARISON_DECIMALS,
     SHELF_FRONT_HEIGHT,
     SHELF_UNDERSIDE_SLOPE,
 )
@@ -109,6 +110,11 @@ class BoxShape:
         return self.length / 2 - LEDGE_INSET
 
     @property
+    def cavity_front_y(self) -> float:
+        """The inner face of the front wall."""
+        return self.wall_thickness - self.length / 2
+
+    @property
     def cavity_back_y(self) -> float:
         """The inner face of the back wall."""
         return self.length / 2 - self.wall_thickness
@@ -133,13 +139,13 @@ class BoxShape:
         A default wall is DEFAULT_WALL_THICKNESS thick. The wall thickness of the box does not change the limit.
         """
         # Rounded, so that floating-point noise does not refuse a shelf that ends exactly at the floor.
-        return round((self.shelf_front_bottom_z - FLOOR_TOP_Z) / SHELF_UNDERSIDE_SLOPE, 6)
+        return round((self.shelf_front_bottom_z - FLOOR_TOP_Z) / SHELF_UNDERSIDE_SLOPE, SHELF_COMPARISON_DECIMALS)
 
     def height_units_for_shelf(self, shelf_depth: float) -> int:
         """The lowest number of height units, from that of the box up, that allows a shelf of this depth."""
         missing_height = (shelf_depth - self.max_shelf_depth) * SHELF_UNDERSIDE_SLOPE
         # Rounded, so that floating-point noise does not add a height unit.
-        missing_units = math.ceil(round(missing_height / HEIGHT_UNIT, 6))
+        missing_units = math.ceil(round(missing_height / HEIGHT_UNIT, SHELF_COMPARISON_DECIMALS))
         return self.height_units + max(missing_units, 0)
 
     @property

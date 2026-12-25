@@ -33,6 +33,8 @@ from .parameters import (
     MAGNET_HOLE_DIAMETER,
     MIN_CAVITY_CORNER_RADIUS,
     MIN_SHELF_DEPTH_FOR_TEXT,
+    SHELF_COMPARISON_DECIMALS,
+    SHELF_DEPTH_STEPS_PER_MM,
     SHELF_UNDERSIDE_SLOPE,
 )
 from .profiles import profile_stack, rounded_slab
@@ -74,7 +76,8 @@ def check_shelf(shape: BoxShape) -> None:
             "or remove all of label, label_shelf, label_style, label_filament, shelf_depth and text_height "
             "that the box sets"
         )
-    if shape.shelf_front_y <= shape.wall_thickness - shape.length / 2:
+    # Rounded, so that floating-point noise does not accept a shelf that ends exactly at the inner face of the wall.
+    if round(shape.shelf_front_y - shape.cavity_front_y, SHELF_COMPARISON_DECIMALS) <= 0:
         raise WorkshopError(
             f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is deeper than the box. "
             "Use a smaller shelf_depth"
@@ -85,13 +88,14 @@ def check_shelf(shape: BoxShape) -> None:
             "Use a deeper shelf_depth"
         )
     # Rounded, so that floating-point noise does not accept a shelf that ends exactly at the inner face of the wall.
-    if round(shape.cavity_back_y - shape.shelf_front_y, 6) <= 0:
+    if round(shape.cavity_back_y - shape.shelf_front_y, SHELF_COMPARISON_DECIMALS) <= 0:
         raise WorkshopError(
             f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is hidden in the {shape.wall_thickness:g} mm "
             "back wall. Use a deeper shelf_depth or a thinner wall"
         )
     if shape.shelf_depth > shape.max_shelf_depth:
-        deepest = math.floor(shape.max_shelf_depth * 10) / 10  # Down, so that the named depth is accepted.
+        # Down, so that the named depth is accepted.
+        deepest = math.floor(shape.max_shelf_depth * SHELF_DEPTH_STEPS_PER_MM) / SHELF_DEPTH_STEPS_PER_MM
         raise WorkshopError(
             f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is too deep for {shape.height_units} height "
             f"units, because the limit is judged for a {DEFAULT_WALL_THICKNESS:g} mm wall, whatever wall the box has, "

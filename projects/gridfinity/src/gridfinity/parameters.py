@@ -107,6 +107,11 @@ SHELF_UNDERSIDE_ANGLE = 45.0  # Chosen. From horizontal, so it prints without su
 SHELF_UNDERSIDE_SLOPE = math.tan(math.radians(SHELF_UNDERSIDE_ANGLE))
 SHELF_BELOW_RIM = 1.2  # Chosen.
 INSERT_SHELF_BELOW_LEDGE = 0.2  # Chosen. For a shelf that holds a label insert.
+# Chosen. A number of decimals, not a length in mm. A smaller difference counts as floating-point noise when a shelf is
+# compared with its limits.
+SHELF_COMPARISON_DECIMALS = 6
+# Chosen. A count of steps per mm, not a length in mm. A message rounds the deepest shelf_depth down to such a step.
+SHELF_DEPTH_STEPS_PER_MM = 10
 # Chosen. An inlay shelf under the stacking lip needs about 7.3 mm for capitals of MIN_TEXT_HEIGHT, and a shelf for a
 # label insert needs about 8.7 mm for the same text. The one value still decides correctly for both styles: a 2 unit box
 # allows a shelf of only 5.2 mm for an inlay and 5.0 mm for an insert, and a 3 unit box allows 12.2 and 12.0 mm, so no
