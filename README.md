@@ -55,7 +55,7 @@ uv run workshop render <project> --views iso,front,right
 
 The command writes PNGs of every part and the assembly with fixed size, colours, lighting and framing. The default views are `iso`, `iso_under`, `front` and `top`. `right` and `bottom` are also available. The assembly is not rendered when parts of the project overlap.
 
-Files go in `build/<project>/renders/`, or `build/<project>/<config>/renders/` with a config file. `<config>` is the name of the config file without `.toml`. The config file is the one given to `--config` or, with `--all`, each file in the `examples/` folder of a parametric project. Each part has a `<part>.<view>.png`, the assembly has an `assembly.<view>.png`, and `renders.json` indexes the output.
+Files go in `build/<project>/renders/`, or `build/<project>/<config>/renders/` with a config file. `<config>` is the name of the config file without `.toml`. The config file is the one given to `--config` or, with `--all`, each file in the `examples/` folder of a parametric project. Each part has a `<part>.<view>.png`, the assembly has an `assembly.<view>.png`, and `renders.json` indexes the output. A run overwrites files by name and leaves the other images of earlier runs in the folder. The folder's `renders.json` lists only the images of the last run that wrote to it.
 
 ```sh
 uv run workshop render <project> --against main
@@ -116,6 +116,8 @@ lengths = [8, 12, 20]
 uv run pre-commit install          # Once, to run the checks on every commit.
 uv run pre-commit run --all-files
 ```
+
+The local checks skip the render tests when the render extra or, on Linux, EGL is missing. CI always runs them. [Renders](#renders) describes the installation.
 
 `.agent-kit/catalogue/checks.json` declares CI checks in check-only form except the gitleaks secret scan, which runs only in pre-commit and CI.
 

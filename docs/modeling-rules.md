@@ -69,7 +69,7 @@ A project whose parts depend on the size of the printer adds a parameter named `
 - `hardware` holds cards, devices and other things that are not printed. They appear in `assembly.step` for interference checks and are never exported for printing. The joint checks also test the screws, nuts and washers of joints, see [Screw joints](#screw-joints).
 - `xy_scale` enlarges a part in X and Y for filament shrinkage. `seam` paints where the seam goes. `bodies` states how many separate bodies the mesh has, if it is not one.
 - `joints` lists the screws that hold parts together, see [Screw joints](#screw-joints). `build` passes each `Joint` to the build functions of both parts it joins and lists the same objects in `joints`. The checks test the holes that the parts cut.
-- `Model`, `Part` and `Hardware` come from `workshop.model`. `workshop build` and `workshop check` do all exporting and checking.
+- `Model`, `Part` and `Hardware` come from `workshop.model`. The `workshop` commands do all exporting, checking and rendering, so project code does none of it.
 
 ## Rules
 
