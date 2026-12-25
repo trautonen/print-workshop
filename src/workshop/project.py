@@ -7,7 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 
 REPOSITORY_NAME = "print-workshop"
 SETTINGS_FILE = "project.toml"

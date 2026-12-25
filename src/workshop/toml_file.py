@@ -5,8 +5,8 @@ from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
 
-from workshop.errors import WorkshopError
-from workshop.projects import describe_validation_error
+from workshop.error import WorkshopError
+from workshop.project import describe_validation_error
 
 
 def read_file[T](repository: Path, file: Path, kind: type[T]) -> T:

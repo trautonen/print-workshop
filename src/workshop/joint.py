@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from build123d import Circle, Cone, Location, Part, Polygon, Pos, Rectangle, Rot, Vector, extrude
 from build123d.topology import Shape
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.hardware import Catalogue, Nut, Screw, Washer
 from workshop.model import Hardware
 

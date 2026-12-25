@@ -8,9 +8,9 @@ from collections.abc import Sequence
 
 from build123d.topology import Shape
 
-from workshop.joints import Joint
+from workshop.joint import Joint
 
-from .outlines import block
+from .outline import block
 from .parameters import BASE_THICKNESS
 
 

@@ -16,10 +16,10 @@ from pydantic import (
     model_validator,
 )
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.filament import Filament
-from workshop.projects import find_repository
-from workshop.toml_files import read_file
+from workshop.project import find_repository
+from workshop.toml_file import read_file
 
 SIZES_FILE = "hardware/sizes.toml"
 FITS_FILE = "hardware/fits.toml"

@@ -7,7 +7,7 @@ points up. The slider stands in its channel at SLIDER_CENTRE_X, centred in the h
 from build123d import Axis, Pos, chamfer, extrude
 from build123d.topology import Shape
 
-from .outlines import slider_outline
+from .outline import slider_outline
 from .parameters import (
     FEATURE_Y,
     FIRST_LAYER_CHAMFER,

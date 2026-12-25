@@ -11,18 +11,18 @@ from typing import TYPE_CHECKING, Annotated
 import typer
 from typer.core import TyperCommand
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.filament import Filament
 from workshop.hardware import join_sizes, load_catalogue, load_fits
 from workshop.new_project import create_project
-from workshop.projects import Project, describe_broken_project, find_projects, find_repository, get_project
+from workshop.project import Project, describe_broken_project, find_projects, find_repository, get_project
 from workshop.publish_check import NotARepositoryError, check_repository, repository_top, tracked_files
 from workshop.pull_request import ComparedRun, find_pull_request_number, write_renders_section
 
 if TYPE_CHECKING:
     from typer._click.core import Context
 
-    from workshop.checks import CheckResult
+    from workshop.check import CheckResult
     from workshop.render import PartPair, Run, RunReport
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]

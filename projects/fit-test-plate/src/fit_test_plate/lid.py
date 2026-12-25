@@ -9,9 +9,9 @@ from collections.abc import Sequence
 from build123d import Pos
 from build123d.topology import Shape
 
-from workshop.joints import Joint
+from workshop.joint import Joint
 
-from .outlines import block, engraving
+from .outline import block, engraving
 from .parameters import BACK_TEXT_Y, BASE_THICKNESS, FRONT_TEXT_Y, LID_THICKNESS, LID_TOP_Z
 
 

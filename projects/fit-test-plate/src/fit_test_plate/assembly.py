@@ -11,7 +11,7 @@ from .base import build_base
 from .config import FitTestPlateConfig
 from .gauge import build_gauge
 from .hinge import build_hinge_leaf, build_hinge_pin
-from .joints import screw_joints
+from .joint import screw_joints
 from .lid import build_lid
 from .push_pin import build_push_pin
 from .slider import build_slider

@@ -10,13 +10,13 @@ from conftest import PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, write_wide_print
 from typer.testing import CliRunner
 
 import workshop.build
-from workshop.checks import CheckResult, Level, check_part
+from workshop.check import CheckResult, Level, check_part
 from workshop.cli import app
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
-from workshop.meshes import PartMesh, mesh_part
+from workshop.mesh import PartMesh, mesh_part
 from workshop.model import Model, Part
-from workshop.printers import Nozzle, Plate, Printer
+from workshop.printer import Nozzle, Plate, Printer
 
 PRINTER = Printer(
     name="Test Printer",

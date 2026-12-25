@@ -10,7 +10,7 @@ from build123d.topology import Shape
 
 from workshop.hardware import Catalogue
 
-from .outlines import along_x, block, engraving, hinge_gap, hinge_width, push_pin_shape, slider_outline
+from .outline import along_x, block, engraving, hinge_gap, hinge_width, push_pin_shape, slider_outline
 from .parameters import (
     CUT_OVERSHOOT,
     FEATURE_Y,

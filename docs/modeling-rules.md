@@ -13,8 +13,8 @@ src/sd_card_box/
     __init__.py       empty
     parameters.py     every fixed value, with any source or reason, plus DEFAULT_, MIN_ and MAX_ limits
     config.py         Pydantic models for parametric projects only
-    outlines.py       helper shapes shared by several parts
-    joints.py         screw joints that assembly passes to the parts they join
+    outline.py        helper shapes shared by several parts
+    joint.py          screw joints that assembly passes to the parts they join
     body.py           one module per printed part
     lid.py
     latch.py          parts that only work together share a module
@@ -29,7 +29,7 @@ The loader puts each project's `src/` on `sys.path`, and `workshop check --all` 
 
 The dependency order is `parameters`, `config`, helper modules, part modules, then `assembly`. A module imports only from earlier layers. A part module may import helper modules but never another part module. Fixed values that two parts share live in `parameters.py`.
 
-`joints.py` is a helper module. Its functions take the catalogue as an argument and return `Joint` objects. They make no geometry. Within the project, the module imports only from `parameters` and `config`. Every `Joint` lives there, also when both parts share one module such as `latch.py`.
+`joint.py` is a helper module. Its functions take the catalogue as an argument and return `Joint` objects. They make no geometry. Within the project, the module imports only from `parameters` and `config`. Every `Joint` lives there, also when both parts share one module such as `latch.py`.
 
 ## Module contents
 
@@ -45,7 +45,7 @@ Contents follow this order:
 6. Helpers below their first caller.
 7. Lookup tables of functions.
 
-A 3D result is typed `Shape`, imported from `build123d.topology`. A 2D outline is typed `Sketch`. Adding sketches gives a result typed `Compound | Wire`, and cutting sketches gives a result typed `Compound`. The return type of `offset` is `Curve | Sketch | Part | Compound`. None of these operations has a return type of just `Sketch`. Before returning or extruding such a result, rebuild it from its faces with `Sketch(outline.faces())`, as Gridfinity's `profiles.as_sketch` does. This needs no cast. `Part` always means `workshop.model.Part`. Do not import build123d's `Part`, including under another name such as `Part as Solid`.
+A 3D result is typed `Shape`, imported from `build123d.topology`. A 2D outline is typed `Sketch`. Adding sketches gives a result typed `Compound | Wire`, and cutting sketches gives a result typed `Compound`. The return type of `offset` is `Curve | Sketch | Part | Compound`. None of these operations has a return type of just `Sketch`. Before returning or extruding such a result, rebuild it from its faces with `Sketch(outline.faces())`, as Gridfinity's `profile.as_sketch` does. This needs no cast. `Part` always means `workshop.model.Part`. Do not import build123d's `Part`, including under another name such as `Part as Solid`.
 
 ## What `build` returns
 
@@ -160,11 +160,11 @@ body = body - screw_holes
 
 ### Screw joints
 
-A joint is described once in `joints.py`. Its holes, its screw in the assembly and its checks all come from that description. Each part cuts its own hole. `assembly.py` passes the joint to both parts and to `Model`.
+A joint is described once in `joint.py`. Its holes, its screw in the assembly and its checks all come from that description. Each part cuts its own hole. `assembly.py` passes the joint to both parts and to `Model`.
 
 The following example shows the joint and its cuts by module in a box whose filament comes from its config. Dimensions and positions come from `parameters.py`, which has no `CATALOGUE` constant in this variant.
 
-In `joints.py`:
+In `joint.py`:
 
 ```python
 """Screw joints between the lid and body."""
@@ -172,7 +172,7 @@ In `joints.py`:
 from build123d import Location
 
 from workshop.hardware import Catalogue
-from workshop.joints import Joint, NutTrap
+from workshop.joint import Joint, NutTrap
 
 from .parameters import LID_SCREW_X, LID_TOP_Z
 
@@ -203,7 +203,7 @@ The lid's top is at LID_TOP_Z.
 from build123d import Align, Box, Pos
 from build123d.topology import Shape
 
-from workshop.joints import Joint
+from workshop.joint import Joint
 
 from .parameters import LID_LENGTH, LID_THICKNESS, LID_TOP_Z, LID_WIDTH
 
@@ -229,7 +229,7 @@ The body lies below z = 0.
 from build123d import Align, Box
 from build123d.topology import Shape
 
-from workshop.joints import Joint
+from workshop.joint import Joint
 
 from .parameters import BODY_HEIGHT, BODY_LENGTH, BODY_WIDTH
 
@@ -250,7 +250,7 @@ from workshop.model import Model, Part
 
 from .body import build_body
 from .config import SdCardBoxConfig
-from .joints import lid_left_joint
+from .joint import lid_left_joint
 from .lid import build_lid
 
 
@@ -264,7 +264,7 @@ def build(config: SdCardBoxConfig) -> Model:
     )
 ```
 
-- A project with one filament has a `CATALOGUE` constant in `parameters.py`, as in the parameter block above. A project whose filament comes from its config calls `catalogue_for` in `build` in `assembly.py`. It passes the catalogue to `joints.py` and to every part that needs a fit. Joint functions take the catalogue as an argument in both cases.
+- A project with one filament has a `CATALOGUE` constant in `parameters.py`, as in the parameter block above. A project whose filament comes from its config calls `catalogue_for` in `build` in `assembly.py`. It passes the catalogue to `joint.py` and to every part that needs a fit. Joint functions take the catalogue as an argument in both cases.
 - Without `nut_trap`, the screw cuts its thread into a pilot hole. Only wood screws can do that.
 - `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that cannot be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic round a hole or nut, a head or nut with no plastic to rest on, and a head that a screwdriver cannot reach. They also report hardware that runs into other hardware.
 - Set `tip_may_show=True` when the tip may come out, for example with a nut that is pushed in along the screw.

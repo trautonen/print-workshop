@@ -10,10 +10,10 @@ import numpy as np
 from build123d.topology import Shape
 from numpy.typing import NDArray
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 
 if TYPE_CHECKING:
-    from workshop.joints import Joint
+    from workshop.joint import Joint
 
 ASSEMBLY_NAME = "assembly"
 

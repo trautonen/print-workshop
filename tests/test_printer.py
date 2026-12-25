@@ -4,12 +4,12 @@ import pytest
 from build123d import Box
 from typer.testing import CliRunner
 
-from workshop.checks import Level, check_part
+from workshop.check import Level, check_part
 from workshop.cli import app
-from workshop.errors import WorkshopError
-from workshop.meshes import mesh_part
+from workshop.error import WorkshopError
+from workshop.mesh import mesh_part
 from workshop.model import Part
-from workshop.printers import load_printer, printer_for
+from workshop.printer import load_printer, printer_for
 
 REPOSITORY = Path(__file__).parents[1]
 SMALL_PRINTER = """\

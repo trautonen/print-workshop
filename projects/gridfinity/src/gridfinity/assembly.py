@@ -11,12 +11,12 @@ from build123d import Pos
 
 from workshop.filament import Filament
 from workshop.model import Model, Part
-from workshop.printers import Printer
+from workshop.printer import Printer
 
 from .baseplate import build_tile, check_baseplate, plate_tiles
 from .box import build_box, check_box
 from .box_shape import BoxShape
-from .cells import Baseplate, check_widened
+from .cell import Baseplate, check_widened
 from .config import GridfinityConfig, Magnets
 from .label_insert import build_label
 from .parameters import EXTRA_SHRINKAGE_PERCENT

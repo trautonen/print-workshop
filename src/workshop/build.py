@@ -9,14 +9,14 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
-from workshop.checks import CheckResult, check_part
-from workshop.errors import WorkshopError
+from workshop.check import CheckResult, check_part
+from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
-from workshop.joint_checks import check_joints
-from workshop.meshes import mesh_part
+from workshop.joint_check import check_joints
+from workshop.mesh import mesh_part
 from workshop.model import Model
-from workshop.printers import Printer, printer_for
-from workshop.projects import Project, describe_validation_error
+from workshop.printer import Printer, printer_for
+from workshop.project import Project, describe_validation_error
 
 BUILD_FOLDER = "build"
 

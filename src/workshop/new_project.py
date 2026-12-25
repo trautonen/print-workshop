@@ -7,8 +7,8 @@ from importlib.resources import files
 from pathlib import Path
 from string import Template
 
-from workshop.errors import WorkshopError
-from workshop.projects import PRIVATE_FOLDER, PROJECT_NAME_PATTERN, PUBLIC_FOLDER, SETTINGS_FILE
+from workshop.error import WorkshopError
+from workshop.project import PRIVATE_FOLDER, PROJECT_NAME_PATTERN, PUBLIC_FOLDER, SETTINGS_FILE
 
 TEMPLATE_FILES = {
     SETTINGS_FILE: "project.toml.template",

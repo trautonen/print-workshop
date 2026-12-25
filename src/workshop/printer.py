@@ -13,8 +13,8 @@ from pydantic import (
     model_validator,
 )
 
-from workshop.errors import WorkshopError
-from workshop.toml_files import read_file
+from workshop.error import WorkshopError
+from workshop.toml_file import read_file
 
 PRINTERS_FOLDER = "printers"
 LOCAL_SETTINGS_FILE = "settings.local.toml"

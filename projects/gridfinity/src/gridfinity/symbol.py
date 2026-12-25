@@ -12,10 +12,10 @@ from collections.abc import Callable
 
 from build123d import Align, Circle, Ellipse, Polygon, Pos, Rectangle, RectangleRounded, RegularPolygon, Rot, Sketch
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 
 from .parameters import SYMBOL_HEX_FACE_GAP, SYMBOL_SHANK_OVERLAP
-from .profiles import as_sketch
+from .profile import as_sketch
 
 HEAD_WIDTH_RATIO = 0.85  # Of the symbol's height.
 SHANK_WIDTH_RATIO = 0.5  # Of the head's width.

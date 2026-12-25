@@ -11,10 +11,10 @@ from functools import cache
 from build123d import Align, Box, Cylinder, Polygon, Pos, Rectangle, Rot, Sketch, extrude, offset
 from build123d.topology import Shape
 
-from workshop.errors import WorkshopError
-from workshop.printers import Printer
+from workshop.error import WorkshopError
+from workshop.printer import Printer
 
-from .cells import Baseplate, Cell, Grid
+from .cell import Baseplate, Cell, Grid
 from .config import Magnets
 from .parameters import (
     BASE_HEIGHT,
@@ -39,7 +39,7 @@ from .parameters import (
     SOCKET_DEPTH,
     SOCKET_PROFILE,
 )
-from .profiles import as_sketch, profile_stack, rounded_slab
+from .profile import as_sketch, profile_stack, rounded_slab
 
 RIGHT = Rot(0, 0, 0)  # Directions in which a connector points.
 BACK = Rot(0, 0, 90)

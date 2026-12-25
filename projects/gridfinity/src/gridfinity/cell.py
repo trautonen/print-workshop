@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from itertools import accumulate, product
 from typing import Self
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 
 from .config import BaseplateConfig, GridfinityConfig, Magnets, WidenedCells
 from .parameters import (

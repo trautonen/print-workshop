@@ -10,9 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from typer.testing import CliRunner
 
 from workshop.cli import app
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.filament import Filament
-from workshop.projects import describe_validation_error, find_projects, find_repository
+from workshop.project import describe_validation_error, find_projects, find_repository
 
 SETTINGS = """\
 name = "{name}"
