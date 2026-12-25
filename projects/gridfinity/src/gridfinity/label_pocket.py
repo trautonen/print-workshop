@@ -61,7 +61,8 @@ def pocket_rib(shape: BoxShape, wall_y: float, *, inward: int) -> Shape:
 
 def finger_notch(shape: BoxShape) -> Shape:
     """The notch that cuts through the shelf's front and the front rib."""
-    front_y = shape.shelf_front_y - CUT_OVERSHOOT
+    # No further forward than the opening, so that the notch cuts neither the front wall nor the lip.
+    front_y = max(shape.shelf_front_y - CUT_OVERSHOOT, shape.opening_front_y)
     back_y = shape.label_front_y - LABEL_CLEARANCE_PER_SIDE + RIB_REACH + NOTCH_BEHIND_RIB
     height = LABEL_THICKNESS + CUT_OVERSHOOT
     notch = Box(NOTCH_WIDTH, back_y - front_y, height, align=(Align.CENTER, Align.MIN, Align.MIN))

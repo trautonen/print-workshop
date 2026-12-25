@@ -44,7 +44,8 @@ def check_box(shape: BoxShape, plate: Grid) -> None:
     """Stops with a message when the box, its label shelf or its label is refused.
 
     A box is refused when it does not fit the baseplate or is too low for its floor. A label shelf is refused when it
-    cannot be made or is hidden in the back wall. A label is refused when it cannot be drawn or does not fit.
+    cannot be made or is hidden in the back wall, and when its front reaches the front edge of the opening at the top of
+    the box, under the lip or at the front wall. A label is refused when it cannot be drawn or does not fit.
     """
     if not shape.grid.fits_on(plate):
         raise WorkshopError(
@@ -69,6 +70,13 @@ def check_box(shape: BoxShape, plate: Grid) -> None:
 
 
 def check_shelf(shape: BoxShape) -> None:
+    """Stops with a message when the label shelf is refused.
+
+    A shelf is refused when the box is too low for a shelf deep enough for printable text. It is refused when its front
+    reaches the front edge of the opening at the top of the box, which leaves no opening in front of it. It is refused
+    when it has no room for a label insert or is hidden in the back wall. It is also refused when it is too deep for the
+    height of the box.
+    """
     if shape.max_shelf_depth < MIN_SHELF_DEPTH_FOR_TEXT:
         raise WorkshopError(
             f"box {shape.number}: no label shelf with printable text fits {shape.height_units} height units. "
@@ -76,11 +84,18 @@ def check_shelf(shape: BoxShape) -> None:
             "or remove all of label, label_shelf, label_style, label_filament, shelf_depth and text_height "
             "that the box sets"
         )
-    # Rounded, so that floating-point noise does not accept a shelf that ends exactly at the inner face of the wall.
-    if round(shape.shelf_front_y - shape.cavity_front_y, SHELF_COMPARISON_DECIMALS) <= 0:
+    # Down, so that a message names a depth that the height accepts.
+    deepest_for_height = math.floor(shape.max_shelf_depth * SHELF_DEPTH_STEPS_PER_MM) / SHELF_DEPTH_STEPS_PER_MM
+    # A shelf is refused when its front reaches the front edge of the opening, under the lip or at the front wall.
+    # Rounded, so that floating-point noise does not accept a shelf that ends exactly there.
+    if round(shape.front_shelf_depth_limit - shape.shelf_depth, SHELF_COMPARISON_DECIMALS) <= 0:
+        limit_steps = round(shape.front_shelf_depth_limit * SHELF_DEPTH_STEPS_PER_MM, SHELF_COMPARISON_DECIMALS)
+        # The last step below the limit, because a shelf that ends at the limit is refused.
+        below_limit = (math.ceil(limit_steps) - 1) / SHELF_DEPTH_STEPS_PER_MM
+        # The height of the box is checked after this, so the named depth has to respect it too.
         raise WorkshopError(
-            f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is deeper than the box. "
-            "Use a smaller shelf_depth"
+            f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf leaves no opening at the front of the box. "
+            f"Use a shelf_depth of at most {min(below_limit, deepest_for_height):g} mm"
         )
     if shape.holds_insert and shape.label_length <= 2 * LABEL_CORNER_RADIUS:
         raise WorkshopError(
@@ -94,13 +109,11 @@ def check_shelf(shape: BoxShape) -> None:
             "back wall. Use a deeper shelf_depth or a thinner wall"
         )
     if shape.shelf_depth > shape.max_shelf_depth:
-        # Down, so that the named depth is accepted.
-        deepest = math.floor(shape.max_shelf_depth * SHELF_DEPTH_STEPS_PER_MM) / SHELF_DEPTH_STEPS_PER_MM
         raise WorkshopError(
             f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is too deep for {shape.height_units} height "
             f"units, because the limit is judged for a {DEFAULT_WALL_THICKNESS:g} mm wall, whatever wall the box has, "
             "and there the underside would end below the top of the floor. Use a shelf_depth of at most "
-            f"{deepest:g} mm, or at least {shape.height_units_for_shelf(shape.shelf_depth)} height units"
+            f"{deepest_for_height:g} mm, or at least {shape.height_units_for_shelf(shape.shelf_depth)} height units"
         )
 
 

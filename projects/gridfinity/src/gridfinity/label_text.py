@@ -137,6 +137,7 @@ def check_characters(shape: BoxShape, label: str) -> None:
 
 
 def check_text(shape: BoxShape, label: str, line: TextLine, area: TextArea) -> None:
+    """Stops with a message when the label is too wide for the text area, or needs more depth than the area has."""
     width = line.outline.bounding_box().size.X
     if width > area.text_width:
         raise WorkshopError(

@@ -110,9 +110,13 @@ class BoxShape:
         return self.length / 2 - LEDGE_INSET
 
     @property
-    def cavity_front_y(self) -> float:
-        """The inner face of the front wall."""
-        return self.wall_thickness - self.length / 2
+    def opening_front_y(self) -> float:
+        """The front edge of the opening at the top of the box.
+
+        That is LEDGE_INSET behind the outer front face with a stacking lip, and wall_thickness behind it without one.
+        """
+        inset = LEDGE_INSET if self.has_lip else self.wall_thickness
+        return inset - self.length / 2
 
     @property
     def cavity_back_y(self) -> float:
@@ -140,6 +144,14 @@ class BoxShape:
         """
         # Rounded, so that floating-point noise does not refuse a shelf that ends exactly at the floor.
         return round((self.shelf_front_bottom_z - FLOOR_TOP_Z) / SHELF_UNDERSIDE_SLOPE, SHELF_COMPARISON_DECIMALS)
+
+    @property
+    def front_shelf_depth_limit(self) -> float:
+        """The shelf_depth at which a shelf reaches the front edge of the opening.
+
+        A shelf of exactly this depth is already refused, unlike one of max_shelf_depth.
+        """
+        return self.length / 2 - DEFAULT_WALL_THICKNESS - self.opening_front_y
 
     def height_units_for_shelf(self, shelf_depth: float) -> int:
         """The lowest number of height units, from that of the box up, that allows a shelf of this depth."""

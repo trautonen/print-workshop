@@ -40,7 +40,7 @@ Each `[[box]]` makes one box:
 | `label_shelf` | `true` with a label | Shelf at the back that carries the label |
 | `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf. Needs a shelf |
 | `label_filament` | the box's filament | Filament of a separate label. Needs a label with `label_style = "insert"` |
-| `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is. The height of the box limits the depth, see [Labels](#labels). Needs a shelf |
+| `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is. The height of the box limits the depth, see [Labels](#labels). A shelf that would reach the stacking lip at the front, or the front wall without a lip, is refused. Needs a shelf |
 | `text_height` | `5` | Height of the capitals in mm, at least 3. Needs a label |
 | `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0: a whole multiple of `nozzle_diameter`, so it goes in steps of 0.4 mm or 0.2 mm |
 | `filament` | the baseplate's filament | `"pla"` or `"petg"` |
