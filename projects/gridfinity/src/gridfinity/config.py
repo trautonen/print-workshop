@@ -14,6 +14,7 @@ from .parameters import (
     DEFAULT_SHELF_DEPTH,
     DEFAULT_TEXT_HEIGHT,
     DEFAULT_WALL_THICKNESS,
+    LINE_WIDTH,
     MAX_WALL_THICKNESS,
     MIN_TEXT_HEIGHT,
     MIN_WALL_THICKNESS,
@@ -69,7 +70,9 @@ class BoxConfig(BaseModel):
     label_filament: Filament | None = None
     shelf_depth: PositiveFloat = DEFAULT_SHELF_DEPTH
     text_height: float = Field(default=DEFAULT_TEXT_HEIGHT, ge=MIN_TEXT_HEIGHT)
-    wall: float = Field(default=DEFAULT_WALL_THICKNESS, ge=MIN_WALL_THICKNESS, le=MAX_WALL_THICKNESS)
+    wall: float = Field(
+        default=DEFAULT_WALL_THICKNESS, ge=MIN_WALL_THICKNESS, le=MAX_WALL_THICKNESS, multiple_of=LINE_WIDTH
+    )
     filament: Filament | None = None
 
     @model_validator(mode="after")

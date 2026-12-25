@@ -34,7 +34,7 @@ Each `[[box]]` makes one box:
 | `label_filament` | the box's filament | Filament of a separate label |
 | `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is. The height of the box limits the depth, see [Labels](#labels) |
 | `text_height` | `5` | Height of the capitals in mm, at least 3 |
-| `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0 |
+| `wall` | `1.2` | Thickness of the box walls in mm: a whole number of 0.4 mm lines from 0.8 to 2.0 |
 | `filament` | the baseplate's filament | `"pla"` or `"petg"` |
 
 A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `countersunk`, `pan`, `flange` and `hex`. Drives are `hex`, `torx`, `phillips`, `pozidriv`, `slot` and `square`. A hex head takes no drive.
