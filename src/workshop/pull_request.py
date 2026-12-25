@@ -59,7 +59,12 @@ def write_renders_section(repository: Path, number: int, runs: Sequence[Compared
     attachments = [argument for image in images for argument in ("--attach", image.as_posix())]
     run_gh(
         repository,
-        ["pr", "edit", str(number), "--body-file", "-", *attachments],
+        "pr",
+        "edit",
+        str(number),
+        "--body-file",
+        "-",
+        *attachments,
         advice=FIX_CAUSE_ADVICE,
         standard_input=body,
     )
@@ -120,7 +125,7 @@ def headings(body: str) -> Iterator[tuple[int, int, str]]:
 def check_gh(repository: Path) -> None:
     """Checks that gh is installed, can attach files and is logged in."""
     minimum = ".".join(map(str, MIN_GH_VERSION))
-    output = run_gh(repository, ["--version"], advice=FIX_CAUSE_ADVICE)
+    output = run_gh(repository, "--version", advice=FIX_CAUSE_ADVICE)
     version = re.search(r"\bgh version (\d+)\.(\d+)\.(\d+)", output)
     if version is None:
         raise WorkshopError(f"command gh: its version cannot be read. Install version {minimum} or later")
@@ -129,16 +134,14 @@ def check_gh(repository: Path) -> None:
             f"command gh: version {'.'.join(version.groups())} cannot attach files to a pull request. "
             f"Install version {minimum} or later"
         )
-    run_gh(repository, ["auth", "status", "--active"], advice="Log in with gh auth login and run the command again")
+    run_gh(repository, "auth", "status", "--active", advice="Log in with gh auth login and run the command again")
 
 
 def view_pull_request(repository: Path, number: int | None) -> PullRequest:
     """The open pull request with the number, or the one of the current branch, when its body can take the section."""
     selection = [] if number is None else [str(number)]
     output = run_gh(
-        repository,
-        ["pr", "view", *selection, "--json", "number,body,state"],
-        advice=OPEN_PULL_REQUEST_ADVICE,
+        repository, "pr", "view", *selection, "--json", "number,body,state", advice=OPEN_PULL_REQUEST_ADVICE
     )
     fields = json.loads(output)
     if fields["state"] != "OPEN":
@@ -154,7 +157,7 @@ def view_pull_request(repository: Path, number: int | None) -> PullRequest:
     return PullRequest(fields["number"], fields["body"])
 
 
-def run_gh(repository: Path, arguments: Sequence[str], *, advice: str, standard_input: str | None = None) -> str:
+def run_gh(repository: Path, *arguments: str, advice: str, standard_input: str | None = None) -> str:
     """Runs gh in the repository, where it finds the remote and its token, and returns its standard output.
 
     The error for a failure gives the `advice`, followed by what gh wrote to its standard error.
