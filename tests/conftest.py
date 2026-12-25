@@ -38,7 +38,7 @@ entry = "demo:build"
 PRINTER_SIZED_BLOCK = """\
 from build123d import Box
 from workshop.model import Model, Part
-from workshop.printers import Printer
+from workshop.printer import Printer
 
 def build(printer: Printer) -> Model:
     return Model(parts=[Part("block", Box(printer.plate.width, 10, 5))])

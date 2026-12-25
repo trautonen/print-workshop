@@ -9,7 +9,7 @@ from conftest import AddDemo, import_render
 from typer.testing import CliRunner
 
 from workshop.cli import app
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 
 BLOCK = """\
 from build123d import Box

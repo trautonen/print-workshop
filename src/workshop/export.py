@@ -12,8 +12,8 @@ from build123d import Compound, export_step
 from build123d.topology import Shape
 from numpy.typing import NDArray
 
-from workshop.errors import WorkshopError
-from workshop.meshes import PartMesh
+from workshop.error import WorkshopError
+from workshop.mesh import PartMesh
 from workshop.model import ASSEMBLY_NAME, Model, Part, inlay_file_name
 
 XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n'

@@ -21,7 +21,7 @@ from .parameters import (
     TAB_KEEP_OUT,
     TAB_WIDTH,
 )
-from .profiles import as_sketch
+from .profile import as_sketch
 
 
 def build_label(shape: BoxShape, label: str) -> tuple[Shape, Shape]:

@@ -14,8 +14,8 @@ from build123d.topology import Shape
 from OCP.Font import Font_FTFont, Font_FTFontParams  # pyright: ignore[reportAttributeAccessIssue]
 from OCP.TCollection import TCollection_AsciiString  # pyright: ignore[reportAttributeAccessIssue]
 
-from workshop.errors import WorkshopError
-from workshop.fonts import CAP_HEIGHT_RATIO, FONT_PATH
+from workshop.error import WorkshopError
+from workshop.font import CAP_HEIGHT_RATIO, FONT_PATH
 
 from .box_shape import BoxShape
 from .parameters import (
@@ -28,8 +28,8 @@ from .parameters import (
     TEXT_DEPTH,
     TEXT_MARGIN,
 )
-from .profiles import as_sketch
-from .symbols import symbol
+from .profile import as_sketch
+from .symbol import symbol
 
 SYMBOL_NAME_PATTERN = re.compile(r"(\{[^}]*\})")
 

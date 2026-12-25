@@ -10,7 +10,7 @@ from typing import Self
 
 from workshop.filament import Filament
 
-from .cells import Baseplate, Cell, Grid
+from .cell import Baseplate, Cell, Grid
 from .config import BoxConfig, LabelStyle
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,

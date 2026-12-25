@@ -5,7 +5,7 @@ import pytest
 from typer.testing import CliRunner
 
 from workshop.cli import app
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.filament import Filament
 from workshop.hardware import catalogue_for, load_catalogue
 

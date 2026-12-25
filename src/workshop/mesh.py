@@ -14,7 +14,7 @@ from numpy.typing import NDArray
 from OCP.BRepMesh import BRepMesh_IncrementalMesh  # pyright: ignore[reportAttributeAccessIssue]
 from OCP.StlAPI import StlAPI_Writer  # pyright: ignore[reportAttributeAccessIssue]
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.model import Part
 
 TOLERANCE = 0.001

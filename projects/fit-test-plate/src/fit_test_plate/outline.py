@@ -7,7 +7,7 @@ points up. Each function says where its shape sits.
 from build123d import Plane, Pos, RectangleRounded, Sketch, Text, extrude, loft
 from build123d.topology import Shape
 
-from workshop.fonts import CAP_HEIGHT_RATIO, FONT_PATH
+from workshop.font import CAP_HEIGHT_RATIO, FONT_PATH
 from workshop.hardware import Catalogue
 
 from .parameters import (

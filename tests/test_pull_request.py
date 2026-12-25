@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 
 from workshop import pull_request
 from workshop.cli import app
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.pull_request import (
     ComparedRun,
     find_pull_request_number,

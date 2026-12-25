@@ -7,7 +7,7 @@ points up. The pin stands in its hole at PIN_CENTRE_X, with the underside of its
 from build123d import Axis, Pos, RectangleRounded, chamfer, extrude
 from build123d.topology import Shape
 
-from .outlines import push_pin_shape
+from .outline import push_pin_shape
 from .parameters import (
     FEATURE_Y,
     FIRST_LAYER_CHAMFER,

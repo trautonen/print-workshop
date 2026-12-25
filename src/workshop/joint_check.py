@@ -6,8 +6,8 @@ from collections.abc import Iterator
 from build123d import Location, Pos, Solid
 from build123d.topology import Shape
 
-from workshop.checks import CheckResult, Level
-from workshop.joints import CUT_OVERSHOOT, END_GAP, Joint, cylinder
+from workshop.check import CheckResult, Level
+from workshop.joint import CUT_OVERSHOOT, END_GAP, Joint, cylinder
 from workshop.model import Hardware, Model
 
 SCREWDRIVER_LENGTH = 50.0

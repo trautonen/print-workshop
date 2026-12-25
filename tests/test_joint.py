@@ -9,11 +9,11 @@ from conftest import AddDemo
 from typer.testing import CliRunner
 
 from workshop.cli import app
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.filament import Filament
 from workshop.hardware import Catalogue, load_catalogue
-from workshop.joint_checks import check_joints
-from workshop.joints import Joint, NutTrap
+from workshop.joint import Joint, NutTrap
+from workshop.joint_check import check_joints
 from workshop.model import Hardware, Model, Part
 
 SIZES = """\
@@ -73,7 +73,7 @@ from build123d import Box, Location, Pos
 
 from workshop.filament import Filament
 from workshop.hardware import catalogue_for
-from workshop.joints import Joint, NutTrap
+from workshop.joint import Joint, NutTrap
 from workshop.model import Model, Part
 
 HARDWARE = catalogue_for(__file__, Filament.PLA)

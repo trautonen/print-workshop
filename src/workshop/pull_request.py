@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 from markdown_it import MarkdownIt
 
-from workshop.errors import FIX_CAUSE_ADVICE, WorkshopError
+from workshop.error import FIX_CAUSE_ADVICE, WorkshopError
 
 SECTION_TITLE = "Renders"
 MIN_GH_VERSION = (2, 99, 0)  # The first version with `gh pr edit --attach`.

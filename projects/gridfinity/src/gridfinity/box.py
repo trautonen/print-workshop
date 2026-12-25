@@ -8,10 +8,10 @@ import math
 from build123d import Align, Axis, Cylinder, Plane, Polygon, Pos, extrude, fillet
 from build123d.topology import Shape
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 
 from .box_shape import BoxShape
-from .cells import Cell, Grid, Point
+from .cell import Cell, Grid, Point
 from .config import Magnets
 from .label_pocket import finger_notch, label_pocket, pocket_ribs
 from .label_text import label_text
@@ -37,7 +37,7 @@ from .parameters import (
     SHELF_DEPTH_STEPS_PER_MM,
     SHELF_UNDERSIDE_SLOPE,
 )
-from .profiles import profile_stack, rounded_slab
+from .profile import profile_stack, rounded_slab
 
 
 def check_box(shape: BoxShape, plate: Grid) -> None:

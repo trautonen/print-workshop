@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 
 from PIL import ExifTags, Image, UnidentifiedImageError
 
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
 READABLE_PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}

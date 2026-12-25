@@ -6,8 +6,8 @@ from typing import Literal
 
 import numpy as np
 
-from workshop.meshes import PartMesh
-from workshop.printers import Printer
+from workshop.mesh import PartMesh
+from workshop.printer import Printer
 
 ROUNDING = 0.001  # In mm, so that a part of exactly the printer's size fits.
 

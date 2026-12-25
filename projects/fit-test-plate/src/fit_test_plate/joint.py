@@ -3,7 +3,7 @@
 from build123d import Location
 
 from workshop.hardware import Catalogue
-from workshop.joints import Joint, NutTrap
+from workshop.joint import Joint, NutTrap
 
 from .parameters import LID_TOP_Z, NUT_SEAT, SCREW_SPACING
 

@@ -31,14 +31,14 @@ from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFont
 
 from workshop.build import build_model, output_folder
-from workshop.errors import FIX_CAUSE_ADVICE, WorkshopError
+from workshop.error import FIX_CAUSE_ADVICE, WorkshopError
 from workshop.export import part_shapes, write_assembly, write_step
-from workshop.fonts import FONT_PATH
-from workshop.joint_checks import MAX_SHARED_VOLUME, shared_volume
-from workshop.meshes import mesh_shape
+from workshop.font import FONT_PATH
+from workshop.joint_check import MAX_SHARED_VOLUME, shared_volume
+from workshop.mesh import mesh_shape
 from workshop.model import ASSEMBLY_NAME, Model
-from workshop.printers import LOCAL_SETTINGS_FILE, PRINTERS_FOLDER, printer_for, printer_names
-from workshop.projects import SETTINGS_FILE, Project
+from workshop.printer import LOCAL_SETTINGS_FILE, PRINTERS_FOLDER, printer_for, printer_names
+from workshop.project import SETTINGS_FILE, Project
 
 try:
     # The render extra is optional, so a plain `uv sync` has no pyvista to resolve. The handler below reports it.

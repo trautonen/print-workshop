@@ -22,10 +22,10 @@ from typer.testing import CliRunner
 from workshop import export, pull_request
 from workshop.build import output_folder
 from workshop.cli import app
-from workshop.errors import WorkshopError
+from workshop.error import WorkshopError
 from workshop.model import Hardware, Model, Part
-from workshop.printers import Printer, printer_for
-from workshop.projects import Project, get_project
+from workshop.printer import Printer, printer_for
+from workshop.project import Project, get_project
 
 if TYPE_CHECKING:
     import numpy as np

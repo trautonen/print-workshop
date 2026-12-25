@@ -11,7 +11,7 @@ from build123d.topology import Shape
 
 from workshop.hardware import Catalogue
 
-from .outlines import along_x, hinge_width
+from .outline import along_x, hinge_width
 from .parameters import (
     CUT_OVERSHOOT,
     FEATURE_Y,
