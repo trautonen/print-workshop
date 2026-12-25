@@ -126,8 +126,7 @@ class Scene:
 
     @property
     def bounds(self) -> Bounds:
-        boxes = np.array([body.mesh.bounds for body in self.bodies], dtype=np.float64)
-        return np.vstack([boxes[:, 0].min(axis=0), boxes[:, 1].max(axis=0)])
+        return enclosing_bounds([body.mesh.bounds for body in self.bodies])
 
 
 @dataclass(frozen=True)
@@ -237,8 +236,10 @@ def boxes_overlap(first: Bounds, second: Bounds) -> bool:
     return bool(np.all(first[0] < second[1]) and np.all(second[0] < first[1]))
 
 
-def union(first: Bounds, second: Bounds) -> Bounds:
-    return np.array([np.minimum(first[0], second[0]), np.maximum(first[1], second[1])])
+def enclosing_bounds(boxes: Sequence[Bounds]) -> Bounds:
+    """The smallest box that encloses all the boxes."""
+    corners = np.array(boxes, dtype=np.float64)
+    return np.vstack([corners[:, 0].min(axis=0), corners[:, 1].max(axis=0)])
 
 
 def load_scenes(folder: Path) -> Scenes:
@@ -374,7 +375,7 @@ def frame_camera(camera: pv.Camera, view: View, bounds: Bounds) -> None:
     right = np.cross(forward, view.up)
     right /= np.linalg.norm(right)
     up = np.cross(right, forward)
-    corners = np.array(list(itertools.product(*zip(bounds[0], bounds[1], strict=True)))) - centre
+    corners = trimesh.bounds.corners(bounds) - centre
     half_width = np.abs(corners @ right).max()
     half_height = np.abs(corners @ up).max()
     aspect = IMAGE_SIZE[0] / IMAGE_SIZE[1]
@@ -498,7 +499,7 @@ def compare_scene(
     if have_equal_bodies(base, head, cached_fill_same_space):
         return Comparison(name, Status.UNCHANGED, None), None
     # Both sides get the same frame, so that a part that only got shorter shows the change.
-    bounds = union(base.bounds, head.bounds)
+    bounds = enclosing_bounds([base.bounds, head.bounds])
     base_renders = render_scene(base, views, bounds)
     framed_head = head_renders if np.array_equal(bounds, head.bounds) else render_scene(head, views, bounds)
     if all(base_renders[view] == framed_head[view] for view in views):
