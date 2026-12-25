@@ -18,7 +18,7 @@ The baseplate fills the area with 42 mm cells and widens one outer column and ro
 | `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty. A side that you set in a direction without leftover space is refused |
 | `clearance` | `0.5` | Total amount in mm by which the baseplate is smaller than `area` in each direction. Half of it is left free on each side |
 | `magnets` | `"none"` | `"corners"` makes magnet holes in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
-| `filament` | `"pla"` | `"pla"` or `"petg"`. PETG boxes and labels are made 0.8 % larger in X and Y, because PETG shrinks more than PLA. The baseplate tiles are not scaled. The 0.8 % is a published starting value that no print has measured yet |
+| `filament` | `"pla"` | `"pla"` or `"petg"`. It is the filament of the boxes that set none of their own, and it is refused when there is no such box. PETG boxes and labels are made 0.8 % larger in X and Y, because PETG shrinks more than PLA. The baseplate tiles are not scaled. The 0.8 % is a published starting value that no print has measured yet |
 
 Each `[[box]]` makes one box:
 

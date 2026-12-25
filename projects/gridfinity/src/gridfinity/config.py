@@ -90,6 +90,16 @@ class GridfinityConfig(BaseModel):
     box: tuple[BoxConfig, ...] = ()
 
     @model_validator(mode="after")
+    def check_baseplate_filament(self) -> Self:
+        is_used = any(box.filament is None for box in self.box)
+        if "filament" in self.baseplate.model_fields_set and not is_used:
+            raise ValueError(
+                "baseplate: filament has no effect because no box uses it. "
+                "Remove baseplate.filament or have a box that leaves filament out"
+            )
+        return self
+
+    @model_validator(mode="after")
     def check_box_widened(self) -> Self:
         sides = self.baseplate.widened
         for number, box in enumerate(self.box, start=1):
