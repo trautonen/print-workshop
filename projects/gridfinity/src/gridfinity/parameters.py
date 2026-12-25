@@ -6,7 +6,6 @@ from workshop.filament import Filament
 
 type Profile = list[tuple[float, float]]  # Each point is (z, inset from the outer face), from the bottom up.
 
-LINE_WIDTH = 0.4  # Of a 0.4 mm nozzle.
 CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
 
 # Percent that a part shrinks in X and Y more than PLA, which the clearances are set for.
@@ -89,8 +88,11 @@ CONNECTOR_HEIGHT = CONNECTOR_SLOT_HEIGHT - CONNECTOR_TOP_GAP
 CONNECTOR_CLEARANCE_PER_SIDE = 0.15  # GridFlock's default, so not a named fit.
 
 # Box.
-DEFAULT_WALL_THICKNESS = 1.2  # Three lines.
-MIN_WALL_THICKNESS = 0.8  # Two lines.
+FINE_NOZZLE_DIAMETER = 0.2
+STANDARD_NOZZLE_DIAMETER = 0.4
+DEFAULT_NOZZLE_DIAMETER = STANDARD_NOZZLE_DIAMETER
+DEFAULT_WALL_THICKNESS = 1.2  # Three lines of a 0.4 mm nozzle.
+MIN_WALL_THICKNESS = 0.8  # Two lines of a 0.4 mm nozzle.
 MAX_WALL_THICKNESS = 2.0
 FLOOR_TOP_Z = 6.0
 FLOOR_FILLET_RADIUS = 3.5
@@ -129,7 +131,10 @@ LABEL_CORNER_RADIUS = 1.0
 LABEL_CLEARANCE_PER_SIDE = 0.12
 LABEL_FRONT_WALL_THICKNESS = 1.2  # Of the shelf, in front of the pocket.
 LABEL_SIDE_WALL_THICKNESS = 1.5
-TAB_WIDTH = 19 * LINE_WIDTH  # Nineteen lines.
+# Does not follow nozzle_diameter, so that a label insert has the same size for both nozzles and fits any box of its
+# size. Lines of 0.4 mm are also whole lines of a 0.2 mm nozzle.
+LABEL_LINE_WIDTH = 0.4
+TAB_WIDTH = 19 * LABEL_LINE_WIDTH
 # Not a named fit, because the snap-in label's tab needs its own clearance. Its test print is
 # examples/test_label_insert.toml.
 TAB_CLEARANCE_PER_SIDE = 0.18
@@ -153,7 +158,8 @@ DEFAULT_TEXT_HEIGHT = 5.0
 MIN_TEXT_HEIGHT = 3.0
 TEXT_DEPTH = 0.6  # Three layers of 0.2 mm.
 SHELF_TEXT_SIDE_MARGIN = 2.0  # From the box walls.
-MIN_BODY_WIDTH_BESIDE_GROOVE = 0.8  # Two lines, between the text and the groove at an end of the label insert.
+# Two lines, between the text and the groove at an end of the label insert.
+MIN_BODY_WIDTH_BESIDE_GROOVE = 2 * LABEL_LINE_WIDTH
 # From the ends of the label insert, which stand clear of the box walls.
 INSERT_TEXT_SIDE_MARGIN = GROOVE_DEPTH + MIN_BODY_WIDTH_BESIDE_GROOVE
 INSERT_TEXT_FRONT_MARGIN = 1.4  # From the front edge of the label insert.

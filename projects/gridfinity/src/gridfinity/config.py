@@ -1,6 +1,7 @@
 """The config of a baseplate and its boxes."""
 
-from enum import StrEnum
+import math
+from enum import ReprEnum, StrEnum
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, PositiveFloat, PositiveInt, model_validator
@@ -11,14 +12,16 @@ from workshop.filament import Filament
 from .parameters import (
     CELL_SIZE,
     DEFAULT_AREA_CLEARANCE,
+    DEFAULT_NOZZLE_DIAMETER,
     DEFAULT_SHELF_DEPTH,
     DEFAULT_TEXT_HEIGHT,
     DEFAULT_WALL_THICKNESS,
+    FINE_NOZZLE_DIAMETER,
     LEFTOVER_TOLERANCE,
-    LINE_WIDTH,
     MAX_WALL_THICKNESS,
     MIN_TEXT_HEIGHT,
     MIN_WALL_THICKNESS,
+    STANDARD_NOZZLE_DIAMETER,
 )
 
 type LabelStyle = Literal["inlay", "insert"]
@@ -30,6 +33,11 @@ class Magnets(StrEnum):
     NONE = "none"
     CORNERS = "corners"
     ALL = "all"
+
+
+class NozzleDiameter(float, ReprEnum):
+    FINE = FINE_NOZZLE_DIAMETER
+    STANDARD = STANDARD_NOZZLE_DIAMETER
 
 
 class BaseplateConfig(BaseModel):
@@ -71,9 +79,7 @@ class BoxConfig(BaseModel):
     label_filament: Filament | None = None
     shelf_depth: PositiveFloat = DEFAULT_SHELF_DEPTH
     text_height: float = Field(default=DEFAULT_TEXT_HEIGHT, ge=MIN_TEXT_HEIGHT)
-    wall: float = Field(
-        default=DEFAULT_WALL_THICKNESS, ge=MIN_WALL_THICKNESS, le=MAX_WALL_THICKNESS, multiple_of=LINE_WIDTH
-    )
+    wall: float = Field(default=DEFAULT_WALL_THICKNESS, ge=MIN_WALL_THICKNESS, le=MAX_WALL_THICKNESS)
     filament: Filament | None = None
 
     @model_validator(mode="after")
@@ -115,8 +121,17 @@ class BoxConfig(BaseModel):
 class GridfinityConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    nozzle_diameter: NozzleDiameter = NozzleDiameter(DEFAULT_NOZZLE_DIAMETER)
     baseplate: BaseplateConfig
     box: tuple[BoxConfig, ...] = ()
+
+    @model_validator(mode="after")
+    def check_nozzle_diameter_used(self) -> Self:
+        if "nozzle_diameter" in self.model_fields_set and not self.box:
+            raise ValueError(
+                "nozzle_diameter has no effect because there is no box. Remove nozzle_diameter or add a box"
+            )
+        return self
 
     @model_validator(mode="after")
     def check_baseplate_filament(self) -> Self:
@@ -143,3 +158,21 @@ class GridfinityConfig(BaseModel):
                     "Add front or back to baseplate.widened, or change widened on the box"
                 )
         return self
+
+    @model_validator(mode="after")
+    def check_wall_multiple(self) -> Self:
+        for number, box in enumerate(self.box, start=1):
+            if not is_whole_multiple(box.wall, self.nozzle_diameter):
+                advice = "Give wall a multiple of the nozzle diameter"
+                if is_whole_multiple(box.wall, NozzleDiameter.FINE):
+                    advice += f", or set nozzle_diameter = {NozzleDiameter.FINE:g}"
+                raise ValueError(
+                    f"box {number}: wall = {box.wall} is not a multiple of "
+                    f"nozzle_diameter = {self.nozzle_diameter:g}. {advice}"
+                )
+        return self
+
+
+def is_whole_multiple(size: float, step: float) -> bool:
+    """Whether `size` is a whole multiple of `step`, apart from floating-point noise."""
+    return math.isclose(size, round(size / step) * step)

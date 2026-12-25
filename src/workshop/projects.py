@@ -30,7 +30,6 @@ VALIDATION_MESSAGES = {
     "greater_than_equal": ("{subject} is less than {ge}", "Give a value of at least {ge}"),
     "less_than": ("{subject} is not less than {lt}", "Give a value less than {lt}"),
     "less_than_equal": ("{subject} is greater than {le}", "Give a value of at most {le}"),
-    "multiple_of": ("{subject} is not a multiple of {multiple_of}", "Give a multiple of {multiple_of}"),
     "literal_error": ("{subject} is not one of the choices", "Choices: {expected}"),
     "enum": ("{subject} is not one of the choices", "Choices: {expected}"),
     "string_pattern_mismatch": ('{subject} does not match the pattern "{pattern}"', "Change {name} to match it"),

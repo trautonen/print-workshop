@@ -20,11 +20,11 @@ from .parameters import (
     INSERT_SHELF_BELOW_LEDGE,
     LABEL_CLEARANCE_PER_SIDE,
     LABEL_FRONT_WALL_THICKNESS,
+    LABEL_LINE_WIDTH,
     LABEL_SIDE_WALL_THICKNESS,
     LABEL_THICKNESS,
     LEDGE_BELOW_RIM,
     LEDGE_INSET,
-    LINE_WIDTH,
     LIP_HEIGHT,
     SHELF_BELOW_RIM,
     SHELF_COMPARISON_DECIMALS,
@@ -173,4 +173,4 @@ class BoxShape:
 
 
 def whole_lines(size: float) -> float:
-    return round(size / LINE_WIDTH) * LINE_WIDTH
+    return round(size / LABEL_LINE_WIDTH) * LABEL_LINE_WIDTH

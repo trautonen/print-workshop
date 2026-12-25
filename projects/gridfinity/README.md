@@ -12,6 +12,12 @@ The baseplate fills the area with 42 mm cells and widens one outer column and ro
 
 An option is refused when the rest of the config leaves it unused, such as `text_height` on a box without a label. This also holds when the option is set to its default value, so leave the key out. `label_shelf = false` on a box without a label is accepted and only states that the box has no shelf.
 
+One key applies to the whole config. Put it above `[baseplate]`, because TOML assigns a key below a table heading to that table:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `nozzle_diameter` | `0.4` | Diameter in mm of the nozzle that the boxes are printed with: `0.4` or `0.2`. It is one value for all boxes of the config, and it is refused when the config has no box |
+
 `[baseplate]` describes the baseplate:
 
 | Key | Default | Meaning |
@@ -36,14 +42,14 @@ Each `[[box]]` makes one box:
 | `label_filament` | the box's filament | Filament of a separate label. Needs a label with `label_style = "insert"` |
 | `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is. The height of the box limits the depth, see [Labels](#labels). Needs a shelf |
 | `text_height` | `5` | Height of the capitals in mm, at least 3. Needs a label |
-| `wall` | `1.2` | Thickness of the box walls in mm: a whole number of 0.4 mm lines from 0.8 to 2.0 |
+| `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0: a whole multiple of `nozzle_diameter`, so it goes in steps of 0.4 mm or 0.2 mm |
 | `filament` | the baseplate's filament | `"pla"` or `"petg"` |
 
 A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `countersunk`, `pan`, `flange` and `hex`. Drives are `hex`, `torx`, `phillips`, `pozidriv`, `slot` and `square`. A hex head takes no drive.
 
 ## Print settings
 
-- 0.4 mm nozzle. The walls and labels are whole numbers of 0.4 mm lines.
+- 0.4 mm nozzle by default. A config whose boxes are printed with a 0.2 mm nozzle sets `nozzle_diameter = 0.2`, and a config without boxes leaves the key out. Walls are whole multiples of the nozzle diameter. Labels are whole numbers of 0.4 mm lines for both nozzles, so a label insert has the same size for both.
 - Boxes print as they stand, labels face down. Neither needs supports.
 - Give the text of a box or label its own filament for a second colour.
 - The seam is painted along the back corners of each box.
