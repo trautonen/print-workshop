@@ -312,21 +312,41 @@ def fill_same_space(first: Shape, second: Shape) -> bool:
 
 
 def have_equal_bodies(first: Scene, second: Scene, cached_fill_same_space: ShapePredicate) -> bool:
-    """Whether two scenes have the same bodies in the same order with the same colours.
+    """Whether two scenes have the same bodies with the same colours.
 
-    Two bodies are the same when their measures and vertices agree and they fill the same space. Triangles are not
-    compared, because two STEP files can split the same face into different ones.
+    Two bodies are the same when their measures and vertices agree and they fill the same space. Each body of one scene
+    needs its own counterpart in the other. Triangles are not compared, because two STEP files can split the same face
+    into different ones.
     """
     if len(first.bodies) != len(second.bodies):
         return False
-    pairs = list(zip(first.bodies, second.bodies, strict=True))
+    candidates: list[list[int]] = []
+    for body in first.bodies:
+        matching = [
+            index
+            for index, other in enumerate(second.bodies)
+            if body.colour == other.colour
+            and have_equal_measures(body.mesh, other.mesh)
+            and have_equal_vertices(body.mesh, other.mesh)
+        ]
+        if not matching:
+            return False
+        candidates.append(matching)
     # The shared volume of one detailed body can take seconds, so it is left until every other check has passed.
-    return all(
-        body.colour == other.colour
-        and have_equal_measures(body.mesh, other.mesh)
-        and have_equal_vertices(body.mesh, other.mesh)
-        for body, other in pairs
-    ) and all(cached_fill_same_space(body.shape, other.shape) for body, other in pairs)
+    unpaired = set(range(len(second.bodies)))
+    for body, matching in zip(first.bodies, candidates, strict=True):
+        counterpart = next(
+            (
+                index
+                for index in matching
+                if index in unpaired and cached_fill_same_space(body.shape, second.bodies[index].shape)
+            ),
+            None,
+        )
+        if counterpart is None:
+            return False
+        unpaired.remove(counterpart)
+    return True
 
 
 def import_children(file: Path) -> list[Shape]:

@@ -123,6 +123,16 @@ def named_blocks(*names: str, distance: float = 20) -> Model:
     return Model(parts=[Part(name, Pos(distance * index, 0, 0) * Box(10, 10, 10)) for index, name in enumerate(names)])
 
 
+def interlocking_parts() -> list[Part]:
+    """The parts `upright`, which has an inlay, and `sideways`, whose bodies have the same measures and vertices."""
+    # A square cut along its diagonals. Opposite triangles are one part, so both parts have the same vertices.
+    front = extrude(Polygon((-10, -10), (10, -10), (0, 0), align=None), 20)
+    front_and_back = front + Rot(0, 0, 180) * front
+    upright = Part("upright", front_and_back, inlays={"label": Pos(0, -7, 20.5) * Box(4, 4, 1)}, bodies=2)
+    sideways = Part("sideways", Rot(0, 0, 90) * front_and_back, bodies=2)
+    return [upright, sideways]
+
+
 def label_shallow_copy(shape: Shape, label: str) -> Shape:
     """A copy that shares the underlying shape, whose STEP file has the last label on every body with that shape."""
     labelled_shape = copy.copy(shape)
@@ -412,6 +422,41 @@ def test_the_assembly_is_changed_when_a_part_becomes_hardware_with_the_same_geom
     assert "assembly.compare.png" in renders.images
 
 
+def test_assemblies_with_the_same_parts_in_another_order_have_equal_bodies(tmp_path: Path):
+    parts = interlocking_parts()
+    write_model(Model(parts=parts), tmp_path / "base")
+    write_model(Model(parts=parts[::-1]), tmp_path / "head")
+
+    base = render.load_scenes(tmp_path / "base").assembly
+    head = render.load_scenes(tmp_path / "head").assembly
+
+    assert render.have_equal_bodies(base, head, render.fill_same_space)
+
+
+def test_reordering_the_parts_leaves_every_status_unchanged(tmp_path: Path):
+    # The assembly renders differently in the other order, so equal renders cannot hide a failure to match its bodies.
+    plate = Part("plate", Box(20, 20, 4), inlays={"label": Pos(0, 0, 2.5) * Box(20, 20, 1)})
+    post = Part("post", Pos(0, 0, 8) * Cylinder(8, 10))
+    write_model(Model(parts=[plate, post]), tmp_path / "base")
+    write_model(Model(parts=[post, plate]), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders) == dict.fromkeys(["plate", "post", "assembly"], render.Status.UNCHANGED)
+
+
+def test_the_assembly_is_changed_when_one_of_two_pieces_of_hardware_at_one_place_moves_away(tmp_path: Path):
+    block = Part("block", Box(10, 10, 10))
+    pin = Pos(20, 0, 0) * Cylinder(2, 10)
+    moved_pin = Pos(20, 0, 0) * pin
+    write_model(Model(parts=[block], hardware=[Hardware("pin", pin), Hardware("pin", pin)]), tmp_path / "base")
+    write_model(Model(parts=[block], hardware=[Hardware("pin", pin), Hardware("pin", moved_pin)]), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders)["assembly"] == render.Status.CHANGED
+
+
 def test_a_change_that_no_rendered_view_shows_is_reported_as_unchanged(tmp_path: Path):
     block = Box(20, 10, 5)
     pocket = Pos(0, 0, -2) * Box(8, 4, 1)
@@ -513,13 +558,8 @@ def test_the_assembly_shows_interlocking_parts_with_the_same_bounds_in_their_own
 
 
 def test_the_assembly_recognises_parts_that_differ_only_in_the_space_they_fill(tmp_path: Path):
-    # A square cut along its diagonals. Opposite triangles are one part, so both parts have the same vertices.
-    front = extrude(Polygon((-10, -10), (10, -10), (0, 0), align=None), 20)
-    front_and_back = front + Rot(0, 0, 180) * front
     # The part without an inlay is first in the order of the file names, and second in the assembly.
-    upright = Part("upright", front_and_back, inlays={"label": Pos(0, -7, 20.5) * Box(4, 4, 1)}, bodies=2)
-    sideways = Part("sideways", Rot(0, 0, 90) * front_and_back, bodies=2)
-    write_model(Model(parts=[upright, sideways]), tmp_path / "model")
+    write_model(Model(parts=interlocking_parts()), tmp_path / "model")
 
     scenes = render.load_scenes(tmp_path / "model")
 
