@@ -32,7 +32,7 @@ class Magnets(StrEnum):
 
 
 class BaseplateConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     area: tuple[PositiveFloat, PositiveFloat]
     widened: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
@@ -58,7 +58,7 @@ class BaseplateConfig(BaseModel):
 
 
 class BoxConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     size: tuple[PositiveInt, PositiveInt, PositiveInt]
     name: Text | None = None
