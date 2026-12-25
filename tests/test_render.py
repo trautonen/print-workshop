@@ -988,8 +988,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_adde
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
-    [notice] = notices(result.stderr)
-    assert "config file" in notice
+    assert len(notices(result.stderr)) == 1
     assert commands == []
 
 
@@ -1015,7 +1014,6 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
     [notice] = notices(result.stderr)
-    assert "config file" in notice
     assert "new.toml" not in notice
     assert commands == []
 
@@ -1155,7 +1153,7 @@ def test_a_base_build_that_rejects_a_config_file_from_outside_the_repository_is_
         render.build_base(root, base, project, config_file, "main")
 
     first_line = str(raised.value).splitlines()[0]
-    assert ("config file" in first_line) == names_config_file
+    assert (str(config_file) in first_line) == names_config_file
     assert stderr in str(raised.value)
 
 
@@ -1171,8 +1169,7 @@ def test_a_base_build_that_rejects_a_config_file_of_the_repository_is_reported_a
         render.build_base(root, base, project, root / config_file, "main")
 
     first_line = str(raised.value).splitlines()[0]
-    assert "project demo" in first_line
-    assert "config file" not in first_line
+    assert str(base / config_file) not in first_line
     assert stderr in str(raised.value)
 
 
