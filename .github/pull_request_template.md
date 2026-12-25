@@ -6,9 +6,9 @@
 
 <!-- One bullet for each change that a user of the parts or the tool notices, as before and after, with numbers where there are any. Leave out what the diff already shows. -->
 
-## Before you merge
+## Requirements and limits
 
-<!-- What breaks, what no longer fits parts that are already printed, known drawbacks, and decisions for the reviewer. Delete this section when there is nothing to say. -->
+<!-- What the change needs, what it does not cover, and what it does not fit or work with, such as parts that are already printed. Write facts in the present tense that stay true after the merge. Write "None" when there are none. -->
 
 ## Proof
 
