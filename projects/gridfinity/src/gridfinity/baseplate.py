@@ -6,6 +6,7 @@ points up.
 
 import math
 from dataclasses import dataclass
+from functools import cache
 
 from build123d import Align, Box, Cylinder, Polygon, Pos, Rectangle, Rot, Sketch, extrude, offset
 from build123d.topology import Shape
@@ -81,26 +82,28 @@ def split_evenly(sizes: list[float], limit: float) -> list[range]:
             f"baseplate: a cell of {max(sizes):g} mm does not fit the printer, which has room for {limit:g} mm. "
             "Use a smaller area or no widened side in that direction"
         )
-    splits = (split_into(count, sizes, limit) for count in range(1, len(sizes) + 1))
+
+    # The cache holds each remainder for these sizes and this limit. Without it the time grows exponentially.
+    @cache
+    def split_into(count: int, start: int) -> list[range] | None:
+        """The sizes from `start` on in `count` groups, or None when they do not fit."""
+        if count == 1:
+            return [range(start, len(sizes))] if sum(sizes[start:]) <= limit else None
+        best, smallest = None, math.inf
+        for end in range(start + 1, len(sizes)):
+            if sum(sizes[start:end]) > limit:
+                break
+            rest = split_into(count - 1, end)
+            if rest is None:
+                continue
+            groups = [range(start, end), *rest]
+            largest = max(sum(sizes[index] for index in group) for group in groups)
+            if largest < smallest:
+                best, smallest = groups, largest
+        return best
+
+    splits = (split_into(count, 0) for count in range(1, len(sizes) + 1))
     return next(split for split in splits if split is not None)
-
-
-def split_into(count: int, sizes: list[float], limit: float, start: int = 0) -> list[range] | None:
-    """The sizes from `start` on in `count` groups, or None when they do not fit."""
-    if count == 1:
-        return [range(start, len(sizes))] if sum(sizes[start:]) <= limit else None
-    best, smallest = None, math.inf
-    for end in range(start + 1, len(sizes)):
-        if sum(sizes[start:end]) > limit:
-            break
-        rest = split_into(count - 1, sizes, limit, end)
-        if rest is None:
-            continue
-        groups = [range(start, end), *rest]
-        largest = max(sum(sizes[index] for index in group) for group in groups)
-        if largest < smallest:
-            best, smallest = groups, largest
-    return best
 
 
 def build_tile(baseplate: Baseplate, tile: Tile) -> Shape:
