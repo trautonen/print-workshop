@@ -299,7 +299,7 @@ def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged
     assert statuses(taller) == {"block": render.Status.CHANGED, "assembly": render.Status.CHANGED}
     assert all(item.image in taller.images for item in taller.comparisons)
     assert statuses(same) == {"block": render.Status.UNCHANGED, "assembly": render.Status.UNCHANGED}
-    assert not any(name.startswith("compare.") for name in same.images)
+    assert not any(name.endswith(".compare.png") for name in same.images)
 
 
 def test_comparison_of_an_unchanged_model_checks_the_space_of_each_body_once(
@@ -409,7 +409,7 @@ def test_the_assembly_is_changed_when_a_part_becomes_hardware_with_the_same_geom
         "pin": render.Status.REMOVED,
         "assembly": render.Status.CHANGED,
     }
-    assert "compare.assembly.png" in renders.images
+    assert "assembly.compare.png" in renders.images
 
 
 def test_a_change_that_no_rendered_view_shows_is_reported_as_unchanged(tmp_path: Path):
@@ -421,7 +421,17 @@ def test_a_change_that_no_rendered_view_shows_is_reported_as_unchanged(tmp_path:
     renders = render.render_run(tmp_path / "head", ["top"], tmp_path / "base")
 
     assert statuses(renders) == dict.fromkeys(["block", "assembly"], render.Status.UNCHANGED)
-    assert not any(name.startswith("compare.") for name in renders.images)
+    assert not any(name.endswith(".compare.png") for name in renders.images)
+
+
+def test_a_comparison_image_replaces_no_render_when_parts_are_named_compare_and_iso(tmp_path: Path):
+    compare = Part("compare", Box(10, 10, 10))
+    write_model(Model(parts=[compare, Part("iso", Pos(20, 0, 0) * Box(10, 10, 10))]), tmp_path / "base")
+    write_model(Model(parts=[compare, Part("iso", Pos(20, 0, 0) * Box(10, 10, 15))]), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", ["iso"], tmp_path / "base")
+
+    assert {"compare.iso.png", "iso.iso.png", "iso.compare.png"} <= renders.images.keys()
 
 
 def test_the_comparison_image_marks_changed_pixels_only_in_its_third_column(tmp_path: Path):
@@ -430,7 +440,7 @@ def test_the_comparison_image_marks_changed_pixels_only_in_its_third_column(tmp_
 
     renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
 
-    columns = comparison_columns(renders.images["compare.block.png"])
+    columns = comparison_columns(renders.images["block.compare.png"])
     has_marks = [bool((column == render.COMPARISON_MARK_COLOUR).all(axis=2).any()) for column in columns]
     assert has_marks == [False, False, True]
 
@@ -442,7 +452,7 @@ def test_the_comparison_image_shows_the_base_before_the_head(tmp_path: Path):
     renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
 
     # Both sides share one frame, so the taller block covers more pixels.
-    base, head, _changed = comparison_columns(renders.images["compare.block.png"])
+    base, head, _changed = comparison_columns(renders.images["block.compare.png"])
     background = render.pv.Color(render.BACKGROUND_COLOUR).int_rgb
     assert 0 < (base != background).any(axis=2).sum() < (head != background).any(axis=2).sum()
 
@@ -453,7 +463,7 @@ def test_the_comparison_image_shows_the_whole_base_when_the_part_got_shorter(tmp
 
     renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
 
-    base, _head, _changed = comparison_columns(renders.images["compare.block.png"])
+    base, _head, _changed = comparison_columns(renders.images["block.compare.png"])
     background = render.pv.Color(render.BACKGROUND_COLOUR).int_rgb
     assert (base != background).any()
     assert (base[[0, -1]] == background).all()
@@ -619,7 +629,7 @@ def test_a_comparison_prints_only_the_table_to_stdout_and_the_file_names_to_stde
     assert result.exit_code == 0, result.output
     assert all(line.startswith("|") for line in result.stdout.splitlines() if line)
     images = table_images(result.stdout)
-    assert images == {"block": "compare.block.png", "assembly": "compare.assembly.png"}
+    assert images == {"block": "block.compare.png", "assembly": "assembly.compare.png"}
     written = {file.name for file in (root / "build/demo/renders").iterdir()}
     assert set(images.values()) <= written
     assert written <= {Path(line).name for line in result.stderr.splitlines()}
@@ -666,7 +676,7 @@ def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(8)))
     monkeypatch.setattr(pull_request, "subprocess", gh)
     # The renders folder keeps the images of earlier runs, which are not part of this comparison.
-    earlier_image = root / "build/demo/small/renders/compare.earlier.png"
+    earlier_image = root / "build/demo/small/renders/earlier.compare.png"
     earlier_image.parent.mkdir(parents=True)
     earlier_image.write_bytes(b"")
 
@@ -681,7 +691,7 @@ def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and
     ]
     assert "An earlier table" not in gh.body
     assert sorted(gh.attached) == [
-        f"build/demo/{example}/renders/compare.{part}.png"
+        f"build/demo/{example}/renders/{part}.compare.png"
         for example in ("large", "small")
         for part in ("assembly", "block")
     ]
@@ -886,7 +896,7 @@ def test_a_project_that_the_base_does_not_have_is_reported_as_added(
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
     renders = {file.name for file in (repository / "build/demo/renders").iterdir()}
-    assert {"compare.block.png", "compare.assembly.png"} <= renders
+    assert {"block.compare.png", "assembly.compare.png"} <= renders
     [notice] = notices(result.stderr)
     assert "projects/demo" in notice
 

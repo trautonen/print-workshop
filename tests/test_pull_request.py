@@ -30,7 +30,8 @@ TABLE = "| Part | Status | Comparison |"
 
 
 def compared_run(*images: str) -> ComparedRun:
-    return ComparedRun(None, TABLE, {Path(image).stem: Path(image) for image in images}, is_unchanged=False)
+    images_by_part = {Path(image).name.removesuffix(".compare.png"): Path(image) for image in images}
+    return ComparedRun(None, TABLE, images_by_part, is_unchanged=False)
 
 
 @pytest.fixture
@@ -167,7 +168,7 @@ def test_heading_like_lines_in_a_fenced_code_block_neither_start_nor_end_the_sec
 
 
 def test_the_section_references_each_image_by_a_path_that_markdown_can_hold():
-    image = "build/demo/50% (wide) #2/renders/compare.block.png"
+    image = "build/demo/50% (wide) #2/renders/block.compare.png"
 
     section = renders_section([compared_run(image)])
 
@@ -221,7 +222,7 @@ def test_what_gh_reports_is_shown_when_the_edit_fails(tmp_path: Path, monkeypatc
     monkeypatch.setattr(pull_request, "subprocess", FakeGh(failing="pr edit"))
 
     with pytest.raises(WorkshopError, match=FakeGh.error):
-        write_renders_section(tmp_path, 14, [compared_run("compare.block.png")])
+        write_renders_section(tmp_path, 14, [compared_run("block.compare.png")])
 
 
 def test_gh_gets_the_environment_without_the_variables_that_force_colour(
@@ -246,7 +247,7 @@ def test_a_comparison_with_more_images_than_gh_attaches_leaves_the_pull_request_
 ):
     gh = FakeGh("Text")
     monkeypatch.setattr(pull_request, "subprocess", gh)
-    images = [f"compare.part{index}.png" for index in range(51)]
+    images = [f"part{index}.compare.png" for index in range(51)]
 
     with pytest.raises(WorkshopError):
         write_renders_section(tmp_path, 14, [compared_run(*images[:25]), compared_run(*images[25:])])

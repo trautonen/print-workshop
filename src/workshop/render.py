@@ -468,7 +468,7 @@ def compare_scene(
     """The comparison of one scene, with the file name and content of its image when there is a difference to show."""
     if head is None or head_renders is None:
         return Comparison(name, Status.REMOVED, None), None
-    file_name = f"compare.{name}.png"
+    file_name = f"{name}.compare.png"
     if base is None:
         rows = [(view, None, head_renders[view]) for view in views]
         return Comparison(name, Status.ADDED, file_name), (file_name, compare_image(rows))

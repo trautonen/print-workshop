@@ -73,7 +73,7 @@ The comparison treats the base as empty in these cases:
 
 Every part is then reported as added, and the command prints the reason. The assembly is reported as added too, unless parts of the project overlap in the working tree. The table leaves the assembly out in that case.
 
-The command writes a base/head comparison image named `compare.<part>.png` only for each part that changed or was added. The assembly gets `compare.assembly.png` under the same condition. When only the base's parts overlap, the assembly is reported as added and the command says why.
+The command writes a base/head comparison image named `<part>.compare.png` only for each part that changed or was added. The assembly gets `assembly.compare.png` under the same condition. When only the base's parts overlap, the assembly is reported as added and the command says why.
 
 ```sh
 # Updates the pull request of the current branch.
