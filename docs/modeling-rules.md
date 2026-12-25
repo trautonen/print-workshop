@@ -8,6 +8,8 @@ These rules come from build123d's own guidance (work in 2D before 3D, fillet lat
 
 Every project is a package from its first commit. `src/workshop/template/`, this document and every project follow one layout. A change to the layout changes all three together.
 
+A module name is singular and names one subject. `parameters.py` is the exception.
+
 ```text
 src/sd_card_box/
     __init__.py       empty
