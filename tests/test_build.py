@@ -246,6 +246,7 @@ def test_check_rejects_neither_or_both_of_a_name_and_all_and_checks_nothing(
     result = run("check", *arguments)
 
     assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
     assert checked == []
 
 
@@ -259,6 +260,7 @@ def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo, m
     result = run("check", "--all", "--config", str(folder / "examples/fits.toml"))
 
     assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
     assert checked == []
 
 
