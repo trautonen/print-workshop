@@ -11,6 +11,7 @@ from itertools import batched, combinations
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
+from unittest.mock import Mock
 
 import pytest
 from build123d import Box, Cylinder, Polygon, Pos, Rot, Torus, extrude
@@ -182,8 +183,8 @@ def fake_build_process(
         if printers is not None:
             printer_name = command[command.index("--printer") + 1] if "--printer" in command else None
             printers.append(printer_for(cwd, get_project(cwd, project.settings.name).folder, printer_name))
-        config = Path(command[command.index("--config") + 1]) if "--config" in command else None
-        folder = output_folder(cwd, project, config)
+        config_file = Path(command[command.index("--config") + 1]) if "--config" in command else None
+        folder = output_folder(cwd, project, config_file)
         folder.mkdir(parents=True, exist_ok=True)
         if model is not None:
             write_model(model, folder)
@@ -296,6 +297,25 @@ def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged
     assert not any(name.startswith("compare.") for name in same.images)
 
 
+def test_comparison_of_an_unchanged_model_checks_the_space_of_each_body_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    # The parts stand apart, because overlapping parts need an additional shared volume for the overlap check.
+    block = Part("block", Box(20, 10, 5), inlays={"label": Pos(0, 0, 2.5) * Box(8, 4, 1)})
+    other = Part("other", Pos(40, 0, 0) * Box(12, 12, 12))
+    model = Model(parts=[block, other], hardware=[Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))])
+    write_model(model, tmp_path / "base")
+    write_model(model, tmp_path / "head")
+    body_count = len(render.load_scenes(tmp_path / "head").assembly.bodies)
+    shared_volume = Mock(wraps=render.shared_volume)
+    monkeypatch.setattr(render, "shared_volume", shared_volume)
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders) == dict.fromkeys(["block", "other", "assembly"], render.Status.UNCHANGED)
+    assert shared_volume.call_count == body_count
+
+
 @pytest.mark.parametrize(
     ("inlays", "hardware", "block_status"),
     [
@@ -354,6 +374,21 @@ def test_comparison_reports_a_crown_that_is_turned_by_one_tooth_as_changed(tmp_p
 
     assert statuses(renders) == dict.fromkeys(["crown", "assembly"], render.Status.CHANGED)
     assert all(item.image in renders.images for item in renders.comparisons)
+
+
+@pytest.mark.parametrize(("plain_side", "pocket_side"), [("base", "head"), ("head", "base")], ids=["added", "removed"])
+def test_comparison_reports_a_small_pocket_that_is_added_or_removed_as_changed(
+    tmp_path: Path, plain_side: str, pocket_side: str
+):
+    block = Box(20, 10, 5)
+    # The pocket is so small that the bounds, volume and centre of mass still agree and only the vertices reveal it.
+    pocket = Pos(4, 2, 2.4) * Box(0.2, 0.2, 0.2)
+    write_model(Model(parts=[Part("block", block)]), tmp_path / plain_side)
+    write_model(Model(parts=[Part("block", block - pocket)]), tmp_path / pocket_side)
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders) == dict.fromkeys(["block", "assembly"], render.Status.CHANGED)
 
 
 def test_the_assembly_is_changed_when_a_part_becomes_hardware_with_the_same_geometry(tmp_path: Path):
@@ -901,13 +936,13 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
     settings_file = base / "projects/demo/project.toml"
     settings_file.write_text(settings_file.read_text().replace('config = "demo:Size"\n', ""))
     folder = project.folder / "examples" if config_in_repository else tmp_path_factory.mktemp("configs")
-    config = folder / "new.toml"
-    config.write_text("width = 30\n")
+    config_file = folder / "new.toml"
+    config_file.write_text("width = 30\n")
     commands: list[list[str]] = []
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
-    result = run("render", "demo", "--config", str(config), "--views", "iso", "--against", "main")
+    result = run("render", "demo", "--config", str(config_file), "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
@@ -948,37 +983,37 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build_
     sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, settings: str
 ):
     _, project, base = sized_demo_with_base
-    config = "projects/demo/examples/small.toml"
+    config_file = "projects/demo/examples/small.toml"
     (base / "projects/demo/project.toml").write_text(settings)
     commands: list[list[str]] = []
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
 
-    result = run("render", "demo", "--config", config, "--views", "iso", "--against", "main")
+    result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
     assert result.stdout == ""
     [command] = commands
-    assert command[command.index("--config") + 1] == str(base / config)
+    assert command[command.index("--config") + 1] == str(base / config_file)
 
 
 def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_notice(
     sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = sized_demo_with_base
-    config = "projects/demo/examples/new.toml"
-    (root / config).write_text("width = 30\n")
+    config_file = "projects/demo/examples/new.toml"
+    (root / config_file).write_text("width = 30\n")
     commands: list[list[str]] = []
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
-    result = run("render", "demo", "--config", config, "--views", "iso", "--against", "main")
+    result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
     [notice] = notices(result.stderr)
-    assert config in notice
+    assert config_file in notice
     assert commands == []
 
 
@@ -989,19 +1024,19 @@ def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_
     root, project, base = sized_demo_with_base
     settings_file = base / "projects/demo/project.toml"
     settings_file.write_text(settings_file.read_text().replace("config = ", f"{base_key} = "))
-    config = "projects/demo/examples/small.toml"
+    config_file = "projects/demo/examples/small.toml"
     commands: list[list[str]] = []
     fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake)
 
-    result = run("render", "demo", "--config", config, "--views", "iso", "--against", "main")
+    result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert (root / "build/demo/small/renders/block.iso.png").is_file()
     assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
     [command] = commands
-    assert command[command.index("--config") + 1] == str(base / config)
+    assert command[command.index("--config") + 1] == str(base / config_file)
 
 
 def test_both_sides_of_a_comparison_are_built_with_the_same_config_file_from_outside_the_repository(
@@ -1010,19 +1045,19 @@ def test_both_sides_of_a_comparison_are_built_with_the_same_config_file_from_out
     monkeypatch: pytest.MonkeyPatch,
 ):
     _, project, base = sized_demo_with_base
-    config = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
-    config.write_text("width = 30\n")
+    config_file = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
+    config_file.write_text("width = 30\n")
     commands: list[list[str]] = []
     fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake)
 
-    result = run("render", "demo", "--config", str(config), "--views", "iso", "--against", "main")
+    result = run("render", "demo", "--config", str(config_file), "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
     [command] = commands
-    assert command[command.index("--config") + 1] == str(config)
+    assert command[command.index("--config") + 1] == str(config_file)
 
 
 def test_base_build_fails_when_it_writes_no_assembly(
@@ -1043,13 +1078,13 @@ def test_a_base_build_that_rejects_a_config_file_from_outside_the_repository_is_
     names_config: bool,
 ):
     root, project, base = sized_demo_with_base
-    config = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
-    config.write_text("width = 30\n")
-    stderr = f"{config}: width: it is unknown" if names_config else "the build failed"
+    config_file = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
+    config_file.write_text("width = 30\n")
+    stderr = f"{config_file}: width: it is unknown" if names_config else "the build failed"
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, stderr=stderr))
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, base, project, config, "main")
+        render.build_base(root, base, project, config_file, "main")
 
     first_line = str(raised.value).splitlines()[0]
     assert ("config file" in first_line) == names_config
@@ -1060,12 +1095,12 @@ def test_a_base_build_that_rejects_a_config_file_of_the_repository_is_reported_a
     sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = sized_demo_with_base
-    config = "projects/demo/examples/small.toml"
-    stderr = f"{base / config}: width: it is unknown"
+    config_file = "projects/demo/examples/small.toml"
+    stderr = f"{base / config_file}: width: it is unknown"
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, stderr=stderr))
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, base, project, root / config, "main")
+        render.build_base(root, base, project, root / config_file, "main")
 
     first_line = str(raised.value).splitlines()[0]
     assert "project demo" in first_line

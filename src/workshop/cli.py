@@ -276,7 +276,7 @@ def render(
     number = None if pull_request is None else find_pull_request_number(repository, requested_number)
     compared_runs = []
     for run_report in render_runs(repository, runs, view_names, against, printer):
-        run_name = describe_run(run_report.project, run_report.config)
+        run_name = describe_run(run_report.project, run_report.config_file)
         # The Markdown table is the output of a comparison, so the file names go to stderr then.
         for file in run_report.files:
             typer.echo(file.relative_to(repository), err=against is not None)

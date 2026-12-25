@@ -188,7 +188,7 @@ class RunRenders:
 @dataclass(frozen=True)
 class RunReport:
     project: Project
-    config: Path | None
+    config_file: Path | None
     files: list[Path]
     renders: RunRenders
     empty_base_reason: str | None
@@ -311,7 +311,7 @@ def fill_same_space(first: Shape, second: Shape) -> bool:
     return volume - shared_volume(first, second) <= MAX_UNSHARED_VOLUME
 
 
-def have_equal_bodies(first: Scene, second: Scene, fill_same_space: ShapePredicate) -> bool:
+def have_equal_bodies(first: Scene, second: Scene, cached_fill_same_space: ShapePredicate) -> bool:
     """Whether two scenes have the same bodies in the same order with the same colours.
 
     Two bodies are the same when their measures and vertices agree and they fill the same space. Triangles are not
@@ -326,7 +326,7 @@ def have_equal_bodies(first: Scene, second: Scene, fill_same_space: ShapePredica
         and have_equal_measures(body.mesh, other.mesh)
         and have_equal_vertices(body.mesh, other.mesh)
         for body, other in pairs
-    ) and all(fill_same_space(body.shape, other.shape) for body, other in pairs)
+    ) and all(cached_fill_same_space(body.shape, other.shape) for body, other in pairs)
 
 
 def import_children(file: Path) -> list[Shape]:
@@ -463,7 +463,7 @@ def compare_scene(
     head: Scene | None,
     views: Sequence[str],
     head_renders: dict[str, bytes] | None,
-    fill_same_space: ShapePredicate,
+    cached_fill_same_space: ShapePredicate,
 ) -> tuple[Comparison, tuple[str, bytes] | None]:
     """The comparison of one scene, with the file name and content of its image when there is a difference to show."""
     if head is None or head_renders is None:
@@ -473,7 +473,7 @@ def compare_scene(
         rows = [(view, None, head_renders[view]) for view in views]
         return Comparison(name, Status.ADDED, file_name), (file_name, compare_image(rows))
     # Different triangles of the same face change a few pixels, so equal bodies are not left to the renders.
-    if have_equal_bodies(base, head, fill_same_space):
+    if have_equal_bodies(base, head, cached_fill_same_space):
         return Comparison(name, Status.UNCHANGED, None), None
     # Both sides get the same frame, so that a part that only got shorter shows the change.
     bounds = union(base.bounds, head.bounds)
@@ -507,7 +507,7 @@ def compare_image(rows: Sequence[tuple[str, bytes | None, bytes]]) -> bytes:
 
 
 def changed_pixels(base: NDArray[np.uint8], head: NDArray[np.uint8]) -> NDArray[np.uint8]:
-    """The head faded toward white, with the pixels that differ from the base in magenta."""
+    """The head faded towards white, with the pixels that differ from the base in magenta."""
     changed = (np.abs(base.astype(int) - head.astype(int)) > COMPARISON_THRESHOLD).any(axis=2)
     faded = (255 - (255 - head.astype(float)) * COMPARISON_FADE).astype(np.uint8)
     faded[changed] = COMPARISON_MARK_COLOUR
@@ -522,10 +522,10 @@ def markdown_table(comparisons: Sequence[Comparison], views: Sequence[str]) -> s
 
 
 def write_head_steps(
-    repository: Path, project: Project, config: Path | None, folder: Path, printer_name: str | None
+    repository: Path, project: Project, config_file: Path | None, folder: Path, printer_name: str | None
 ) -> None:
     """Builds the working tree's model and writes the STEP files that renders and base builds are compared on."""
-    model = build_model(project, config, printer_for(repository, project.folder, printer_name))
+    model = build_model(project, config_file, printer_for(repository, project.folder, printer_name))
     write_model_steps(model, folder)
 
 
@@ -618,13 +618,13 @@ def readable_base_settings(settings_file: Path) -> dict[str, object] | None:
     return settings if isinstance(settings.get("name"), str) else None
 
 
-def config_for_base(repository: Path, base: Path, config: Path) -> Path:
+def config_for_base(repository: Path, base: Path, config_file: Path) -> Path:
     """The place in the base of a config file of the repository. A file from outside the repository is used as it is."""
-    config = config.resolve()
-    return base / config.relative_to(repository) if config.is_relative_to(repository) else config
+    config_file = config_file.resolve()
+    return base / config_file.relative_to(repository) if config_file.is_relative_to(repository) else config_file
 
 
-def empty_base_reason(repository: Path, base: Path, project: Project, config: Path | None, ref: str) -> str | None:
+def empty_base_reason(repository: Path, base: Path, project: Project, config_file: Path | None, ref: str) -> str | None:
     """Why the base has nothing to compare the project with and what to change, or None when no such reason is found."""
     project_folder = project.folder.relative_to(repository)
     settings_file = base / project_folder / SETTINGS_FILE
@@ -641,16 +641,16 @@ def empty_base_reason(repository: Path, base: Path, project: Project, config: Pa
         )
     # Refs before the key was renamed to `config` name it `parameters`.
     config_entry = None if settings is None else settings.get("config", settings.get("parameters"))
-    if config is not None:
+    if config_file is not None:
         if settings is not None and config_entry is None:
             return (
                 f"it takes no config file at {ref} and takes one in the working tree, "
                 "so every part is reported as added. Compare with a ref where the project takes a config file"
             )
-        base_config = config_for_base(repository, base, config)
-        if not base_config.is_file():
+        base_config_file = config_for_base(repository, base, config_file)
+        if not base_config_file.is_file():
             return (
-                f"the config file {base_config.relative_to(base)} does not exist at {ref}, "
+                f"the config file {base_config_file.relative_to(base)} does not exist at {ref}, "
                 "so every part is reported as added. Compare with a ref that has the file, "
                 "or pass a copy of the file from outside the repository to --config"
             )
@@ -666,7 +666,7 @@ def build_base(
     repository: Path,
     base: Path,
     project: Project,
-    config: Path | None,
+    config_file: Path | None,
     ref: str,
     base_printer_name: str | None = None,
 ) -> Path:
@@ -677,9 +677,9 @@ def build_base(
     """
     project_folder = project.folder.relative_to(repository)
     command = ["uv", "run", "--no-dev", "workshop", "build", project.settings.name]
-    base_config = None if config is None else config_for_base(repository, base, config)
-    if base_config is not None:
-        command += ["--config", str(base_config)]
+    base_config_file = None if config_file is None else config_for_base(repository, base, config_file)
+    if base_config_file is not None:
+        command += ["--config", str(base_config_file)]
     if base_printer_name is not None:
         command += ["--printer", base_printer_name]
     for relative in (Path(LOCAL_SETTINGS_FILE), project_folder / LOCAL_SETTINGS_FILE):
@@ -690,17 +690,17 @@ def build_base(
     for name in set(printer_names(repository)) - set(printer_names(base)):
         shutil.copyfile(repository / PRINTERS_FOLDER / f"{name}.toml", base_printers / f"{name}.toml")
     process = subprocess.run(command, cwd=base, env=base_environment(), capture_output=True, text=True, check=False)
-    folder = output_folder(base, project, base_config)
+    folder = output_folder(base, project, base_config_file)
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
     if not (folder / f"{ASSEMBLY_NAME}.step").is_file():
-        is_outside_config = base_config is not None and not base_config.is_relative_to(base)
+        is_outside_config = base_config_file is not None and not base_config_file.is_relative_to(base)
         # The build starts an error about a config file with the path of the file.
-        if is_outside_config and str(base_config) in process.stderr:
+        if is_outside_config and str(base_config_file) in process.stderr:
             raise WorkshopError(
-                f"config file {base_config}: the build of project {project.settings.name} at {ref} does not accept it. "
-                "Compare with a newer ref, or use a config file that is in the repository both at that ref and in the "
-                f"working tree:\n{process.stderr.strip()}"
+                f"config file {base_config_file}: the build of project {project.settings.name} at {ref} does not "
+                "accept it. Compare with a newer ref, or use a config file that is in the repository both at that ref "
+                f"and in the working tree:\n{process.stderr.strip()}"
             )
         raise WorkshopError(
             f"project {project.settings.name}: the build at {ref} failed. "
@@ -744,20 +744,20 @@ def render_each(
     printer_name: str | None,
     base_printer_name: str | None,
 ) -> Iterator[RunReport]:
-    for project, config in runs:
+    for project, config_file in runs:
         with tempfile.TemporaryDirectory() as temporary:
             head_folder = Path(temporary) / "head"
             head_folder.mkdir()
-            write_head_steps(repository, project, config, head_folder, printer_name)
+            write_head_steps(repository, project, config_file, head_folder, printer_name)
             base_folder = None
             reason = None
             if base is not None and ref is not None:
-                reason = empty_base_reason(repository, base, project, config, ref)
+                reason = empty_base_reason(repository, base, project, config_file, ref)
                 if reason is None:
-                    base_folder = build_base(repository, base, project, config, ref, base_printer_name)
+                    base_folder = build_base(repository, base, project, config_file, ref, base_printer_name)
                 else:
                     base_folder = Path(temporary) / "empty"
                     base_folder.mkdir()
             renders = render_run(head_folder, views, base_folder)
-        files = write_renders(output_folder(repository, project, config) / RENDERS_FOLDER, renders.images)
-        yield RunReport(project, config, files, renders, reason)
+        files = write_renders(output_folder(repository, project, config_file) / RENDERS_FOLDER, renders.images)
+        yield RunReport(project, config_file, files, renders, reason)
