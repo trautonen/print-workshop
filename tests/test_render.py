@@ -1,3 +1,6 @@
+import copy
+import math
+import os
 import re
 import shutil
 import subprocess
@@ -10,11 +13,12 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from build123d import Box, Cylinder, Pos
-from conftest import PRINTER, PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, FakeGh, write_wide_printer
+from build123d import Box, Cylinder, Polygon, Pos, Rot, Torus, extrude
+from build123d.topology import Shape
+from conftest import PRINTER, PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, FakeGh, import_render, write_wide_printer
 from typer.testing import CliRunner
 
-from workshop import pull_request
+from workshop import export, pull_request
 from workshop.build import output_folder
 from workshop.cli import app
 from workshop.errors import WorkshopError
@@ -23,13 +27,16 @@ from workshop.printers import Printer, printer_for
 from workshop.projects import Project, get_project
 
 if TYPE_CHECKING:
+    import numpy as np
+    from numpy.typing import NDArray
+
     from workshop.render import RunRenders, Status
 
-pytest.importorskip("pyvista", reason="needs the render extra: uv sync --extra render")
-render = pytest.importorskip("workshop.render")
+render = import_render()
 
+# CI installs EGL, so a missing one there is an error: the tests run and prepare_renderer stops them with a message.
 NO_EGL_REASON = render.egl_problem()
-pytestmark = pytest.mark.skipif(NO_EGL_REASON is not None, reason=str(NO_EGL_REASON))
+pytestmark = pytest.mark.skipif(NO_EGL_REASON is not None and not os.environ.get("CI"), reason=str(NO_EGL_REASON))
 
 BLOCK = """\
 from build123d import Box, Cylinder, Pos
@@ -81,10 +88,28 @@ def statuses(renders: "RunRenders") -> "dict[str, Status]":
     return {item.part: item.status for item in renders.comparisons}
 
 
+def table_rows(text: str) -> list[list[str]]:
+    """The cells of each row below the header of the Markdown table in `text`."""
+    _header, _separator, *rows = [line.strip("|").split("|") for line in text.splitlines() if line.startswith("|")]
+    return [[cell.strip() for cell in row] for row in rows]
+
+
 def table_statuses(text: str) -> dict[str, str]:
     """The status of each part in the Markdown table in `text`."""
-    _header, _separator, *rows = [line.strip("|").split("|") for line in text.splitlines() if line.startswith("|")]
-    return {part.strip(): status.strip() for part, status, _ in rows}
+    return {part: status for part, status, _ in table_rows(text)}
+
+
+def table_images(text: str) -> dict[str, str]:
+    """The Comparison column of each part in the Markdown table in `text`."""
+    return {part: image for part, _, image in table_rows(text)}
+
+
+def comparison_columns(image: bytes) -> "list[NDArray[np.uint8]]":
+    """The pixels of each column of a comparison image, below the header row."""
+    pixels = render.decode_png(image)[render.COMPARISON_HEADER_HEIGHT :]
+    cell_width = round(render.IMAGE_SIZE[0] * render.COMPARISON_SCALE)
+    lefts = [render.COMPARISON_VIEW_NAME_WIDTH + index * cell_width for index in range(len(render.COMPARISON_COLUMNS))]
+    return [pixels[:, left : left + cell_width] for left in lefts]
 
 
 def notices(stderr: str) -> list[str]:
@@ -95,6 +120,13 @@ def notices(stderr: str) -> list[str]:
 def named_blocks(*names: str, distance: float = 20) -> Model:
     """A row of 10 mm cubes with the given part names and `distance` between their centres, by default apart."""
     return Model(parts=[Part(name, Pos(distance * index, 0, 0) * Box(10, 10, 10)) for index, name in enumerate(names)])
+
+
+def label_shallow_copy(shape: Shape, label: str) -> Shape:
+    """A copy that shares the underlying shape, whose STEP file has the last label on every body with that shape."""
+    labelled_shape = copy.copy(shape)
+    labelled_shape.label = label
+    return labelled_shape
 
 
 def git(folder: Path, *arguments: str) -> str:
@@ -124,6 +156,7 @@ def fake_build_process(
     exit_code: int = 0,
     *,
     model: Model | None = None,
+    stderr: str = "the build failed",
     takes_printer: bool = False,
     commands: list[list[str]] | None = None,
     environments: list[dict[str, str]] | None = None,
@@ -133,10 +166,10 @@ def fake_build_process(
 
     A build writes empty files with the given names, or the steps of `model` when it is given. They go into the output
     folder of the config file after `--config`, or into the folder without a config when the command names none. The
-    help command lists `--printer` when `takes_printer` is set. Every command is appended to `commands`, and the
-    environment it receives to `environments`. When `printers` is given, a build looks up its printer in its working
-    folder, by the name after `--printer` or else in the local settings, and appends it to the list. A real base build
-    would sync a uv environment in the checkout.
+    build writes `stderr` to its standard error. The help command lists `--printer` when `takes_printer` is set. Every
+    command is appended to `commands`, and the environment it receives to `environments`. When `printers` is given, a
+    build looks up its printer in its working folder, by the name after `--printer` or else in the local settings, and
+    appends it to the list. A real base build would sync a uv environment in the checkout.
     """
 
     def run(command: list[str], *, cwd: Path, env: dict[str, str], **_: object) -> "subprocess.CompletedProcess[str]":
@@ -156,7 +189,7 @@ def fake_build_process(
             write_model(model, folder)
         for name in files:
             (folder / name).write_text("")
-        return subprocess.CompletedProcess(command, exit_code, stdout="", stderr="the build failed")
+        return subprocess.CompletedProcess(command, exit_code, stdout="", stderr=stderr)
 
     return SimpleNamespace(run=run)
 
@@ -232,6 +265,23 @@ def test_rendering_with_a_printer_name_draws_the_model_for_that_printer(reposito
     assert image.read_bytes() != local_image
 
 
+def test_a_part_without_sharp_edges_is_rendered(tmp_path: Path):
+    write_model(Model(parts=[Part("ring", Torus(10, 3))]), tmp_path / "model")
+
+    renders = render.render_run(tmp_path / "model", ["iso"])
+
+    assert renders.images.keys() == {"ring.iso.png", "assembly.iso.png"}
+
+
+def test_a_part_with_sharp_edges_is_rendered_with_edge_lines(tmp_path: Path):
+    write_model(Model(parts=[Part("block", Box(20, 10, 5))]), tmp_path / "model")
+
+    renders = render.render_run(tmp_path / "model", ["iso"])
+
+    edge_colour = render.pv.Color(render.EDGE_COLOUR).int_rgb
+    assert (render.decode_png(renders.images["block.iso.png"]) == edge_colour).all(axis=2).any()
+
+
 def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged(tmp_path: Path):
     write_model(block_model(5), tmp_path / "base")
     write_model(block_model(8), tmp_path / "taller")
@@ -256,16 +306,97 @@ def test_comparison_reports_a_part_that_is_scaled_evenly_as_changed(tmp_path: Pa
     assert statuses(renders)["cube"] == render.Status.CHANGED
 
 
+def test_comparison_reports_a_plate_whose_holes_move_to_the_other_diagonal_as_changed(tmp_path: Path):
+    plate = Box(40, 40, 4)
+    hole = Cylinder(3, 4)
+    base = plate - Pos(12, 12, 0) * hole - Pos(-12, -12, 0) * hole
+    head = plate - Pos(12, -12, 0) * hole - Pos(-12, 12, 0) * hole
+    write_model(Model(parts=[Part("plate", base)]), tmp_path / "base")
+    write_model(Model(parts=[Part("plate", head)]), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders) == dict.fromkeys(["plate", "assembly"], render.Status.CHANGED)
+
+
+def test_comparison_reports_a_crown_that_is_turned_by_one_tooth_as_changed(tmp_path: Path):
+    # The crown has a corner at both radii every 45 degrees, so the turned crown has the same corners.
+    corners = [
+        (radius * math.cos(math.radians(angle)), radius * math.sin(math.radians(angle)))
+        for tooth in range(0, 360, 90)
+        for radius, angle in ((10, tooth), (10, tooth + 45), (6, tooth + 45), (6, tooth + 90))
+    ]
+    crown = extrude(Polygon(*corners, align=None), 5)
+    write_model(Model(parts=[Part("crown", crown)]), tmp_path / "base")
+    write_model(Model(parts=[Part("crown", Rot(0, 0, 45) * crown)]), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders) == dict.fromkeys(["crown", "assembly"], render.Status.CHANGED)
+    assert all(item.image in renders.images for item in renders.comparisons)
+
+
+def test_the_assembly_is_changed_when_a_part_becomes_hardware_with_the_same_geometry(tmp_path: Path):
+    block = Part("a", Box(10, 10, 10))
+    pin = Pos(20, 0, 0) * Cylinder(2, 10)
+    write_model(Model(parts=[block, Part("pin", pin)]), tmp_path / "base")
+    write_model(Model(parts=[block], hardware=[Hardware("pin", pin)]), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders) == {
+        "a": render.Status.UNCHANGED,
+        "pin": render.Status.REMOVED,
+        "assembly": render.Status.CHANGED,
+    }
+    assert "compare.assembly.png" in renders.images
+
+
+def test_a_change_that_no_rendered_view_shows_is_reported_as_unchanged(tmp_path: Path):
+    block = Box(20, 10, 5)
+    pocket = Pos(0, 0, -2) * Box(8, 4, 1)
+    write_model(Model(parts=[Part("block", block)]), tmp_path / "base")
+    write_model(Model(parts=[Part("block", block - pocket)]), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", ["top"], tmp_path / "base")
+
+    assert statuses(renders) == dict.fromkeys(["block", "assembly"], render.Status.UNCHANGED)
+    assert not any(name.startswith("compare.") for name in renders.images)
+
+
 def test_the_comparison_image_marks_changed_pixels_only_in_its_third_column(tmp_path: Path):
     write_model(block_model(5), tmp_path / "base")
     write_model(block_model(8), tmp_path / "head")
 
     renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
 
-    marks = (render.decode_png(renders.images["compare.block.png"]) == render.COMPARISON_MARK_COLOUR).all(axis=2)
-    cell_width = round(render.IMAGE_SIZE[0] * render.COMPARISON_SCALE)
-    lefts = [render.COMPARISON_VIEW_NAME_WIDTH + index * cell_width for index in range(len(render.COMPARISON_COLUMNS))]
-    assert [bool(marks[:, left : left + cell_width].any()) for left in lefts] == [False, False, True]
+    columns = comparison_columns(renders.images["compare.block.png"])
+    has_marks = [bool((column == render.COMPARISON_MARK_COLOUR).all(axis=2).any()) for column in columns]
+    assert has_marks == [False, False, True]
+
+
+def test_the_comparison_image_shows_the_base_before_the_head(tmp_path: Path):
+    write_model(block_model(5), tmp_path / "base")
+    write_model(block_model(8), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
+
+    # Both sides share one frame, so the taller block covers more pixels.
+    base, head, _changed = comparison_columns(renders.images["compare.block.png"])
+    background = render.pv.Color(render.BACKGROUND_COLOUR).int_rgb
+    assert 0 < (base != background).any(axis=2).sum() < (head != background).any(axis=2).sum()
+
+
+def test_the_comparison_image_shows_the_whole_base_when_the_part_got_shorter(tmp_path: Path):
+    write_model(block_model(18), tmp_path / "base")
+    write_model(block_model(5), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
+
+    base, _head, _changed = comparison_columns(renders.images["compare.block.png"])
+    background = render.pv.Color(render.BACKGROUND_COLOUR).int_rgb
+    assert (base != background).any()
+    assert (base[[0, -1]] == background).all()
 
 
 def test_the_assembly_shows_a_part_and_its_two_inlays_in_their_own_colours_and_the_screw_in_another(tmp_path: Path):
@@ -294,6 +425,64 @@ def test_the_assembly_shows_bodies_made_from_one_shape_object_in_their_own_colou
     *assembly_part_colours, card_colour = [body.colour for body in scenes.assembly.bodies]
     assert assembly_part_colours == part_colours
     assert card_colour not in part_colours
+
+
+def test_the_assembly_shows_interlocking_parts_with_the_same_bounds_in_their_own_colours(tmp_path: Path):
+    wedge = extrude(Polygon((-10, -10), (10, -10), (10, 10), align=None), 20)
+    # The scenes are matched in the order of the file names, so the part without an inlay is tried first.
+    right = Part("right", wedge, inlays={"label": Pos(5, -5, 20.5) * Box(4, 4, 1)})
+    left = Part("left", Rot(0, 0, 180) * wedge)
+    write_model(Model(parts=[right, left]), tmp_path / "model")
+
+    scenes = render.load_scenes(tmp_path / "model")
+
+    part_colours = [body.colour for name in ("right", "left") for body in scenes.parts[name].bodies]
+    assert [body.colour for body in scenes.assembly.bodies] == part_colours
+    assert render.HARDWARE_COLOUR not in part_colours
+    assert scenes.overlaps() == []
+
+
+def test_an_unchanged_model_is_unchanged_when_bodies_that_share_a_shape_have_one_label_in_the_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    box = Box(10, 10, 10)
+    labelled = Part("labelled", box, inlays={"label": Pos(0, 0, 5.5) * Box(4, 4, 1)})
+    model = Model(parts=[labelled, Part("plain", Pos(20, 0, 0) * box)])
+    with monkeypatch.context() as patch:
+        patch.setattr(export, "labelled", label_shallow_copy)
+        write_model(model, tmp_path / "base")
+    write_model(model, tmp_path / "head")
+    base_labels = [shape.label for shape in render.import_children(tmp_path / "base/assembly.step")]
+    assert base_labels == ["plain", "label", "plain"]
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders) == dict.fromkeys(["labelled", "plain", "assembly"], render.Status.UNCHANGED)
+
+
+@pytest.mark.parametrize("is_hardware", [False, True], ids=["two parts", "part and hardware"])
+def test_rotated_curved_bodies_that_share_a_shape_in_the_base_are_changed_only_when_they_are_turned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, is_hardware: bool
+):
+    curved = Cylinder(5, 12) - Pos(0, 0, 3) * Cylinder(3, 12)
+
+    def curved_model(angle: float) -> Model:
+        rotated = Pos(30, 0, 0) * Rot(angle, 35, 50) * curved
+        if is_hardware:
+            return Model(parts=[Part("upright", curved)], hardware=[Hardware("rotated", rotated)])
+        return Model(parts=[Part("upright", curved), Part("rotated", rotated)])
+
+    with monkeypatch.context() as patch:
+        patch.setattr(export, "labelled", label_shallow_copy)
+        write_model(curved_model(20), tmp_path / "base")
+    write_model(curved_model(20), tmp_path / "same")
+    write_model(curved_model(21), tmp_path / "turned")
+
+    same = render.render_run(tmp_path / "same", VIEWS, tmp_path / "base")
+    turned = render.render_run(tmp_path / "turned", VIEWS, tmp_path / "base")
+
+    assert set(statuses(same).values()) == {render.Status.UNCHANGED}
+    assert statuses(turned)["assembly"] == render.Status.CHANGED
 
 
 def test_the_assembly_shows_hardware_named_like_a_part_in_the_colour_of_hardware(tmp_path: Path):
@@ -352,9 +541,10 @@ def test_a_comparison_prints_only_the_table_to_stdout_and_the_file_names_to_stde
 
     assert result.exit_code == 0, result.output
     assert all(line.startswith("|") for line in result.stdout.splitlines() if line)
-    assert table_statuses(result.stdout).keys() == {"block", "assembly"}
+    images = table_images(result.stdout)
+    assert images == {"block": "compare.block.png", "assembly": "compare.assembly.png"}
     written = {file.name for file in (root / "build/demo/renders").iterdir()}
-    assert "compare.block.png" in written
+    assert set(images.values()) <= written
     assert written <= {Path(line).name for line in result.stderr.splitlines()}
     assert notices(result.stderr) == []
 
@@ -584,7 +774,27 @@ def test_a_comparison_with_a_ref_that_does_not_exist_fails_and_writes_nothing(re
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
+    assert "--against" in result.stderr
     assert not (repository / "build").exists()
+
+
+def test_a_comparison_in_a_folder_without_git_fails_without_blaming_the_ref(repository: Path, add_demo: AddDemo):
+    add_demo(BLOCK)
+
+    result = run("render", "demo", "--views", "iso", "--against", "main")
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert result.stderr
+    assert "--against" not in result.stderr
+    assert not (repository / "build").exists()
+
+
+def test_a_missing_git_is_reported(repository: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("PATH", str(repository))
+
+    with pytest.raises(WorkshopError), render.base_checkout(repository, "main"):
+        pass
 
 
 def test_a_project_that_the_base_does_not_have_is_reported_as_added(
@@ -623,12 +833,13 @@ def test_a_project_with_another_name_in_the_base_is_reported_as_added_with_a_not
     assert commands == []
 
 
+@pytest.mark.parametrize("base_key", ["config", "parameters"])
 def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_added_with_a_notice(
-    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, base_key: str
 ):
     _, project, base = demo_with_base
     settings_file = base / "projects/demo/project.toml"
-    settings_file.write_text(settings_file.read_text() + 'config = "demo:Size"\n')
+    settings_file.write_text(settings_file.read_text() + f'{base_key} = "demo:Size"\n')
     commands: list[list[str]] = []
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
@@ -734,10 +945,13 @@ def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_noti
     assert commands == []
 
 
+@pytest.mark.parametrize("base_key", ["config", "parameters"])
 def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_file(
-    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, base_key: str
 ):
     root, project, base = sized_demo_with_base
+    settings_file = base / "projects/demo/project.toml"
+    settings_file.write_text(settings_file.read_text().replace("config = ", f"{base_key} = "))
     config = "projects/demo/examples/small.toml"
     commands: list[list[str]] = []
     fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
@@ -782,6 +996,44 @@ def test_base_build_fails_when_it_writes_no_assembly(
 
     with pytest.raises(WorkshopError):
         render.build_base(root, base, project, None, "main")
+
+
+@pytest.mark.parametrize("names_config", [True, False])
+def test_a_base_build_that_rejects_a_config_file_from_outside_the_repository_is_reported_as_such(
+    sized_demo_with_base: tuple[Path, Project, Path],
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    names_config: bool,
+):
+    root, project, base = sized_demo_with_base
+    config = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
+    config.write_text("width = 30\n")
+    stderr = f"{config}: width: it is unknown" if names_config else "the build failed"
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, stderr=stderr))
+
+    with pytest.raises(WorkshopError) as raised:
+        render.build_base(root, base, project, config, "main")
+
+    first_line = str(raised.value).splitlines()[0]
+    assert ("config file" in first_line) == names_config
+    assert stderr in str(raised.value)
+
+
+def test_a_base_build_that_rejects_a_config_file_of_the_repository_is_reported_as_a_failed_build(
+    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    root, project, base = sized_demo_with_base
+    config = "projects/demo/examples/small.toml"
+    stderr = f"{base / config}: width: it is unknown"
+    monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, stderr=stderr))
+
+    with pytest.raises(WorkshopError) as raised:
+        render.build_base(root, base, project, root / config, "main")
+
+    first_line = str(raised.value).splitlines()[0]
+    assert "project demo" in first_line
+    assert "config file" not in first_line
+    assert stderr in str(raised.value)
 
 
 def test_base_build_that_exits_1_but_wrote_its_files_is_used(

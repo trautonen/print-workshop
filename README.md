@@ -84,7 +84,7 @@ uv run workshop render <project> --against main --pr <number>
 
 `--pr` also writes the table and the comparison images into the Renders section of the pull request. It adds the section at the end of the description when there is none. `--pr` needs `--against`. Without `--pr`, the command only prints the table and writes the PNGs to `build/`.
 
-`--pr` needs an open pull request and the GitHub CLI `gh`, version 2.99.0 or later. Log in with `gh auth login` to an account with push access to the repository.
+`--pr` needs an open pull request and the GitHub CLI `gh`, version 2.99.0 or later. Log in with `gh auth login` to an account with push access to the repository. If the description has no Renders section and ends inside a code block or an HTML comment that is not closed, the command stops, because it cannot add the section there. Close the code block or the comment and run the command again.
 
 Each run replaces the whole Renders section. To show several examples or projects, use `--all` in place of both the project name and `--config`, so that one run covers them all. One run can attach at most 50 images. Above that limit, render one named project, with one config file if it is parametric.
 

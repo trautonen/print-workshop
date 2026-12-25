@@ -5,7 +5,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
-from conftest import AddDemo
+from conftest import AddDemo, import_render
 from typer.testing import CliRunner
 
 from workshop.cli import app
@@ -23,8 +23,7 @@ def build() -> Model:
 @pytest.fixture(scope="module")
 def render() -> ModuleType:
     """The render module, imported before the repository fixture replaces sys.modules with a copy."""
-    pytest.importorskip("pyvista", reason="needs the render extra: uv sync --extra render")
-    return importlib.import_module("workshop.render")
+    return import_render()
 
 
 def test_importing_the_renderer_without_pyvista_raises_a_workshop_error(monkeypatch: pytest.MonkeyPatch):

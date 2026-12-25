@@ -17,7 +17,7 @@ from workshop.hardware import join_sizes, load_catalogue, load_fits
 from workshop.new_project import create_project
 from workshop.projects import Project, describe_broken_project, find_projects, find_repository, get_project
 from workshop.publish_check import NotARepositoryError, check_repository, repository_top, tracked_files
-from workshop.pull_request import ComparedRun, resolve_pull_request, write_renders_section
+from workshop.pull_request import ComparedRun, find_pull_request_number, write_renders_section
 
 if TYPE_CHECKING:
     from typer._click.core import Context
@@ -273,7 +273,7 @@ def render(
     prepare_renderer()
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config_file, render_all)
-    number = None if pull_request is None else resolve_pull_request(repository, requested_number)
+    number = None if pull_request is None else find_pull_request_number(repository, requested_number)
     compared_runs = []
     for run_report in render_runs(repository, runs, view_names, against, printer):
         run_name = describe_run(run_report.project, run_report.config)

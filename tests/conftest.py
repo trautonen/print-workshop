@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import subprocess
@@ -5,6 +6,7 @@ import sys
 from collections.abc import Callable, Mapping
 from itertools import pairwise
 from pathlib import Path
+from types import ModuleType
 from typing import TypedDict, Unpack
 
 import pytest
@@ -105,6 +107,17 @@ class FakeGh:
             self.body = options["input"] or ""
             self.attached = [path for flag, path in pairwise(command) if flag == "--attach"]
         return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+
+
+def import_render() -> ModuleType:
+    """The render module. Without the render extra, the calling test or module is skipped, but fails in CI.
+
+    Call it before the repository fixture replaces sys.modules with a copy.
+    """
+    # CI installs the render extra, so the import below fails there when the extra is missing.
+    if not os.environ.get("CI"):
+        pytest.importorskip("pyvista", reason="needs the render extra: uv sync --extra render")
+    return importlib.import_module("workshop.render")
 
 
 def write_wide_printer(repository: Path) -> None:

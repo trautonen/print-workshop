@@ -13,7 +13,7 @@ import workshop.build
 from workshop.checks import CheckResult, Level, check_part
 from workshop.cli import app
 from workshop.errors import WorkshopError
-from workshop.export import write_part
+from workshop.export import write_assembly, write_part
 from workshop.meshes import PartMesh, mesh_part
 from workshop.model import Model, Part
 from workshop.printers import Nozzle, Plate, Printer
@@ -95,6 +95,16 @@ def test_a_part_and_its_inlay_are_one_object_with_two_named_bodies(tmp_path: Pat
         settings = ElementTree.fromstring(archive.read("Metadata/model_settings.config"))
     names = [name.get("value") for name in settings.findall("object/part/metadata[@key='name']")]
     assert names == ["box (PLA)", "text (PLA)"]
+
+
+def test_bodies_made_from_one_shape_object_keep_their_own_names_in_the_assembly(tmp_path: Path):
+    box = Box(10, 10, 10)
+    first = Part("first", box, inlays={"label": Pos(0, 0, 5.5) * Box(4, 4, 1)})
+    second = Part("second", Pos(20, 0, 0) * box)
+
+    path = write_assembly(Model(parts=[first, second]), tmp_path)
+
+    assert [body.label for body in import_step(path).children] == ["first", "label", "second"]
 
 
 def test_xy_scale_changes_only_x_and_y_of_the_mesh(tmp_path: Path):

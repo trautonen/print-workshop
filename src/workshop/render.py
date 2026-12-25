@@ -1,7 +1,8 @@
 """Renders parts and assemblies from fixed views, so that renders of every project look alike.
 
-Every scene comes from STEP files, also for the working tree. A round trip through STEP changes the order of the
-vertices, so only renders of two STEP files can be compared byte for byte.
+Every scene comes from STEP files, also for the working tree, because a round trip through STEP changes the order of the
+vertices. Two STEP files of the same bodies can still render to slightly different pixels. Scenes are therefore compared
+by their bodies first, and by their renders only when the bodies differ.
 """
 
 import ctypes
@@ -16,7 +17,7 @@ import tempfile
 import tomllib
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from io import BytesIO
 from pathlib import Path
@@ -29,7 +30,7 @@ from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFont
 
 from workshop.build import build_model, output_folder
-from workshop.errors import WorkshopError
+from workshop.errors import FIX_CAUSE_ADVICE, WorkshopError
 from workshop.export import part_shapes, write_assembly, write_step
 from workshop.fonts import FONT_PATH
 from workshop.joint_checks import MAX_SHARED_VOLUME, shared_volume
@@ -87,6 +88,8 @@ COMPARISON_COLUMNS = ("base", "head", "changed")
 COMPARISON_FADE = 0.35  # How much of the head's colour stays in the third column.
 COMPARISON_THRESHOLD = 8  # Per colour channel, out of 255, for a pixel to count as changed.
 COMPARISON_MARK_COLOUR = (255, 0, 255)
+
+MATCH_TOLERANCE = 0.0001  # In mm. Covers the rounding of one body in two STEP files and their meshes.
 
 EGL_MESSAGE = (
     "system library EGL: it is missing, and rendering needs it. "
@@ -239,21 +242,68 @@ def load_scenes(folder: Path) -> Scenes:
     assembly_file = folder / f"{ASSEMBLY_NAME}.step"
     if not assembly_file.is_file():
         return Scenes(parts, None)
-    # The assembly lists each part followed by its inlays, then the hardware. Hardware may share a name with a part, so
-    # only the first body with that name is the part.
-    body_counts = {name: len(scene.bodies) for name, scene in parts.items()}
-    children = import_children(assembly_file)
+    # The assembly lists each part followed by its inlays, then the hardware. Parts are recognised by their geometry,
+    # because the labels are unreliable in files where bodies share one shape: all of them have the same label there.
+    unmatched = dict(parts)
+    remaining = [Body(shape, mesh_shape(shape), HARDWARE_COLOUR) for shape in import_children(assembly_file)]
     bodies: list[Body] = []
-    index = 0
-    while index < len(children):
-        body_count = body_counts.pop(children[index].label, None)
-        if body_count is None:
-            bodies.append(Body(children[index], mesh_shape(children[index]), HARDWARE_COLOUR))
-            index += 1
+    while remaining:
+        name = next((name for name, part in unmatched.items() if starts_with_part(remaining, part)), None)
+        if name is None:
+            bodies.append(remaining.pop(0))
         else:
-            bodies += part_bodies(children[index : index + body_count])
-            index += body_count
+            for part_body in unmatched.pop(name).bodies:
+                bodies.append(replace(remaining.pop(0), colour=part_body.colour))
     return Scenes(parts, Scene(bodies))
+
+
+def starts_with_part(bodies: Sequence[Body], part: Scene) -> bool:
+    """Whether the first bodies equal the bodies of the part, one by one."""
+    return len(bodies) >= len(part.bodies) and all(
+        have_equal_measures(body.mesh, part_body.mesh) for body, part_body in zip(bodies, part.bodies, strict=False)
+    )
+
+
+def have_equal_measures(first: trimesh.Trimesh, second: trimesh.Trimesh) -> bool:
+    """Whether the bounds, the volume and the centre of mass of two meshes agree within the tolerance."""
+    return bool(
+        np.allclose(first.bounds, second.bounds, rtol=0, atol=MATCH_TOLERANCE)
+        and np.allclose(first.center_mass, second.center_mass, rtol=0, atol=MATCH_TOLERANCE)
+        # A surface that moves by the tolerance changes the volume by the tolerance times its area.
+        and abs(first.volume - second.volume) <= MATCH_TOLERANCE * first.area
+    )
+
+
+def have_equal_vertices(first: trimesh.Trimesh, second: trimesh.Trimesh) -> bool:
+    """Whether every vertex of each mesh has a counterpart in the other within the tolerance."""
+    return all(
+        bool(np.all(mesh.kdtree.query(other.vertices)[0] <= MATCH_TOLERANCE))
+        for mesh, other in ((first, second), (second, first))
+    )
+
+
+def occupy_equal_volume(first: Shape, second: Shape) -> bool:
+    """Whether the volume that two shapes share is the whole volume of each."""
+    volume = max(sum(solid.volume for solid in shape.solids()) for shape in (first, second))
+    return volume - shared_volume(first, second) <= MAX_SHARED_VOLUME
+
+
+def have_equal_bodies(first: Scene, second: Scene) -> bool:
+    """Whether two scenes have the same bodies in the same order with the same colours.
+
+    Two bodies are the same when their measures and vertices agree and they occupy the same volume. Triangles are not
+    compared, because two STEP files can split the same face into different ones.
+    """
+    if len(first.bodies) != len(second.bodies):
+        return False
+    pairs = list(zip(first.bodies, second.bodies, strict=True))
+    # The shared volume of one detailed body can take seconds, so it is left until every other check has passed.
+    return all(
+        body.colour == other.colour
+        and have_equal_measures(body.mesh, other.mesh)
+        and have_equal_vertices(body.mesh, other.mesh)
+        for body, other in pairs
+    ) and all(occupy_equal_volume(body.shape, other.shape) for body, other in pairs)
 
 
 def import_children(file: Path) -> list[Shape]:
@@ -312,7 +362,9 @@ def render_scene(scene: Scene, views: Sequence[str], bounds: Bounds) -> dict[str
                 feature_edges=True,
                 manifold_edges=False,
             )
-            plotter.add_mesh(edges, color=EDGE_COLOUR, line_width=EDGE_LINE_WIDTH, lighting=False)
+            # A rounded body has no such edges, and pyvista raises an error for an empty mesh.
+            if edges.n_points:
+                plotter.add_mesh(edges, color=EDGE_COLOUR, line_width=EDGE_LINE_WIDTH, lighting=False)
         images = {}
         for name in views:
             frame_camera(plotter.camera, VIEWS[name], bounds)
@@ -384,6 +436,9 @@ def compare_scene(
     if base is None:
         rows = [(view, None, head_renders[view]) for view in views]
         return Comparison(name, Status.ADDED, file_name), (file_name, compare_image(rows))
+    # Different triangles of the same face change a few pixels, so equal bodies are not left to the renders.
+    if have_equal_bodies(base, head):
+        return Comparison(name, Status.UNCHANGED, None), None
     # Both sides get the same frame, so that a part that only got shorter shows the change.
     bounds = union(base.bounds, head.bounds)
     base_renders = render_scene(base, views, bounds)
@@ -445,22 +500,46 @@ def write_model_steps(model: Model, folder: Path) -> None:
     write_assembly(model, folder)
 
 
-def run_git(repository: Path, *arguments: str) -> str:
-    process = subprocess.run(["git", "-C", str(repository), *arguments], capture_output=True, text=True, check=False)
-    if process.returncode:
-        raise WorkshopError(
-            f"git {arguments[0]}: {process.stderr.strip()}. Check that the ref given to --against exists"
+def run_git(repository: Path, *arguments: str, advice: str) -> str:
+    """Runs git in the repository and returns its standard output.
+
+    The error for a failure gives the `advice`, followed by what git wrote to its standard error.
+    """
+    try:
+        process = subprocess.run(
+            ["git", "-C", str(repository), *arguments], capture_output=True, text=True, check=False
         )
+    except FileNotFoundError as error:
+        raise WorkshopError("command git: it is not installed. Install git") from error
+    if process.returncode:
+        raise WorkshopError(f"command git {arguments[0]}: it failed. {advice}:\n{process.stderr.strip()}")
     return process.stdout.strip()
 
 
 @contextmanager
 def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
     """Checks out the commit that `ref` names in a temporary worktree, and removes the worktree afterwards."""
-    commit = run_git(repository, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+    # This fails outside a git repository, where the next command would blame the ref.
+    run_git(repository, "rev-parse", "--show-toplevel", advice="Run the comparison in a git clone of the repository")
+    commit = run_git(
+        repository,
+        "rev-parse",
+        "--verify",
+        "--end-of-options",
+        f"{ref}^{{commit}}",
+        advice="Check that the ref given to --against exists",
+    )
     with tempfile.TemporaryDirectory() as temporary:
         folder = Path(temporary) / "base"
-        run_git(repository, "worktree", "add", "--detach", str(folder), commit)
+        run_git(
+            repository,
+            "worktree",
+            "add",
+            "--detach",
+            str(folder),
+            commit,
+            advice=FIX_CAUSE_ADVICE,
+        )
         try:
             yield folder
         finally:
@@ -579,6 +658,14 @@ def build_base(
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
     if not (folder / f"{ASSEMBLY_NAME}.step").is_file():
+        is_outside_config = base_config is not None and not base_config.is_relative_to(base)
+        # The build starts an error about a config file with the path of the file.
+        if is_outside_config and str(base_config) in process.stderr:
+            raise WorkshopError(
+                f"config file {base_config}: the build of project {project.settings.name} at {ref} does not accept it. "
+                "Compare with a newer ref, or use a config file that is in the repository both at that ref and in the "
+                f"working tree:\n{process.stderr.strip()}"
+            )
         raise WorkshopError(
             f"project {project.settings.name}: the build at {ref} failed. "
             f"Fix the build at that ref or give another ref to --against:\n{process.stderr.strip()}"
