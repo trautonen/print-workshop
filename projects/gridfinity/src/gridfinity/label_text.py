@@ -18,6 +18,7 @@ from .parameters import (
     INSERT_TEXT_FRONT_MARGIN,
     INSERT_TEXT_SIDE_MARGIN,
     LEDGE_INSET,
+    MIN_TEXT_HEIGHT,
     SHELF_TEXT_SIDE_MARGIN,
     SYMBOL_GAP_RATIO,
     SYMBOL_HEIGHT_RATIO,
@@ -50,7 +51,8 @@ class TextLine:
     """Text and symbols on a line.
 
     `bottom_y` and `top_y` cover capitals, descenders and symbols, whether or not the text has any descenders. Labels
-    with the same symbols or without any therefore share one baseline.
+    with the same symbols or without any therefore share one baseline. Accents and brackets can reach past
+    `bottom_y` and `top_y`.
     """
 
     outline: Sketch
@@ -61,6 +63,11 @@ class TextLine:
     def length(self) -> float:
         return self.top_y - self.bottom_y
 
+    @property
+    def centre_y(self) -> float:
+        """The middle between `bottom_y` and `top_y`."""
+        return (self.bottom_y + self.top_y) / 2
+
 
 def label_text(shape: BoxShape, label: str) -> Shape:
     """Text inlaid in the shelf, or in the face of the label insert, seen from above."""
@@ -70,7 +77,7 @@ def label_text(shape: BoxShape, label: str) -> Shape:
     bounds = line.outline.bounding_box()
     centre_x = (bounds.min.X + bounds.max.X) / 2
     if area.front_margin is None:
-        y = (area.front_y + area.back_y) / 2 - (line.bottom_y + line.top_y) / 2
+        y = (area.front_y + area.back_y) / 2 - line.centre_y
     else:
         y = area.front_y + area.front_margin - bounds.min.Y
     # Upward whatever way an outline runs: a clockwise symbol face would otherwise extrude down.
@@ -90,7 +97,7 @@ def shelf_text_area(shape: BoxShape) -> TextArea:
 
 def insert_text_area(shape: BoxShape) -> TextArea:
     return TextArea(
-        name="label",
+        name="label insert",
         front_y=shape.label_front_y,
         back_y=shape.label_back_y,
         text_width=shape.label_width - 2 * INSERT_TEXT_SIDE_MARGIN,
@@ -99,27 +106,29 @@ def insert_text_area(shape: BoxShape) -> TextArea:
 
 
 def check_text(shape: BoxShape, label: str, line: TextLine, area: TextArea) -> None:
-    size = line.outline.bounding_box().size
-    width, length = size.X, size.Y
+    width = line.outline.bounding_box().size.X
     if width > area.text_width:
         raise WorkshopError(
             f'box {shape.number}: label "{label}" is {width:.1f} mm wide at {shape.text_height:g} mm text '
             f"height, but the {area.name} has room for {area.text_width:.1f} mm. "
             "Shorten the label or use a wider box"
         )
-    needed_length = line.length + 2 * TEXT_MARGIN
-    if needed_length > area.length:
+    if length_needed_on_area(line, area) > area.length:
+        fits_smaller = length_needed_on_area(text_line(label, MIN_TEXT_HEIGHT), area) <= area.length
+        advice = "Use a smaller text_height" if fits_smaller else "Use a deeper shelf_depth"
         raise WorkshopError(
-            f"box {shape.number}: {shape.text_height:g} mm text needs {needed_length:.1f} mm, "
-            f"but the visible {area.name} is {area.length:.1f} mm. "
-            "Use a smaller text_height or a deeper shelf_depth"
+            f'box {shape.number}: label "{label}" at {shape.text_height:g} mm text height does not fit '
+            f"the visible depth of the {area.name}. {advice}"
         )
-    if area.front_margin is not None and area.front_margin + length + TEXT_MARGIN > area.length:
-        raise WorkshopError(
-            f"box {shape.number}: {shape.text_height:g} mm text {area.front_margin:g} mm from the front of the "
-            f"{area.name} comes within {TEXT_MARGIN:g} mm of its back. "
-            "Use a smaller text_height or a deeper shelf_depth"
-        )
+
+
+def length_needed_on_area(line: TextLine, area: TextArea) -> float:
+    """The length that a text area needs for the line where `label_text` places it."""
+    bounds = line.outline.bounding_box()
+    length_with_margins = line.length + 2 * TEXT_MARGIN
+    if area.front_margin is None:
+        return max(length_with_margins, 2 * max(line.centre_y - bounds.min.Y, bounds.max.Y - line.centre_y))
+    return max(length_with_margins, area.front_margin + bounds.size.Y + TEXT_MARGIN)
 
 
 def text_line(label: str, text_height: float) -> TextLine:
