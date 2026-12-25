@@ -79,6 +79,12 @@ def check_shelf(shape: BoxShape) -> None:
             f"box {shape.number}: a {shape.shelf_depth:g} mm shelf has no room for a label insert. "
             "Use a deeper shelf_depth"
         )
+    # Rounded, so that floating-point noise does not accept a shelf that ends exactly at the inner face of the wall.
+    if round(shape.cavity_back_y - shape.shelf_front_y, 6) <= 0:
+        raise WorkshopError(
+            f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is hidden in the {shape.wall_thickness:g} mm "
+            "back wall. Use a deeper shelf_depth or a thinner wall"
+        )
     if shape.shelf_depth > shape.max_shelf_depth:
         deepest = math.floor(shape.max_shelf_depth * 10) / 10  # Down, so that the named depth is accepted.
         raise WorkshopError(

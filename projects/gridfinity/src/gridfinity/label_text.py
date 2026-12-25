@@ -17,7 +17,6 @@ from .box_shape import BoxShape
 from .parameters import (
     INSERT_TEXT_FRONT_MARGIN,
     INSERT_TEXT_SIDE_MARGIN,
-    LEDGE_INSET,
     MIN_TEXT_HEIGHT,
     SHELF_TEXT_SIDE_MARGIN,
     SYMBOL_GAP_RATIO,
@@ -86,11 +85,10 @@ def label_text(shape: BoxShape, label: str) -> Shape:
 
 
 def shelf_text_area(shape: BoxShape) -> TextArea:
-    covered_by_back = LEDGE_INSET if shape.has_lip else shape.wall_thickness
     return TextArea(
         name="shelf",
         front_y=shape.shelf_front_y,
-        back_y=shape.length / 2 - covered_by_back,
+        back_y=shape.ledge_y if shape.has_lip else shape.cavity_back_y,
         text_width=shape.width - 2 * shape.wall_thickness - 2 * SHELF_TEXT_SIDE_MARGIN,
     )
 

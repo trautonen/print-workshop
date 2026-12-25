@@ -109,6 +109,11 @@ class BoxShape:
         return self.length / 2 - LEDGE_INSET
 
     @property
+    def cavity_back_y(self) -> float:
+        """The inner face of the back wall."""
+        return self.length / 2 - self.wall_thickness
+
+    @property
     def shelf_top_z(self) -> float:
         return self.ledge_z - INSERT_SHELF_BELOW_LEDGE if self.holds_insert else self.rim_z - SHELF_BELOW_RIM
 
@@ -136,7 +141,7 @@ class BoxShape:
         """The lowest number of height units, from that of the box up, that allows a shelf of this depth."""
         missing_height = (shelf_depth - self.max_shelf_depth) * SHELF_UNDERSIDE_SLOPE
         # Rounded, so that floating-point noise does not add a height unit.
-        missing_units = math.ceil(round(missing_height / HEIGHT_UNIT, 9))
+        missing_units = math.ceil(round(missing_height / HEIGHT_UNIT, 6))
         return self.height_units + max(missing_units, 0)
 
     @property
