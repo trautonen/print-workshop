@@ -133,7 +133,9 @@ TAB_KEEP_OUT = 0.01  # Chosen. Keeps the groove and the chamfer from leaving a s
 DEFAULT_TEXT_HEIGHT = 5.0  # Chosen. Of the capitals. Straight strokes are 1.0 mm wide at 5 mm.
 TEXT_DEPTH = 0.6  # Chosen. Three layers of 0.2 mm.
 SHELF_TEXT_SIDE_MARGIN = 2.0  # Chosen. From the box walls.
-INSERT_TEXT_SIDE_MARGIN = 0.5  # Chosen. From the ends of the label insert, which stand clear of the box walls.
+MIN_BODY_WIDTH_BESIDE_GROOVE = 0.8  # Chosen. Two lines, between the text and the groove at an end of the label insert.
+# From the ends of the label insert, which stand clear of the box walls.
+INSERT_TEXT_SIDE_MARGIN = GROOVE_DEPTH + MIN_BODY_WIDTH_BESIDE_GROOVE
 INSERT_TEXT_FRONT_MARGIN = 1.4  # Chosen. From the front edge of the label insert.
 TEXT_MARGIN = 1.0  # Chosen. Above the capitals and below the descenders.
 
