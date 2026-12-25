@@ -50,8 +50,8 @@ def box_part(shape: BoxShape, magnets: Magnets) -> Part:
         f"box_{shape.number}_{filament}",
         body,
         inlays={} if text is None else {f"text {tag}": text},
-        title=f"{shape.name} {tag}",
-        body_label=f"box {tag}",
+        object_name=f"{shape.name} {tag}",
+        body_name=f"box {tag}",
         xy_scale=filament_scale(filament),
         seam=partial(seam_mask, width=shape.width, length=shape.length),
     )
@@ -68,8 +68,8 @@ def label_part(shape: BoxShape, label: str) -> Part:
         to_origin * body,
         print_rotation=(0, 180, 0),
         inlays={f"text {tag}": to_origin * text},
-        title=f"{shape.name} label {tag}",
-        body_label=f"label {tag}",
+        object_name=f"{shape.name} label {tag}",
+        body_name=f"label {tag}",
         xy_scale=filament_scale(filament),
     )
 

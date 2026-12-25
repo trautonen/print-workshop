@@ -32,9 +32,9 @@ class Part:
     """Degrees about X, then Y, then Z, that turn the part onto the plate."""
     inlays: Mapping[str, Shape] = field(default_factory=dict)
     """Bodies that can print in a second colour, by the name the slicer shows."""
-    title: str | None = None
+    object_name: str | None = None
     """Name of the object in the slicer. Default: the part's name."""
-    body_label: str | None = None
+    body_name: str | None = None
     """Name of the main body in the slicer. Default: the part's name."""
     xy_scale: float = 1.0
     seam: SeamPainter | None = None
@@ -47,7 +47,7 @@ class Part:
                 f'part "{self.name}": the name is not valid. '
                 f'Use lower-case letters, digits, _ and -, other than "{ASSEMBLY_NAME}"'
             )
-        file_names = Counter(inlay_file_name(self.name, label) for label in self.inlays)
+        file_names = Counter(inlay_file_name(self.name, inlay_name) for inlay_name in self.inlays)
         for file_name, count in file_names.items():
             if count > 1:
                 raise WorkshopError(
@@ -86,5 +86,5 @@ class Model:
                     )
 
 
-def inlay_file_name(part_name: str, label: str) -> str:
-    return f"{part_name}_{re.sub(r'[^a-z0-9]+', '_', label.lower()).strip('_')}"
+def inlay_file_name(part_name: str, inlay_name: str) -> str:
+    return f"{part_name}_{re.sub(r'[^a-z0-9]+', '_', inlay_name.lower()).strip('_')}"

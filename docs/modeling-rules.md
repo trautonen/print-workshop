@@ -97,7 +97,7 @@ Use these terms with one meaning:
 
 - `plate` is the printer's build plate. `baseplate` is the Gridfinity base.
 - `hardware` is the non-printed objects in an assembly. `catalogue` is the sizes and fits from `hardware/`. One catalogue file, `hardware/sizes.toml`, covers screws, nuts and washers.
-- `label` is a printed label. Names that the slicer shows end in `_name`. The current `Part` fields are `title` for the object and `body_label` for its main body.
+- `label` is a printed label. Names that the slicer shows end in `_name`.
 - The cut overshoot is `CUT_OVERSHOOT`.
 - Names use British spelling for centre, except where they match build123d, such as `Align.CENTER`. Project names follow forms such as `centre_x`, `SLIDER_CENTRE_X` and `magnet_centres`.
 - The project model key is `config` in `project.toml`.
