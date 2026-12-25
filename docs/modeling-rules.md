@@ -6,7 +6,7 @@ These rules come from build123d's own guidance (work in 2D before 3D, fillet lat
 
 ## Files
 
-Every project is a package from its first commit.
+Every project is a package from its first commit. `src/workshop/template/`, this document and every project follow one layout. A change to the layout changes all three together.
 
 ```text
 src/sd_card_box/
@@ -74,7 +74,7 @@ A project whose parts depend on the size of the printer adds a parameter named `
 ## Rules
 
 1. *Parameters.* Every dimension is a named value in millimetres. A constant has a comment when it has a source (a measurement, a standard, the catalogue or a printed fit test) or a reason that helps a reader. A plain design value needs no comment. A section comment may give the source for the values under it. Values that follow from others are calculated, not typed again.
-2. *Fits.* A clearance comes from a named fit in `hardware/fits.toml`, is stated per side, and is never added silently to a nominal size. If no fit is right, it is its own parameter with a comment that says why.
+2. *Fits.* A clearance comes from a named fit in `hardware/fits.toml`, is stated per side, and is never added silently to a nominal size. `uv run workshop hardware fits` lists the named fits. When a named fit is right for a clearance, do not type the clearance into a project. When no named fit is right, the clearance is its own parameter with a comment that says why. Every screw size comes from `hardware/`. Never type a screw size into a project.
 3. *Two kinds of values.* Options that a user may change go in the Pydantic model with limits. Values that must stay fixed, such as the Gridfinity standard, are constants in `parameters.py`. That file also holds the `DEFAULT_`, `MIN_` and `MAX_` values that `config.py` uses.
 4. *Impossible combinations* stop the build before any geometry is made. The message says what to change.
 5. *Coordinates.* The origin sits on a mating face or an axis of symmetry. Document it as described in [Module contents](#module-contents).
