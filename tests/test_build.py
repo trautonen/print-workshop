@@ -1,5 +1,4 @@
 import zipfile
-from collections.abc import Callable
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -7,12 +6,14 @@ import numpy as np
 import pytest
 import trimesh
 from build123d import Box, Compound, Pos, import_step
+from conftest import PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, write_wide_printer
 from typer.testing import CliRunner
 
+import workshop.build
 from workshop.checks import CheckResult, Level, check_part
 from workshop.cli import app
 from workshop.errors import WorkshopError
-from workshop.export import write_part
+from workshop.export import write_assembly, write_part
 from workshop.meshes import PartMesh, mesh_part
 from workshop.model import Model, Part
 from workshop.printers import Nozzle, Plate, Printer
@@ -23,11 +24,6 @@ PRINTER = Printer(
     nozzle=(Nozzle(name="only", reach_x=(0, 200), reach_y=(0, 200), max_height=200),),
 )
 NAMESPACE = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
-SETTINGS = """\
-name = "demo"
-description = "A block"
-entry = "demo:build"
-"""
 BLOCK = """\
 from build123d import Box, Cylinder
 from workshop.model import Hardware, Model, Part
@@ -35,39 +31,6 @@ from workshop.model import Hardware, Model, Part
 def build() -> Model:
     return Model(parts=[Part("block", Box(20, 10, 5))], hardware=[Hardware("screw", Cylinder(1, 8))])
 """
-SIZED_BLOCK = """\
-from build123d import Box
-from pydantic import BaseModel
-from workshop.model import Model, Part
-
-class Size(BaseModel):
-    width: float
-
-def build(config: Size) -> Model:
-    return Model(parts=[Part("block", Box(config.width, 10, 5))])
-"""
-PRINTER_SIZED_BLOCK = """\
-from build123d import Box
-from workshop.model import Model, Part
-from workshop.printers import Printer
-
-def build(printer: Printer) -> Model:
-    return Model(parts=[Part("block", Box(printer.plate.width, 10, 5))])
-"""
-
-AddDemo = Callable[..., Path]
-
-
-@pytest.fixture
-def add_demo(repository: Path) -> AddDemo:
-    def add(code: str, *, extra_settings: str = "") -> Path:
-        folder = repository / "projects/demo"
-        (folder / "src").mkdir(parents=True)
-        (folder / "project.toml").write_text(SETTINGS + extra_settings)
-        (folder / "src/demo.py").write_text(code)
-        return folder
-
-    return add
 
 
 def run(*arguments: str):
@@ -132,6 +95,16 @@ def test_a_part_and_its_inlay_are_one_object_with_two_named_bodies(tmp_path: Pat
         settings = ElementTree.fromstring(archive.read("Metadata/model_settings.config"))
     names = [name.get("value") for name in settings.findall("object/part/metadata[@key='name']")]
     assert names == ["box (PLA)", "text (PLA)"]
+
+
+def test_bodies_made_from_one_shape_object_keep_their_own_names_in_the_assembly(tmp_path: Path):
+    box = Box(10, 10, 10)
+    first = Part("first", box, inlays={"label": Pos(0, 0, 5.5) * Box(4, 4, 1)})
+    second = Part("second", Pos(20, 0, 0) * box)
+
+    path = write_assembly(Model(parts=[first, second]), tmp_path)
+
+    assert [body.label for body in import_step(path).children] == ["first", "label", "second"]
 
 
 def test_xy_scale_changes_only_x_and_y_of_the_mesh(tmp_path: Path):
@@ -232,8 +205,7 @@ def test_a_wrong_config_value_is_named(add_demo: AddDemo):
 
 def test_a_project_can_size_its_parts_for_the_chosen_printer(repository: Path, add_demo: AddDemo):
     add_demo(PRINTER_SIZED_BLOCK)
-    wide_printer = (repository / "printers/test.toml").read_text().replace("200", "300")
-    (repository / "printers/wide.toml").write_text(wide_printer)
+    write_wide_printer(repository)
     (repository / "settings.local.toml").write_text('printer = "wide"\n')
 
     assert run("build", "demo").exit_code == 0
@@ -252,6 +224,44 @@ def test_check_all_covers_every_example(add_demo: AddDemo):
     assert result.exit_code == 1
     assert "fits" in result.stdout
     assert "too_wide" in result.stdout
+
+
+def test_check_all_leaves_out_a_private_project(add_demo: AddDemo):
+    add_demo(BLOCK.replace("Box(20,", "Box(300,"), private=True)
+
+    result = run("check", "--all")
+
+    assert result.exit_code == 0, result.output
+    assert "demo" not in result.output
+
+
+@pytest.mark.parametrize("arguments", [[], ["demo", "--all"]])
+def test_check_rejects_neither_or_both_of_a_name_and_all_and_checks_nothing(
+    add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch, arguments: list[str]
+):
+    add_demo(BLOCK)
+    checked = []
+    monkeypatch.setattr(workshop.build, "check_project", lambda *arguments: checked.append(arguments))
+
+    result = run("check", *arguments)
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert checked == []
+
+
+def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch):
+    folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
+    (folder / "examples").mkdir()
+    (folder / "examples/fits.toml").write_text("width = 30\n")
+    checked = []
+    monkeypatch.setattr(workshop.build, "check_project", lambda *arguments: checked.append(arguments))
+
+    result = run("check", "--all", "--config", str(folder / "examples/fits.toml"))
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert checked == []
 
 
 def test_new_project_builds_and_passes_its_checks(repository: Path):

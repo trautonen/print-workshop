@@ -62,14 +62,14 @@ def build() -> Model:
 
 A parametric project takes its Pydantic model as the first argument: `build(config: SdCardBoxConfig)`.
 
-A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: SdCardBoxConfig, printer: Printer)`. It gets the printer named by `--printer` on `workshop build` or `workshop check`, or else the one the local settings choose. No project assumes a certain printer.
+A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: SdCardBoxConfig, printer: Printer)`. It gets the printer named by `--printer` on `workshop build`, `workshop check` or `workshop render`, or else the one the local settings choose. No project assumes a certain printer.
 
 - Parts are modelled where they sit in the assembly. `print_rotation` turns each one onto the plate. A part printed separately and fitted afterwards, such as Gridfinity's label insert, may be modelled where it sits and then moved by the assembly to its own origin for printing. Export lowers each part only in Z, so a part left where it sits would also be offset on the plate in X and Y. Such a part therefore does not appear in its fitted position in `assembly.step`.
 - `inlays` are the bodies that can print in a second colour.
 - `hardware` holds cards, devices and other things that are not printed. They appear in `assembly.step` for interference checks and are never exported for printing. The joint checks also test the screws, nuts and washers of joints, see [Screw joints](#screw-joints).
 - `xy_scale` enlarges a part in X and Y for filament shrinkage. `seam` paints where the seam goes. `bodies` states how many separate bodies the mesh has, if it is not one.
 - `joints` lists the screws that hold parts together, see [Screw joints](#screw-joints). `build` passes each `Joint` to the build functions of both parts it joins and lists the same objects in `joints`. The checks test the holes that the parts cut.
-- `Model`, `Part` and `Hardware` come from `workshop.model`. `workshop build` and `workshop check` do all exporting and checking.
+- `Model`, `Part` and `Hardware` come from `workshop.model`. The `workshop` commands do all exporting, checking and rendering, so project code does none of it.
 
 ## Rules
 

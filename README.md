@@ -21,7 +21,7 @@ uv installs Python 3.13 if it is missing.
 printer = "x2d"
 ```
 
-A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build` and `workshop check` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`.
+A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check` or `workshop render` chooses a printer for that run and overrides `settings.local.toml`. [Renders](#renders) describes an exception for `--against`. To add a printer, add a file to `printers/`.
 
 ## Projects
 
@@ -35,6 +35,62 @@ uv run workshop check cable-clip   # Checks the meshes and screw joints without 
 A parametric project also needs `--config <file.toml>`. `workshop describe <project>` prints the JSON Schema of its config, and its `examples/` folder has files to start from.
 
 Each project is a folder in `projects/` with a `project.toml` that describes it. [docs/modeling-rules.md](docs/modeling-rules.md) explains how its code is laid out.
+
+## Renders
+
+Install the render extra:
+
+```sh
+uv sync --extra render
+```
+
+A later plain `uv sync` removes the extra again. On Linux, rendering also needs the system packages `libegl1` and `libegl-mesa0`.
+
+```sh
+uv run workshop render <project>
+uv run workshop render <project> --config <file.toml>
+uv run workshop render --all
+uv run workshop render <project> --views iso,front,right
+```
+
+The command writes PNGs of every part and the assembly with fixed size, colours, lighting and framing. The default views are `iso`, `iso_under`, `front` and `top`. `right` and `bottom` are also available. The assembly is not rendered when parts of the project overlap.
+
+Files go in `build/<project>/renders/`, or `build/<project>/<config>/renders/` with a config file. `<config>` is the name of the config file without `.toml`. The config file is the one given to `--config` or, with `--all`, each file in the `examples/` folder of a parametric project. Each part has a `<part>.<view>.png`, the assembly has an `assembly.<view>.png`, and `renders.json` indexes the output. A run overwrites files by name and leaves the other images of earlier runs in the folder. The folder's `renders.json` lists only the images of the last run that wrote to it.
+
+```sh
+uv run workshop render <project> --against main
+```
+
+`--against <git-ref>` compares two versions of the project and prints a Markdown table. The head is the working tree, including uncommitted changes. The base is the commit that the given ref names. Private projects cannot use `--against`.
+
+The comparison treats the base as empty in these cases:
+
+- The ref has no project in the same folder.
+- The project has another name at the ref.
+- The config file, from `--config` or `--all`, is in the repository but does not exist at the ref.
+- The project takes a config file at the ref but none in the working tree.
+- The project takes a config file in the working tree but none at the ref.
+
+Every part is then reported as added, and the command prints the reason. The assembly is reported as added too, unless parts of the project overlap in the working tree. The table leaves the assembly out in that case.
+
+The command writes a base/head comparison image named `<part>.compare.png` only for each part that changed or was added. The assembly gets `assembly.compare.png` under the same condition. When only the base's parts overlap, the assembly is reported as added and the command says why.
+
+```sh
+# Updates the pull request of the current branch.
+uv run workshop render <project> --against main --pr
+# Updates the pull request with the given number.
+uv run workshop render <project> --against main --pr <number>
+```
+
+`--pr` also writes the table and the comparison images into the Renders section of the pull request. It adds the section at the end of the description when there is none. `--pr` needs `--against`. Without `--pr`, the command only prints the table and writes the PNGs to `build/`.
+
+`--pr` needs an open pull request and the GitHub CLI `gh`, version 2.99.0 or later. Log in with `gh auth login` to an account with push access to the repository. If the description has no Renders section and ends inside a code block or an HTML comment that is not closed, the command stops, because it cannot add the section there. Close the code block or the comment and run the command again.
+
+Each run replaces the whole Renders section. To show several examples or projects, use `--all` in place of both the project name and `--config`, so that one run covers them all. One run can attach at most 50 images. Above that limit, render one named project, with one config file if it is parametric.
+
+A status covers only what the rendered views show. A change that none of them shows is reported as unchanged, so choose views with `--views` that show it.
+
+`--printer` always applies to the head. It applies to the base only when `workshop build` at that ref has the option. Otherwise the base uses the printer from your `settings.local.toml`, and a difference can come from the printer alone. The command does not report this. A comparison with such a ref needs a `settings.local.toml` in the repository or in the project's folder, even when you give `--printer`. Without one, the base build fails and the command stops with an error. For a printer that the ref has in `printers/`, the base uses the file at the ref. For a printer that the ref lacks, it uses the file from the working tree.
 
 ## Screws and fits
 
@@ -60,6 +116,8 @@ lengths = [8, 12, 20]
 uv run pre-commit install          # Once, to run the checks on every commit.
 uv run pre-commit run --all-files
 ```
+
+The local checks skip the render tests when the render extra or, on Linux, EGL is missing. CI always runs them. [Renders](#renders) describes the installation.
 
 `.agent-kit/catalogue/checks.json` declares CI checks in check-only form except the gitleaks secret scan, which runs only in pre-commit and CI.
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from build123d import Box, Location, Pos, import_step
 from build123d.topology import Shape
+from conftest import AddDemo
 from typer.testing import CliRunner
 
 from workshop.cli import app
@@ -243,15 +244,8 @@ def test_a_joint_names_existing_parts(joint: Joint):
         Model([Part("lid", LID)], joints=[joint])
 
 
-def add_project(repository: Path, length: int) -> None:
-    folder = repository / "projects/demo"
-    (folder / "src").mkdir(parents=True)
-    (folder / "project.toml").write_text('name = "demo"\ndescription = "Two blocks"\nentry = "demo:build"\n')
-    (folder / "src/demo.py").write_text(PROJECT.format(length=length))
-
-
-def test_screws_are_in_the_assembly_but_not_printed(repository: Path, hardware: Catalogue):
-    add_project(repository, length=16)
+def test_screws_are_in_the_assembly_but_not_printed(repository: Path, add_demo: AddDemo, hardware: Catalogue):
+    add_demo(PROJECT.format(length=16))
     result = CliRunner().invoke(app, ["build", "demo"])
     assert result.exit_code == 0, result.output
     folder = repository / "build/demo"
@@ -262,8 +256,8 @@ def test_screws_are_in_the_assembly_but_not_printed(repository: Path, hardware: 
 
 
 @pytest.mark.parametrize("command", ["build", "check"])
-def test_the_commands_check_the_joints(repository: Path, hardware: Catalogue, command: str):
-    add_project(repository, length=30)
+def test_the_commands_check_the_joints(add_demo: AddDemo, hardware: Catalogue, command: str):
+    add_demo(PROJECT.format(length=30))
     result = CliRunner().invoke(app, [command, "demo"])
     assert result.exit_code == 1
     assert re.search(r"corner.*tip.*body", result.output)
