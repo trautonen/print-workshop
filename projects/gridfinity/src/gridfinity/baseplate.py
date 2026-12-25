@@ -29,7 +29,7 @@ from .parameters import (
     MAGNET_HOLE_DEPTH,
     MAGNET_HOLE_DIAMETER,
     MAGNET_PAD_SIZE,
-    MIN_FLOOR_ABOVE_SLOT,
+    MIN_FLOOR_THICKNESS_ABOVE_SLOT,
     OPENING_FROM_CELL_EDGE,
     PRINTER_MARGIN_PER_SIDE,
     SEAT_GAP,
@@ -56,12 +56,13 @@ def check_baseplate(baseplate: Baseplate) -> None:
     if CONNECTOR_HEIGHT <= 0:
         raise WorkshopError(
             f"baseplate: a BASE_HEIGHT of {BASE_HEIGHT:g} mm is too low for a connector slot, its top gap and "
-            f"{MIN_FLOOR_ABOVE_SLOT:g} mm of floor above it. Raise BASE_HEIGHT in parameters.py"
+            f"{MIN_FLOOR_THICKNESS_ABOVE_SLOT:g} mm of floor above it. Raise BASE_HEIGHT in parameters.py"
         )
-    if baseplate.base_height - MIN_FLOOR_ABOVE_SLOT < CONNECTOR_SLOT_HEIGHT:
+    if baseplate.base_height - MIN_FLOOR_THICKNESS_ABOVE_SLOT < CONNECTOR_SLOT_HEIGHT:
         raise WorkshopError(
-            f"baseplate: the {baseplate.base_height:g} mm socket floor leaves less than {MIN_FLOOR_ABOVE_SLOT:g} mm "
-            f"above the {CONNECTOR_SLOT_HEIGHT:g} mm connector slots. Raise MAGNET_FLOOR_THICKNESS in parameters.py"
+            f"baseplate: the {baseplate.base_height:g} mm socket floor leaves less than "
+            f"{MIN_FLOOR_THICKNESS_ABOVE_SLOT:g} mm above the {CONNECTOR_SLOT_HEIGHT:g} mm connector slots. "
+            "Raise MAGNET_FLOOR_THICKNESS in parameters.py"
         )
 
 

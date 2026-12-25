@@ -76,8 +76,8 @@ CONNECTOR_NECK_WIDTH = 3.0
 CONNECTOR_HEAD_DEPTH = 2.5
 CONNECTOR_HEAD_WIDTH = 10.0
 CONNECTOR_ROOT_DEPTH = 0.5  # Inside the connector's own tile, to join it.
-MIN_FLOOR_ABOVE_SLOT = 0.6  # Chosen. Three 0.2 mm layers.
-CONNECTOR_SLOT_HEIGHT = BASE_HEIGHT - MIN_FLOOR_ABOVE_SLOT
+MIN_FLOOR_THICKNESS_ABOVE_SLOT = 0.6  # Chosen. Three 0.2 mm layers.
+CONNECTOR_SLOT_HEIGHT = BASE_HEIGHT - MIN_FLOOR_THICKNESS_ABOVE_SLOT
 # From GridFlock. Not a named fit, because it is a gap on one side only, under the bridged ceiling of the slot.
 CONNECTOR_TOP_GAP = 0.25
 CONNECTOR_HEIGHT = CONNECTOR_SLOT_HEIGHT - CONNECTOR_TOP_GAP
