@@ -225,7 +225,9 @@ def parse_views(text: str | None) -> list[str]:
     names = [name.strip() for name in text.split(",") if name.strip()]
     for name in names:
         if name not in VIEWS:
-            raise WorkshopError(f"view {name}: there is no such view. Change it in --views. Views: {', '.join(VIEWS)}")
+            raise WorkshopError(
+                f'view "{name}": there is no such view. Change it in --views. Views: {", ".join(VIEWS)}'
+            )
     if not names:
         raise WorkshopError(f"option --views: it names no view. Give at least one. Views: {', '.join(VIEWS)}")
     return list(dict.fromkeys(names))

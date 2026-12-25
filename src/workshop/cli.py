@@ -299,7 +299,7 @@ def parse_pull_request_number(text: str | None) -> int | None:
         return None
     if not text.isdecimal():
         raise WorkshopError(
-            f"option --pr: {text} is not a number. "
+            f'option --pr: "{text}" is not a number. '
             "Give the number of a pull request, or leave it out for the one of the current branch"
         )
     return int(text)
