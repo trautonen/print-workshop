@@ -43,14 +43,41 @@ class NozzleDiameter(float, ReprEnum):
 class BaseplateConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
-    area: tuple[PositiveFloat, PositiveFloat]
+    area: tuple[PositiveFloat, PositiveFloat] | None = None
+    grid: tuple[PositiveInt, PositiveInt] | None = None
     widened: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
     clearance: NonNegativeFloat = DEFAULT_AREA_CLEARANCE
     magnets: Magnets = Magnets.NONE
     filament: Filament = Filament.PLA
 
     @model_validator(mode="after")
+    def check_area_or_grid(self) -> Self:
+        if self.area is not None and self.grid is not None:
+            raise ValueError("area and grid are both set. Remove one of them")
+        if self.area is None and self.grid is None:
+            raise ValueError("neither area nor grid is set. Add area or grid")
+        return self
+
+    @model_validator(mode="after")
+    def check_grid_options(self) -> Self:
+        if self.grid is None:
+            return self
+        # Each entry is an option of an area and why a grid does not use it.
+        options = (
+            ("clearance", "grid already gives the size of the baseplate"),
+            ("widened", "a grid has no leftover space"),
+        )
+        for option, reason in options:
+            if option in self.model_fields_set:
+                raise ValueError(
+                    f"{option} has no effect because {reason}. Remove {option} or set area instead of grid"
+                )
+        return self
+
+    @model_validator(mode="after")
     def check_area(self) -> Self:
+        if self.area is None:
+            return self
         smallest = CELL_SIZE + self.clearance
         if min(self.area) - self.clearance < CELL_SIZE - LEFTOVER_TOLERANCE:
             raise ValueError(

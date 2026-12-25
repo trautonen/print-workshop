@@ -1,6 +1,6 @@
 # Two 1x1x4 boxes with printed label inserts: one with the stacking lip, one without it and with 0.8 mm walls.
 [baseplate]
-area = [42.5, 42.5]
+grid = [1, 1]
 magnets = "none"
 
 [[box]]

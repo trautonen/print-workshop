@@ -108,10 +108,15 @@ class Baseplate:
 
     @classmethod
     def from_config(cls, config: BaseplateConfig) -> Self:
-        width, length = (size - config.clearance for size in config.area)
+        if config.grid is None:
+            assert config.area is not None
+            width, length = (size - config.clearance for size in config.area)
+            columns, leftover_width = cell_count_and_leftover(width)
+            rows, leftover_length = cell_count_and_leftover(length)
+        else:
+            columns, rows = config.grid
+            leftover_width = leftover_length = 0.0
         is_right, is_back = "right" in config.widened, "back" in config.widened
-        columns, leftover_width = cell_count_and_leftover(width)
-        rows, leftover_length = cell_count_and_leftover(length)
         extra_width = leftover_width if is_right or "left" in config.widened else 0.0
         extra_length = leftover_length if is_back or "front" in config.widened else 0.0
         return cls(

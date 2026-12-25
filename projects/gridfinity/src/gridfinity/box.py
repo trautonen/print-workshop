@@ -50,7 +50,7 @@ def check_box(shape: BoxShape, plate: Grid) -> None:
     if not shape.grid.fits_on(plate):
         raise WorkshopError(
             f"box {shape.number}: a box of {shape.grid.size_text} cells does not fit the baseplate of "
-            f"{plate.size_text} cells. Make size smaller or baseplate.area larger"
+            f"{plate.size_text} cells. Make size smaller or the baseplate larger"
         )
     if shape.rim_z < FLOOR_FILLET_TOP_Z:
         # A shelf needs a taller box than the floor does.

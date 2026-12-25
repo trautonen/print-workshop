@@ -1,6 +1,6 @@
 # Two 1x1x3 boxes with the stacking lip: one with a label inlaid in its shelf, one with a printed label insert.
 [baseplate]
-area = [42.5, 42.5]
+grid = [1, 1]
 magnets = "none"
 
 [[box]]

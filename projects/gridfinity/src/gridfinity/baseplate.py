@@ -18,6 +18,7 @@ from .cells import Baseplate, Cell, Grid
 from .config import Magnets
 from .parameters import (
     BASE_HEIGHT,
+    CELL_SIZE,
     CONNECTOR_CLEARANCE_PER_SIDE,
     CONNECTOR_HEAD_DEPTH,
     CONNECTOR_HEAD_WIDTH,
@@ -78,9 +79,14 @@ def plate_tiles(grid: Grid, printer: Printer) -> list[Tile]:
 def split_evenly(sizes: list[float], limit: float) -> list[range]:
     """The fewest groups of neighbours that each fit the limit, with the largest group as small as possible."""
     if max(sizes) > limit:
-        raise WorkshopError(
-            f"baseplate: a cell of {max(sizes):g} mm does not fit the printer, which has room for {limit:g} mm. "
+        advice = (
             "Use a smaller area or no widened side in that direction"
+            if limit >= CELL_SIZE
+            else "Choose a larger printer with --printer or in settings.local.toml"
+        )
+        raise WorkshopError(
+            f"baseplate: a cell of {max(sizes):g} mm does not fit the printer, "
+            f"which has room for {limit:g} mm. {advice}"
         )
 
     # The cache holds each remainder for these sizes and this limit. Without it the time grows exponentially.
