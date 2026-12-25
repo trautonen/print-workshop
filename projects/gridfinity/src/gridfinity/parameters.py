@@ -36,9 +36,13 @@ SOCKET_PROFILE: Profile = [(0.0, 2.85), (0.35, 2.85), (1.05, 2.15), (2.85, 2.15)
 SOCKET_CORNER_RADIUS = 4.0
 # Z is above the rim. The first point is the ledge, the lip's lower edge.
 LIP_PROFILE: Profile = [(-1.2, 2.6), (0.0, 2.6), (0.7, 1.9), (2.5, 1.9), (4.4, 0.0)]
+# Chosen. Cut off the top of the standard lip profile. The chamfer there is at 45 degrees, so the lip ends in a flat
+# land as wide as the cut. cq-gridfinity ends its lip at the same 3.8 mm above the rim. The next box rests on the
+# chamfers below the land, so the stacking height does not depend on the cut.
+LIP_CUT_DEPTH = 0.6
 LEDGE_BELOW_RIM = -LIP_PROFILE[0][0]
 LEDGE_INSET = LIP_PROFILE[0][1]
-LIP_HEIGHT = LIP_PROFILE[-1][0]
+LIP_HEIGHT = LIP_PROFILE[-1][0] - LIP_CUT_DEPTH
 
 # Magnets.
 MAGNET_DIAMETER = 6.0  # From the Gridfinity specification at gridfinity.xyz.

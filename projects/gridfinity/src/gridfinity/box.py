@@ -128,10 +128,10 @@ def cavity(shape: BoxShape) -> Shape:
     straight = fillet(straight.edges().group_by(Axis.Z)[0], FLOOR_FILLET_RADIUS)
     if not shape.has_lip:
         return straight
+    # The profile passes the top of the box by LIP_CUT_DEPTH, so it also cuts the flat land on the lip.
     profile = [(lip_start_z, wall), *LIP_PROFILE]
     lip = profile_stack(shape.width, shape.length, BOX_CORNER_RADIUS, profile, shape.rim_z)
-    above = rounded_slab(shape.width, shape.length, BOX_CORNER_RADIUS, shape.top_z, shape.top_z + CUT_OVERSHOOT)
-    return straight + lip + above
+    return straight + lip
 
 
 def label_shelf(shape: BoxShape) -> Shape:
