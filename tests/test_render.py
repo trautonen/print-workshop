@@ -711,7 +711,7 @@ def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and
     sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = sized_demo_with_base
-    gh = FakeGh("Text\n\n## Renders\n\nAn earlier table\n\n## Checklist\n")
+    gh = FakeGh("Text\n\n## Renders\n\nAn earlier table\n\n## Proof\n")
     use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(8)))
     monkeypatch.setattr(pull_request, "subprocess", gh)
@@ -727,7 +727,7 @@ def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and
         "## Renders",
         "### demo large",
         "### demo small",
-        "## Checklist",
+        "## Proof",
     ]
     assert "An earlier table" not in gh.body
     assert sorted(gh.attached) == [

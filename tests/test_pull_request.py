@@ -59,8 +59,8 @@ def rendered_projects(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def test_an_existing_section_is_replaced_with_its_subheadings_and_the_sections_around_it_are_kept():
-    before = "Text\n\n## Verification\n\n- passed\n\n"
-    after = "## Checklist\n\n- [x] done\n"
+    before = "Text\n\n## What changes\n\n- passed\n\n"
+    after = "## Proof\n\n- done\n"
     body = f"{before}## Renders\n\n### demo large\n\nold\n\n### demo small\n\nold\n\n{after}"
 
     once = replace_renders_section(body, SECTION)
@@ -110,7 +110,7 @@ def test_a_heading_after_the_section_is_kept_with_its_text(after: str):
 )
 def test_the_whole_section_is_replaced_and_the_text_around_it_is_kept_whatever_blocks_they_hold(old: str):
     before = f"Text\n\n{old}\n"
-    after = f"## Checklist\n\n{old}"
+    after = f"## Proof\n\n{old}"
 
     once = replace_renders_section(f"{before}## Renders\n\n{old}\nold\n\n{after}", SECTION)
 
@@ -142,7 +142,7 @@ def test_a_missing_section_is_appended_once(body: str):
 
 def test_a_section_is_replaced_in_a_body_with_crlf_line_endings():
     before = "Text\r\n\r\n"
-    after = "## Checklist\r\n\r\n- [x] done\r\n"
+    after = "## Proof\r\n\r\n- done\r\n"
 
     replaced = replace_renders_section(f"{before}## Renders\r\n\r\nold\r\n\r\n{after}", SECTION)
 
@@ -151,7 +151,7 @@ def test_a_section_is_replaced_in_a_body_with_crlf_line_endings():
 
 def test_a_lone_carriage_return_before_the_section_is_kept_and_does_not_move_the_section():
     before = "Text in\rtwo lines\n\n"
-    after = "## Checklist\n"
+    after = "## Proof\n"
 
     replaced = replace_renders_section(f"{before}## Renders\n\nold\n\n{after}", SECTION)
 
@@ -161,7 +161,7 @@ def test_a_lone_carriage_return_before_the_section_is_kept_and_does_not_move_the
 @pytest.mark.parametrize(("fence", "inner"), [("```", "~~~"), ("~~~~", "~~~")])
 def test_heading_like_lines_in_a_fenced_code_block_neither_start_nor_end_the_section(fence: str, inner: str):
     before = f"{fence}md\n{inner}\n## Renders\n{fence}\n\n"
-    after = "## Checklist\n"
+    after = "## Proof\n"
     old = f"## Renders\n\n{fence}\n{inner}\n## Not a heading\n{fence}\n\nold\n\n"
 
     assert replace_renders_section(before + old + after, SECTION) == f"{before}{SECTION}\n\n{after}"

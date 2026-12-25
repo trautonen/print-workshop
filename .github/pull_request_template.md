@@ -1,21 +1,20 @@
 <!-- Title: One lower-case imperative line, at most 72 characters, with no type prefix or final period. -->
 
-<!-- Describe what changes and why, and which projects and parts it touches. -->
+<!-- Start with two or three plain sentences for a reader who has not seen the code: what was wrong or missing, and what is different now. -->
 
-## Verification
+## What changes
 
-- `uv run pre-commit run --all-files`:
-- `uv run workshop check <project>` (a parametric project also needs `--config <file.toml>`): problems: , warnings:
-- Test print: part: , filament: , printer: , measured dimension: , expected value:
+<!-- One bullet for each change that a user of the parts or the tool notices, as before and after, with numbers where there are any. Leave out what the diff already shows. -->
 
-## Renders
+## Before you merge
 
-<!-- Required when the geometry of any part changes, including through shared code in src/workshop/. After you open the pull request, run `uv run workshop render <project> --against main --pr`, which fills in this section. A parametric project also needs `--config <file.toml>`. When several examples or projects show the change, use `--all` in place of the project name and `--config`, because each run replaces the section. If no geometry changes, write 'No geometry changes' and say how you know. -->
+<!-- What breaks, what no longer fits parts that are already printed, known drawbacks, and decisions for the reviewer. Delete this section when there is nothing to say. -->
 
-## Checklist
+## Proof
 
-- [ ] No home-directory paths, email addresses or other personal data.
-- [ ] Nothing public imports, reads or links to private/.
-- [ ] Clearances come from a named fit and screw sizes from hardware/.
-- [ ] No G-code, filament or preset values in any 3MF.
-- [ ] README, docs/modeling-rules.md and project READMEs match the change.
+<!-- One line for each claim that matters. Use ✅ for what was checked, with how and the result. Use ❗ for what was not or could not be tested, with the reason and what would settle it. Delete the examples. -->
+
+- ✅ **Boxes of every size rest at the same height.** Measured on the meshes of 1x1, 2x1 and 3x2 boxes, equal within 0.001 mm.
+- ❗ **Fit in PETG is not tested.** Nothing is printed yet. A 4x1 box on a PLA baseplate would settle it.
+
+<!-- Optional: when images help to understand a change of shape, run `uv run workshop render <project> --against main --pr` after you open the pull request. It adds a Renders section. A parametric project also needs `--config <file.toml>`. To cover several examples or projects in one run, use `--all` in place of the project name and `--config`. -->
