@@ -151,9 +151,9 @@ class Scenes:
                 pairs.append((first, second))
         return pairs
 
-    def shown(self, with_assembly: bool) -> dict[str, Scene]:
+    def shown(self, *, is_assembly_shown: bool) -> dict[str, Scene]:
         scenes = dict(self.parts)
-        if with_assembly and self.assembly is not None:
+        if is_assembly_shown and self.assembly is not None:
             scenes[ASSEMBLY_NAME] = self.assembly
         return scenes
 
@@ -454,14 +454,14 @@ def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None
     base = None if base_folder is None else load_scenes(base_folder)
     overlaps = head.overlaps()
     base_overlaps = [] if base is None else base.overlaps()
-    head_scenes = head.shown(not overlaps)
+    head_scenes = head.shown(is_assembly_shown=not overlaps)
     head_renders = {name: render_scene(scene, views, scene.bounds) for name, scene in head_scenes.items()}
     images = {
         f"{name}.{view}.png": content for name, renders in head_renders.items() for view, content in renders.items()
     }
     comparisons = []
     if base is not None:
-        base_scenes = base.shown(not overlaps and not base_overlaps)
+        base_scenes = base.shown(is_assembly_shown=not overlaps and not base_overlaps)
         # The assembly repeats the bodies of the parts. A cache on the function itself would keep the shapes of every
         # run in memory.
         cached_fill_same_space = functools.cache(fill_same_space)
