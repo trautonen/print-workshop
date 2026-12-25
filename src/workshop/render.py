@@ -45,7 +45,7 @@ try:
     import pyvista as pv  # pyright: ignore[reportMissingImports]
 except ModuleNotFoundError as error:
     raise WorkshopError(
-        "package pyvista and vtk: they are missing. Install them with: uv sync --extra render"
+        "packages pyvista and vtk: they are missing. Run uv sync --extra render to install them"
     ) from error
 
 RENDERS_FOLDER = "renders"
