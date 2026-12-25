@@ -10,6 +10,8 @@ The baseplate fills the area with 42 mm cells and widens one outer column and ro
 
 ## Config
 
+An option is refused when the rest of the config leaves it unused, such as `text_height` on a box without a label. This also holds when the option is set to its default value, so leave the key out. `label_shelf = false` on a box without a label is accepted and only states that the box has no shelf.
+
 `[baseplate]` describes the baseplate:
 
 | Key | Default | Meaning |
@@ -30,10 +32,10 @@ Each `[[box]]` makes one box:
 | `stacking_lip` | `true` | Lip that another box stands on |
 | `label` | none | Text, with symbols such as `{screw socket hex}`, `{nut}` and `{washer}` |
 | `label_shelf` | `true` with a label | Shelf at the back that carries the label |
-| `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf |
-| `label_filament` | the box's filament | Filament of a separate label |
-| `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is. The height of the box limits the depth, see [Labels](#labels) |
-| `text_height` | `5` | Height of the capitals in mm, at least 3 |
+| `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf. Needs a shelf |
+| `label_filament` | the box's filament | Filament of a separate label. Needs a label with `label_style = "insert"` |
+| `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is. The height of the box limits the depth, see [Labels](#labels). Needs a shelf |
+| `text_height` | `5` | Height of the capitals in mm, at least 3. Needs a label |
 | `wall` | `1.2` | Thickness of the box walls in mm: a whole number of 0.4 mm lines from 0.8 to 2.0 |
 | `filament` | the baseplate's filament | `"pla"` or `"petg"` |
 

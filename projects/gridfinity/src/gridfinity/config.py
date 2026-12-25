@@ -80,7 +80,36 @@ class BoxConfig(BaseModel):
     def check_label(self) -> Self:
         if self.label is not None and self.label_shelf is False:
             raise ValueError("a label needs a shelf. Remove label or set label_shelf = true")
+        has_label = self.label is not None
+        missing_shelf_reason = "the box has no label shelf"
+        missing_label_reason = "the box has no label"
+        # Each entry is an option, whether the box uses it, why it does not, and what to change.
+        options = (
+            ("shelf_depth", self.has_shelf, missing_shelf_reason, "Remove shelf_depth or set label_shelf = true"),
+            ("label_style", self.has_shelf, missing_shelf_reason, "Remove label_style or set label_shelf = true"),
+            ("text_height", has_label, missing_label_reason, "Remove text_height or add a label"),
+            (
+                "label_filament",
+                has_label,
+                missing_label_reason,
+                'Remove label_filament or add a label with label_style = "insert"',
+            ),
+            (
+                "label_filament",
+                self.label_style == "insert",
+                "an inlay label is part of the box",
+                'Remove label_filament or set label_style = "insert"',
+            ),
+        )
+        for option, is_used, reason, advice in options:
+            if option in self.model_fields_set and not is_used:
+                raise ValueError(f"{option} has no effect because {reason}. {advice}")
         return self
+
+    @property
+    def has_shelf(self) -> bool:
+        """Whether the box has a label shelf."""
+        return self.label is not None if self.label_shelf is None else self.label_shelf
 
 
 class GridfinityConfig(BaseModel):

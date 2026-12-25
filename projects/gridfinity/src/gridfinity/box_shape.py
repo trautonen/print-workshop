@@ -65,7 +65,7 @@ class BoxShape:
             height_units=height_units,
             wall_thickness=config.wall,
             has_lip=config.stacking_lip,
-            has_shelf=config.label is not None if config.label_shelf is None else config.label_shelf,
+            has_shelf=config.has_shelf,
             shelf_depth=config.shelf_depth,
             label=config.label,
             label_style=config.label_style,
