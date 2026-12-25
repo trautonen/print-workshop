@@ -10,6 +10,10 @@ from dataclasses import dataclass
 from build123d import Align, Pos, Sketch, Text, extrude
 from build123d.topology import Shape
 
+# OCP is a compiled library without type information.
+from OCP.Font import Font_FTFont, Font_FTFontParams  # pyright: ignore[reportAttributeAccessIssue]
+from OCP.TCollection import TCollection_AsciiString  # pyright: ignore[reportAttributeAccessIssue]
+
 from workshop.errors import WorkshopError
 from workshop.fonts import CAP_HEIGHT_RATIO, FONT_PATH
 
@@ -26,6 +30,8 @@ from .parameters import (
 )
 from .profiles import as_sketch
 from .symbols import symbol
+
+SYMBOL_NAME_PATTERN = re.compile(r"(\{[^}]*\})")
 
 
 @dataclass(frozen=True)
@@ -70,6 +76,7 @@ class TextLine:
 
 def label_text(shape: BoxShape, label: str) -> Shape:
     """Text inlaid in the shelf, or in the face of the label insert, seen from above."""
+    check_characters(shape, label)
     area = insert_text_area(shape) if shape.holds_insert else shelf_text_area(shape)
     line = text_line(label, shape.text_height)
     check_text(shape, label, line, area)
@@ -101,6 +108,30 @@ def insert_text_area(shape: BoxShape) -> TextArea:
         text_width=shape.label_width - 2 * INSERT_TEXT_SIDE_MARGIN,
         front_margin=INSERT_TEXT_FRONT_MARGIN,
     )
+
+
+def check_characters(shape: BoxShape, label: str) -> None:
+    """Stops with a message when the label font cannot draw a character outside the {symbol} names."""
+    font = Font_FTFont()
+    font.Init(TCollection_AsciiString(str(FONT_PATH)), Font_FTFontParams())
+    # The raw label, because Python's strip silently drops characters such as a no-break space.
+    for character in SYMBOL_NAME_PATTERN.sub("", label):
+        # The font maps some invisible format characters, and has characters that it renders as nothing. It also has
+        # a character that renders but whose outline cannot be cut from the box. The outline comes last, because
+        # making one of a control character crashes Python.
+        if character == " " or (
+            character.isprintable()
+            and font.HasSymbol(character)
+            and font.RenderGlyph(character)
+            and text_outline(character, shape.text_height).is_valid
+        ):
+            continue
+        code_point = f"U+{ord(character):04X}"
+        named = f'"{character}" ({code_point})' if character.isprintable() else code_point
+        raise WorkshopError(
+            f"box {shape.number}: label has the character {named}, which the label font cannot draw. "
+            "Remove the character or replace it, using an ordinary space in place of a tab or a no-break space"
+        )
 
 
 def check_text(shape: BoxShape, label: str, line: TextLine, area: TextArea) -> None:
@@ -138,7 +169,7 @@ def text_line(label: str, text_height: float) -> TextLine:
     symbol_centre_y = baseline_y + text_height / 2
     pieces: list[Sketch] = []
     left_x = 0.0
-    for word in filter(None, (part.strip() for part in re.split(r"(\{[^}]*\})", label))):
+    for word in filter(None, (part.strip() for part in SYMBOL_NAME_PATTERN.split(label))):
         if word.startswith("{") and word.endswith("}"):
             piece = Pos(0, symbol_centre_y) * symbol(word[1:-1].split(), symbol_height)
             bottom_y = min(bottom_y, symbol_centre_y - symbol_height / 2)

@@ -56,7 +56,7 @@ Hardware: one magnet per hole when `magnets` is `"corners"` or `"all"`. The magn
 
 ## Labels
 
-Text uses Roboto Condensed Bold, which is in `src/workshop/fonts/` with its license. `text_height` is the height of the capitals. On a 1x1 box, a shelf has about 35 mm of room for text at the default `wall`, and a label insert has 33.8 mm.
+Text uses Roboto Condensed Bold, which is in `src/workshop/fonts/` with its license. `text_height` is the height of the capitals. The build refuses a character that the font cannot draw and names it. A pair of curly brackets always encloses a symbol name, so text such as `{M3}` cannot be printed in curly brackets. On a 1x1 box, a shelf has about 35 mm of room for text at the default `wall`, and a label insert has 33.8 mm.
 
 A label shelf needs a box of at least 3 height units, because a 2 unit box is too low for a shelf with printable text. At 3 units the deepest shelf is 12.2 mm for `"inlay"` and 12 mm for `"insert"`, and the underside of the shelf runs into the rounded floor.
 
