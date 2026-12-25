@@ -524,8 +524,10 @@ def empty_base_reason(repository: Path, base: Path, project: Project, config: Pa
             f"its name at {ref} is {settings['name']}, so every part is reported as added. "
             "Restore that name to compare the geometry"
         )
+    # Refs before the key was renamed to `config` name it `parameters`.
+    config_entry = None if settings is None else settings.get("config", settings.get("parameters"))
     if config is not None:
-        if settings is not None and "parameters" not in settings:
+        if settings is not None and config_entry is None:
             return (
                 f"it takes no config file at {ref} and takes one in the working tree, "
                 "so every part is reported as added. Compare with a ref where the project takes a config file"
@@ -537,7 +539,7 @@ def empty_base_reason(repository: Path, base: Path, project: Project, config: Pa
                 "so every part is reported as added. Compare with a ref that has the file, "
                 "or pass a copy of the file from outside the repository to --config"
             )
-    elif settings is not None and isinstance(settings.get("parameters"), str):
+    elif isinstance(config_entry, str):
         return (
             f"it takes a config file at {ref} and none in the working tree, so every part is reported as added. "
             "Compare with a ref where the project takes no config file"

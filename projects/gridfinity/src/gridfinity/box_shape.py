@@ -38,6 +38,8 @@ class BoxShape:
     A box is centred on the origin and stands on z = 0, with its front at negative Y.
     """
 
+    number: int
+    """The place of the box in the config, counted from 1."""
     name: str
     grid: Grid
     height_units: int
@@ -56,8 +58,9 @@ class BoxShape:
         columns, rows, height_units = config.size
         filament = config.filament or default_filament
         return cls(
+            number=number,
             name=config.name or f"box {number}",
-            grid=baseplate.box_grid(columns, rows, config.edge),
+            grid=baseplate.box_grid(columns, rows, config.widened),
             height_units=height_units,
             wall_thickness=config.wall,
             has_lip=config.stacking_lip,
@@ -72,7 +75,7 @@ class BoxShape:
 
     @property
     def cells(self) -> list[Cell]:
-        return self.grid.centered_cells
+        return self.grid.centred_cells
 
     @property
     def width(self) -> float:
@@ -120,7 +123,7 @@ class BoxShape:
 
     @property
     def label_width(self) -> float:
-        """The same for every wall thickness, so a label fits any box of its size."""
+        """The width of the label insert, the same for every wall thickness, so a label fits any box of its size."""
         walls = 2 * DEFAULT_WALL_THICKNESS + 2 * LABEL_SIDE_WALL_THICKNESS
         return whole_lines(self.width - walls - 2 * LABEL_CLEARANCE_PER_SIDE)
 

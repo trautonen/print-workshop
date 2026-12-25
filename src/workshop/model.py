@@ -43,11 +43,16 @@ class Part:
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", self.name) or self.name == ASSEMBLY_NAME:
-            raise WorkshopError(f"{self.name!r} can't be a part name. Use lower-case letters, digits, _ and -")
+            raise WorkshopError(
+                f'part "{self.name}": the name is not valid. '
+                f'Use lower-case letters, digits, _ and -, other than "{ASSEMBLY_NAME}"'
+            )
         file_names = Counter(inlay_file_name(self.name, label) for label in self.inlays)
         for file_name, count in file_names.items():
             if count > 1:
-                raise WorkshopError(f"part {self.name}: two inlays would be written to {file_name}.stl")
+                raise WorkshopError(
+                    f"part {self.name}: two inlays would be written to {file_name}.stl. Rename one of them"
+                )
 
 
 @dataclass(frozen=True)
@@ -68,15 +73,17 @@ class Model:
     def __post_init__(self) -> None:
         for name, count in Counter(part.name for part in self.parts).items():
             if count > 1:
-                raise WorkshopError(f"{count} parts are named {name}")
+                raise WorkshopError(f"part {name}: {count} parts have this name. Give each part its own name")
         for name, count in Counter(joint.name for joint in self.joints).items():
             if count > 1:
-                raise WorkshopError(f"{count} joints are named {name}")
-        part_names = {part.name for part in self.parts}
+                raise WorkshopError(f"joint {name}: {count} joints have this name. Give each joint its own name")
+        part_names = [part.name for part in self.parts]
         for joint in self.joints:
-            for name in (joint.head_part, joint.tip_part):
+            for key, name in {"head_part": joint.head_part, "tip_part": joint.tip_part}.items():
                 if name not in part_names:
-                    raise WorkshopError(f"joint {joint.name}: there is no part named {name}")
+                    raise WorkshopError(
+                        f'joint {joint.name}: there is no part "{name}" for {key}. Parts: {", ".join(part_names)}'
+                    )
 
 
 def inlay_file_name(part_name: str, label: str) -> str:

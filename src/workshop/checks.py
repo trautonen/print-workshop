@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Literal
 
 import numpy as np
 
@@ -18,12 +19,13 @@ class Level(StrEnum):
 
 @dataclass(frozen=True)
 class CheckResult:
-    part: str
+    kind: Literal["part", "joint"]
+    name: str
     level: Level
     message: str
 
     def __str__(self) -> str:
-        return f"{self.part}: {self.level}: {self.message}"
+        return f"{self.kind} {self.name}: {self.level}: {self.message}"
 
 
 def check_part(mesh: PartMesh, printer: Printer) -> list[CheckResult]:
@@ -31,13 +33,20 @@ def check_part(mesh: PartMesh, printer: Printer) -> list[CheckResult]:
     results = []
 
     def report(level: Level, message: str) -> None:
-        results.append(CheckResult(part.name, level, message))
+        results.append(CheckResult("part", part.name, level, message))
 
     for name, body in {"body": mesh.body, **mesh.inlays}.items():
         if not body.is_volume:
-            report(Level.PROBLEM, f"the mesh of {name} is not closed")
+            report(
+                Level.PROBLEM,
+                f"the mesh of {name} is not closed. Remove edges and corners where the shape narrows to nothing",
+            )
     if mesh.body.body_count != part.bodies:
-        report(Level.PROBLEM, f"the mesh has {mesh.body.body_count} separate bodies, expected {part.bodies}")
+        report(
+            Level.PROBLEM,
+            f"the mesh has {mesh.body.body_count} separate bodies instead of {part.bodies}. "
+            f"Join the bodies or set bodies to {mesh.body.body_count}",
+        )
 
     bounds = np.array([body.bounds for body in (mesh.body, *mesh.inlays.values())])
     size = bounds[:, 1].max(axis=0) - bounds[:, 0].min(axis=0)
@@ -45,7 +54,14 @@ def check_part(mesh: PartMesh, printer: Printer) -> list[CheckResult]:
     size_text = " x ".join(f"{value:.1f}" for value in size)
     fitting = [nozzle.name for nozzle in printer.nozzles if nozzle.fits(width, length, height)]
     if not fitting:
-        report(Level.PROBLEM, f"{size_text} mm does not fit the {printer.name}")
+        report(
+            Level.PROBLEM,
+            f"{size_text} mm does not fit the {printer.name}. Make the part smaller or turn it with print_rotation",
+        )
     elif len(fitting) < len(printer.nozzles):
-        report(Level.WARNING, f"{size_text} mm fits only the {' and '.join(fitting)} nozzle of the {printer.name}")
+        report(
+            Level.WARNING,
+            f"{size_text} mm fits only the {' and '.join(fitting)} nozzle of the {printer.name}. "
+            "Make the part smaller to print it with every nozzle",
+        )
     return results

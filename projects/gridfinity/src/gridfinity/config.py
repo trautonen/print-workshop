@@ -29,11 +29,11 @@ class Magnets(StrEnum):
     ALL = "all"
 
 
-class BaseConfig(BaseModel):
+class BaseplateConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     area: tuple[PositiveFloat, PositiveFloat]
-    edge_sides: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
+    widened: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
     clearance: NonNegativeFloat = DEFAULT_AREA_CLEARANCE
     magnets: Magnets = Magnets.NONE
     filament: Filament = Filament.PLA
@@ -42,14 +42,16 @@ class BaseConfig(BaseModel):
     def check_area(self) -> Self:
         smallest = CELL_SIZE + self.clearance
         if min(self.area) < smallest:
-            raise ValueError(f"area must be at least {smallest:g} mm on each side, for one cell and the clearance")
+            raise ValueError(
+                f"area has no room for one cell and the clearance. Make area at least {smallest:g} mm on each side"
+            )
         return self
 
     @model_validator(mode="after")
-    def check_edge_sides(self) -> Self:
+    def check_widened_sides(self) -> Self:
         for first, second in (("left", "right"), ("front", "back")):
-            if first in self.edge_sides and second in self.edge_sides:
-                raise ValueError(f"edge_sides cannot have both {first} and {second}. Remove one of them")
+            if first in self.widened and second in self.widened:
+                raise ValueError(f"widened cannot have both {first} and {second}. Remove one of them")
         return self
 
 
@@ -58,7 +60,7 @@ class BoxConfig(BaseModel):
 
     size: tuple[PositiveInt, PositiveInt, PositiveInt]
     name: Text | None = None
-    edge: WidenedCells | None = None
+    widened: WidenedCells | None = None
     stacking_lip: bool = True
     label: Text | None = None
     label_shelf: bool | None = None
@@ -72,23 +74,28 @@ class BoxConfig(BaseModel):
     @model_validator(mode="after")
     def check_label(self) -> Self:
         if self.label is not None and self.label_shelf is False:
-            raise ValueError("a label needs a shelf. Remove label or label_shelf = false")
+            raise ValueError("a label needs a shelf. Remove label or set label_shelf = true")
         return self
 
 
 class GridfinityConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    base: BaseConfig
+    baseplate: BaseplateConfig
     box: tuple[BoxConfig, ...] = ()
 
     @model_validator(mode="after")
-    def check_box_edges(self) -> Self:
-        sides = self.base.edge_sides
+    def check_box_widened(self) -> Self:
+        sides = self.baseplate.widened
         for number, box in enumerate(self.box, start=1):
-            name = box.name or f"box {number}"
-            if box.edge in ("x", "both") and not {"left", "right"} & set(sides):
-                raise ValueError(f'{name}: edge = "{box.edge}" needs left or right in edge_sides')
-            if box.edge in ("y", "both") and not {"front", "back"} & set(sides):
-                raise ValueError(f'{name}: edge = "{box.edge}" needs front or back in edge_sides')
+            if box.widened in ("x", "both") and not {"left", "right"} & set(sides):
+                raise ValueError(
+                    f'box {number}: widened = "{box.widened}" needs left or right in baseplate.widened. '
+                    "Add left or right to baseplate.widened, or change widened on the box"
+                )
+            if box.widened in ("y", "both") and not {"front", "back"} & set(sides):
+                raise ValueError(
+                    f'box {number}: widened = "{box.widened}" needs front or back in baseplate.widened. '
+                    "Add front or back to baseplate.widened, or change widened on the box"
+                )
         return self

@@ -10,15 +10,15 @@ The baseplate fills the area with 42 mm cells and widens one outer column and ro
 
 ## Config
 
-`[base]` describes the baseplate:
+`[baseplate]` describes the baseplate:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `area` | required | Width and length in mm of the space for the baseplate, such as the inside of a drawer or a box |
-| `edge_sides` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty |
-| `clearance` | `0.5` | How much smaller than the area the baseplate is, in mm |
+| `area` | required | Width in X and length in Y, in mm, of the space for the baseplate, such as the inside of a drawer or a box |
+| `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty |
+| `clearance` | `0.5` | Total amount in mm by which the baseplate is smaller than `area` in each direction. Half of it is left free on each side |
 | `magnets` | `"none"` | `"corners"` makes magnet holes in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
-| `filament` | `"pla"` | `"pla"` or `"petg"`. PETG boxes are made 0.8 % larger in X and Y, because PETG shrinks more |
+| `filament` | `"pla"` | `"pla"` or `"petg"`. PETG boxes and labels are made 0.8 % larger in X and Y, because PETG shrinks more than PLA. The baseplate tiles are not scaled. The 0.8 % is a published starting value that no print has measured yet |
 
 Each `[[box]]` makes one box:
 
@@ -26,16 +26,16 @@ Each `[[box]]` makes one box:
 |---|---|---|
 | `size` | required | Cells in X, cells in Y, and height in units of 7 mm. The box must fit the baseplate |
 | `name` | `box 1`, `box 2`, ... | Name in the slicer |
-| `edge` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner |
+| `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner |
 | `stacking_lip` | `true` | Lip that another box stands on |
 | `label` | none | Text, with symbols such as `{screw socket hex}`, `{nut}` and `{washer}` |
 | `label_shelf` | `true` with a label | Shelf at the back that carries the label |
 | `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf |
 | `label_filament` | the box's filament | Filament of a separate label |
-| `shelf_depth` | `12` | In mm |
+| `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is |
 | `text_height` | `5` | Height of the capitals in mm |
-| `wall` | `1.2` | 0.8 to 2.0 mm |
-| `filament` | the base's filament | `"pla"` or `"petg"` |
+| `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0 |
+| `filament` | the baseplate's filament | `"pla"` or `"petg"` |
 
 A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `countersunk`, `pan`, `flange` and `hex`. Drives are `hex`, `torx`, `phillips`, `pozidriv`, `slot` and `square`. A hex head takes no drive.
 
@@ -50,7 +50,7 @@ A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `count
 
 The tiles lock together with their dovetail connectors, and the boxes stand in the cells. A label insert snaps into its shelf and is lifted out by its tab.
 
-Hardware: one magnet per hole when `magnets` is `"corners"` or `"all"`. The magnet holes are 6.5 mm in diameter and 2.4 mm deep.
+Hardware: one magnet per hole when `magnets` is `"corners"` or `"all"`. The magnet is 6 mm in diameter and 2 mm high, as the Gridfinity specification gives it. The hole is 6.5 mm in diameter and 2.4 mm deep, as in Gridfinity Rebuilt. That leaves 0.25 mm of clearance on each side of the magnet and two 0.2 mm layers below it.
 
 ## Labels
 

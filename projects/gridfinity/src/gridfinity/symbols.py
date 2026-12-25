@@ -28,29 +28,30 @@ BELOW = (Align.CENTER, Align.MAX)
 
 def symbol(words: list[str], height: float) -> Sketch:
     """The symbol for the words between the braces of a label, `height` tall."""
+    written = f"{{{' '.join(words)}}}"
     match words:
         case ["nut"]:
             return as_sketch(hexagon(height, flat_on_top=True) - Circle(0.655 * height / 2))
         case ["washer"]:
             return as_sketch(Circle(height / 2) - Circle(0.549 * height / 2))
         case ["screw"]:
-            return screw_symbol("button", "hex", height)
+            return screw_symbol(written, "button", "hex", height)
         case ["screw", head]:
-            return screw_symbol(head, "hex", height)
+            return screw_symbol(written, head, "hex", height)
         case ["screw", "hex", drive] if drive != "hex":
-            raise WorkshopError(f"{{screw hex {drive}}}: a hex head is driven by its outside, give no drive")
+            raise WorkshopError(f'label symbol "{written}": a hex head is driven by its outside. Give no drive')
         case ["screw", head, drive]:
-            return screw_symbol(head, drive, height)
+            return screw_symbol(written, head, drive, height)
     raise WorkshopError(
-        f"unknown label symbol {{{' '.join(words)}}}, use {{screw [head] [drive]}}, {{nut}} or {{washer}}"
+        f'label symbol "{written}": there is no such symbol. Symbols: {{screw [head] [drive]}}, {{nut}}, {{washer}}'
     )
 
 
-def screw_symbol(head: str, drive: str, height: float) -> Sketch:
+def screw_symbol(written: str, head: str, drive: str, height: float) -> Sketch:
     if head not in HEADS:
-        raise WorkshopError(f"unknown screw head {head!r}, use {', '.join(HEADS)}")
+        raise WorkshopError(f'label symbol "{written}": there is no screw head "{head}". Heads: {", ".join(HEADS)}')
     if drive not in DRIVES:
-        raise WorkshopError(f"unknown screw drive {drive!r}, use {', '.join(DRIVES)}")
+        raise WorkshopError(f'label symbol "{written}": there is no screw drive "{drive}". Drives: {", ".join(DRIVES)}')
     side_view = screw_from_the_side(head, height)
     top_view = hexagon(height, flat_on_top=True) if head == "hex" else Circle(height / 2) - DRIVES[drive](height)
     left_x = side_view.bounding_box().max.X + VIEW_GAP_RATIO * height

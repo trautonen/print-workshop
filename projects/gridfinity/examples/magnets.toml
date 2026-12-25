@@ -1,7 +1,7 @@
 # Magnets in the outer corners of plate and boxes.
-[base]
+[baseplate]
 area = [160, 130]
-edge_sides = ["right", "back"]
+widened = ["right", "back"]
 magnets = "corners"
 
 [[box]]

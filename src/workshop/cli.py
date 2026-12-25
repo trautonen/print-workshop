@@ -27,12 +27,14 @@ if TYPE_CHECKING:
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
 OptionalProjectName = Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")]
-ConfigFile = Annotated[Path | None, typer.Option("--config", help="TOML file for a parametric project.")]
+ConfigFile = Annotated[
+    Path | None, typer.Option("--config", help="Read the config of a parametric project from this TOML file.")
+]
 PrinterName = Annotated[
     str | None,
-    typer.Option("--printer", help="Name of a printer in printers/. Overrides every settings.local.toml."),
+    typer.Option("--printer", help="Use this printer from printers/ instead of the one that settings.local.toml sets."),
 ]
-SelectAll = Annotated[bool, typer.Option("--all", help="Every public project, with each of its examples.")]
+SelectAll = Annotated[bool, typer.Option("--all", help="Run every public project with each of its examples.")]
 
 
 @contextmanager
@@ -46,7 +48,9 @@ def error_messages() -> Iterator[None]:
 
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
-hardware_commands = typer.Typer(no_args_is_help=True, help="Screws, nuts and washers, and how they fit.")
+hardware_commands = typer.Typer(
+    no_args_is_help=True, help="List and check the screws, nuts, washers and fits in hardware/."
+)
 app.add_typer(hardware_commands, name="hardware")
 
 
@@ -132,7 +136,15 @@ def list_fits(
 def check_hardware() -> None:
     """Check the files in hardware/."""
     catalogue = load_catalogue(find_repository(Path.cwd()), Filament.PLA)
-    typer.echo(f"{len(catalogue.screws)} screws, {len(catalogue.fits)} fits, no problems")
+    counts = [
+        count(len(catalogue.screws), "screw size"),
+        count(len(catalogue.nuts), "nut size"),
+        count(len(catalogue.washers), "washer size"),
+        count(len(catalogue.fits), "fit"),
+    ]
+    if catalogue.owned_lengths is not None:
+        counts.append(count(sum(map(len, catalogue.owned_lengths.values())), "owned screw length"))
+    typer.echo(f"{', '.join(counts)}, no problems")
 
 
 # The commands below import the CAD libraries only when they run, because loading them takes seconds.
@@ -141,20 +153,20 @@ def check_hardware() -> None:
 @app.command("describe")
 @error_messages()
 def describe_project(name: ProjectName) -> None:
-    """Print the parameters of a project as a JSON Schema."""
-    from workshop.build import describe_parameters
+    """Print the config of a project as a JSON Schema."""
+    from workshop.build import describe_config
 
-    typer.echo(describe_parameters(get_project(find_repository(Path.cwd()), name)))
+    typer.echo(describe_config(get_project(find_repository(Path.cwd()), name)))
 
 
 @app.command("build")
 @error_messages()
-def build(name: ProjectName, config: ConfigFile = None, printer: PrinterName = None) -> None:
+def build(name: ProjectName, config_file: ConfigFile = None, printer: PrinterName = None) -> None:
     """Write STEP, STL and 3MF files to build/, and check them."""
     from workshop.build import build_project
 
     repository = find_repository(Path.cwd())
-    files, results = build_project(repository, get_project(repository, name), config, printer)
+    files, results = build_project(repository, get_project(repository, name), config_file, printer)
     for file in files:
         typer.echo(file.relative_to(repository))
     report(results)
@@ -164,7 +176,7 @@ def build(name: ProjectName, config: ConfigFile = None, printer: PrinterName = N
 @error_messages()
 def check(
     name: OptionalProjectName = None,
-    config: ConfigFile = None,
+    config_file: ConfigFile = None,
     check_all: SelectAll = False,
     printer: PrinterName = None,
 ) -> None:
@@ -173,40 +185,40 @@ def check(
 
     repository = find_repository(Path.cwd())
     results = []
-    for project, file in select_runs(repository, name, config, check_all):
+    for project, file in select_runs(repository, name, config_file, check_all):
         typer.echo(f"Checking {describe_run(project, file)}")
         results += check_project(repository, project, file, printer)
     report(results)
 
 
-def describe_run(project: Project, config: Path | None) -> str:
+def describe_run(project: Project, config_file: Path | None) -> str:
     """The name of the project, followed by the stem of the config file when there is one."""
-    return f"{project.settings.name} {config.stem}" if config else project.settings.name
+    return f"{project.settings.name} {config_file.stem}" if config_file else project.settings.name
 
 
-def select_runs(repository: Path, name: str | None, config: Path | None, select_all: bool) -> "list[Run]":
+def select_runs(repository: Path, name: str | None, config_file: Path | None, select_all: bool) -> "list[Run]":
     """The projects to run, each with its config file. `--all` means every public project with each example."""
-    from workshop.build import example_configs
+    from workshop.build import example_config_files
 
     if select_all == (name is not None):
         raise WorkshopError(
             "arguments: a project name and --all are both given or both missing. Pass exactly one of them"
         )
-    if select_all and config is not None:
+    if select_all and config_file is not None:
         raise WorkshopError(
             "option --config: it cannot be combined with --all, which uses the example configs of each project. "
             "Remove one of them"
         )
     if name is not None:
-        return [(get_project(repository, name), config)]
+        return [(get_project(repository, name), config_file)]
     projects, broken = find_projects(repository)
     for project in broken:
         raise WorkshopError(describe_broken_project(repository, project))
     runs: list[Run] = []
     for project in projects:
         if not project.is_private:
-            configs = example_configs(project) if project.settings.parameters else [None]
-            runs += [(project, file) for file in configs]
+            config_files = example_config_files(project) if project.settings.config else [None]
+            runs += [(project, file) for file in config_files]
     return runs
 
 
@@ -226,7 +238,7 @@ class RenderCommand(TyperCommand):
 @error_messages()
 def render(
     name: OptionalProjectName = None,
-    config: ConfigFile = None,
+    config_file: ConfigFile = None,
     render_all: SelectAll = False,
     views: Annotated[
         str | None,
@@ -260,7 +272,7 @@ def render(
     view_names = parse_views(views)
     prepare_renderer()
     repository = find_repository(Path.cwd())
-    runs = select_runs(repository, name, config, render_all)
+    runs = select_runs(repository, name, config_file, render_all)
     number = None if pull_request is None else resolve_pull_request(repository, requested_number)
     compared_runs = []
     for run_report in render_runs(repository, runs, view_names, against, printer):
@@ -331,13 +343,18 @@ def join_pairs(pairs: "list[PartPair]") -> str:
 
 
 def report(results: "list[CheckResult]") -> None:
-    """Print warnings and problems. Problems exit with 1."""
+    """Prints warnings and problems, and exits with 1 when there is a problem."""
     for result in results:
         typer.echo(str(result))
     problems = sum(result.level == "problem" for result in results)
-    typer.echo(f"{problems} problems, {len(results) - problems} warnings")
+    typer.echo(f"{count(problems, 'problem')}, {count(len(results) - problems, 'warning')}")
     if problems:
         raise typer.Exit(1)
+
+
+def count(number: int, noun: str) -> str:
+    """The number with the noun, which is plural unless the number is 1."""
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
 @app.command("publish-check")
@@ -354,4 +371,4 @@ def publish_check(
         typer.echo(str(finding))
     if findings:
         raise typer.Exit(1)
-    typer.echo(f"No private data found in {len(tracked_files(repository_top(root)))} files.")
+    typer.echo(f"No private data found in {count(len(tracked_files(repository_top(root))), 'file')}")

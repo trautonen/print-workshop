@@ -9,7 +9,7 @@ from workshop.errors import WorkshopError
 from workshop.filament import Filament
 from workshop.hardware import catalogue_for, load_catalogue
 
-SCREWS = """\
+SIZES = """\
 [[screw]]
 type = "machine"
 diameter = 3.0
@@ -60,7 +60,7 @@ def hardware(repository: Path) -> Path:
     """The hardware folder of the test's repository, without a list of owned lengths."""
     folder = repository / "hardware"
     folder.mkdir()
-    (folder / "screws.toml").write_text(SCREWS)
+    (folder / "sizes.toml").write_text(SIZES)
     (folder / "fits.toml").write_text(FITS)
     return folder
 
@@ -116,18 +116,18 @@ def test_an_owned_length_of_an_unknown_screw_is_an_error(repository: Path, hardw
 
 
 def test_a_wrong_file_is_reported_with_the_entry(repository: Path, hardware: Path):
-    (hardware / "screws.toml").write_text(SCREWS.replace("head_angle = 90.0\n", ""))
+    (hardware / "sizes.toml").write_text(SIZES.replace("head_angle = 90.0\n", ""))
     (hardware / "fits.toml").write_text("[loose]\nclearance_per_side = 0.4\n")
     result = run("hardware", "check")
     assert result.exit_code == 1
-    assert "hardware/screws.toml: screw 3: " in result.output
+    assert "hardware/sizes.toml: screw 3: " in result.output
     result = run("hardware", "fits")
     assert result.exit_code == 1
     assert "hardware/fits.toml: loose: use_for" in result.output
 
 
 def test_two_sizes_for_one_screw_are_an_error(repository: Path, hardware: Path):
-    (hardware / "screws.toml").write_text(SCREWS.replace("diameter = 5.0\nhead =", "diameter = 3.0\nhead ="))
+    (hardware / "sizes.toml").write_text(SIZES.replace("diameter = 5.0\nhead =", "diameter = 3.0\nhead ="))
     with pytest.raises(WorkshopError, match="machine 3 is listed twice"):
         load_catalogue(repository, Filament.PLA)
 

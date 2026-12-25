@@ -168,7 +168,7 @@ def test_build_prints_problems_and_exits_1(repository: Path, add_demo: AddDemo):
 
 
 def test_parametric_project_uses_its_config(repository: Path, add_demo: AddDemo):
-    folder = add_demo(SIZED_BLOCK, extra_settings='parameters = "demo:Size"\n')
+    folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "examples").mkdir()
     (folder / "examples/small.toml").write_text("width = 30\n")
 
@@ -183,7 +183,7 @@ def test_parametric_project_uses_its_config(repository: Path, add_demo: AddDemo)
 
 
 def test_a_wrong_config_value_is_named(add_demo: AddDemo):
-    folder = add_demo(SIZED_BLOCK, extra_settings='parameters = "demo:Size"\n')
+    folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "wide.toml").write_text('width = "wide"\n')
 
     result = run("build", "demo", "--config", "projects/demo/wide.toml")
@@ -204,7 +204,7 @@ def test_a_project_can_size_its_parts_for_the_chosen_printer(repository: Path, a
 
 
 def test_check_all_covers_every_example(add_demo: AddDemo):
-    folder = add_demo(SIZED_BLOCK, extra_settings='parameters = "demo:Size"\n')
+    folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "examples").mkdir()
     (folder / "examples/fits.toml").write_text("width = 30\n")
     (folder / "examples/too_wide.toml").write_text("width = 300\n")
@@ -240,7 +240,7 @@ def test_check_rejects_neither_or_both_of_a_name_and_all_and_checks_nothing(
 
 
 def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch):
-    folder = add_demo(SIZED_BLOCK, extra_settings='parameters = "demo:Size"\n')
+    folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "examples").mkdir()
     (folder / "examples/fits.toml").write_text("width = 30\n")
     checked = []

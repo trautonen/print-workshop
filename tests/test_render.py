@@ -184,7 +184,7 @@ def sized_demo_with_base(
     repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory
 ) -> tuple[Path, Project, Path]:
     """The repository, its parametric demo project with two examples, and a base folder that holds the same project."""
-    folder = add_demo(SIZED_BLOCK, extra_settings='parameters = "demo:Size"\n')
+    folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "examples").mkdir()
     (folder / "examples/small.toml").write_text("width = 30\n")
     (folder / "examples/large.toml").write_text("width = 40\n")
@@ -628,7 +628,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_adde
 ):
     _, project, base = demo_with_base
     settings_file = base / "projects/demo/project.toml"
-    settings_file.write_text(settings_file.read_text() + 'parameters = "demo:Size"\n')
+    settings_file.write_text(settings_file.read_text() + 'config = "demo:Size"\n')
     commands: list[list[str]] = []
     monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
@@ -651,7 +651,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
 ):
     _, project, base = sized_demo_with_base
     settings_file = base / "projects/demo/project.toml"
-    settings_file.write_text(settings_file.read_text().replace('parameters = "demo:Size"\n', ""))
+    settings_file.write_text(settings_file.read_text().replace('config = "demo:Size"\n', ""))
     folder = project.folder / "examples" if config_in_repository else tmp_path_factory.mktemp("configs")
     config = folder / "new.toml"
     config.write_text("width = 30\n")
@@ -673,10 +673,10 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
     "settings",
     [
         'name = "demo"\nunknown_field = 1\n',
-        'name = "demo"\nparameters = 1\n',
+        'name = "demo"\nconfig = 1\n',
         "name = \n",
         "name = 1\n",
-        'name = 1\nparameters = "demo:Size"\n',
+        'name = 1\nconfig = "demo:Size"\n',
     ],
 )
 def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
@@ -695,7 +695,7 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
     assert len(commands) == 1
 
 
-@pytest.mark.parametrize("settings", ["name = \n", 'name = "demo"\nparameters = 1\n'])
+@pytest.mark.parametrize("settings", ["name = \n", 'name = "demo"\nconfig = 1\n'])
 def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build_of_a_run_with_a_config_file(
     sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, settings: str
 ):

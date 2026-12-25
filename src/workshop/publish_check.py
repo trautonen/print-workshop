@@ -13,6 +13,8 @@ from pathlib import Path, PurePosixPath
 
 from PIL import ExifTags, Image, UnidentifiedImageError
 
+from workshop.errors import WorkshopError
+
 MAX_FILE_SIZE = 5 * 1024 * 1024
 READABLE_PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 UNREADABLE_PHOTO_SUFFIXES = {".heic", ".heif"}
@@ -55,12 +57,12 @@ class Finding:
         return f"{location}: {self.rule}: {self.message}"
 
 
-class NotARepositoryError(Exception):
+class NotARepositoryError(WorkshopError):
     pass
 
 
 def check_repository(root: Path) -> list[Finding]:
-    """Check every tracked file of the repository that contains `root`."""
+    """The findings in every tracked file of the repository that contains `root`."""
     top = repository_top(root)
     allowed_emails = read_allowed_emails(top)
     return [finding for name in tracked_files(top) for finding in check_tracked_file(top, name, allowed_emails)]
@@ -70,7 +72,7 @@ def repository_top(root: Path) -> Path:
     command = ["git", "-C", str(root), "rev-parse", "--show-toplevel"]
     process = subprocess.run(command, capture_output=True, text=True, check=False)
     if process.returncode != 0:
-        raise NotARepositoryError(f"{root} is not a git repository")
+        raise NotARepositoryError(f"{root} is not in a git repository. Pass a folder inside the repository to check")
     return Path(process.stdout.removesuffix("\n"))
 
 
@@ -84,12 +86,17 @@ def read_allowed_emails(top: Path) -> frozenset[str]:
     if not pyproject.is_file():
         return frozenset()
     settings = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    return frozenset(settings.get("tool", {}).get("workshop", {}).get("publish-check", {}).get("allowed-emails", []))
+    return frozenset(settings.get("tool", {}).get("workshop", {}).get("publish-check", {}).get("allowed_emails", []))
 
 
 def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
     if name.startswith("private/"):
-        yield Finding(name, None, Rule.PRIVATE_FOLDER, "remove it from this repository with git rm --cached")
+        yield Finding(
+            name,
+            None,
+            Rule.PRIVATE_FOLDER,
+            "the file is in the private folder. Remove it from this repository with git rm --cached",
+        )
     path = top / name
     if path.is_symlink():
         yield from check_text(name, str(path.readlink()), allowed_emails)
@@ -97,7 +104,7 @@ def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> 
     if not path.is_file():
         return
     if path.stat().st_size > MAX_FILE_SIZE:
-        yield Finding(name, None, Rule.FILE_SIZE, "larger than 5 MB, attach it to a release instead")
+        yield Finding(name, None, Rule.FILE_SIZE, "the file is larger than 5 MB. Attach it to a release instead")
     content = path.read_bytes()
     if name.lower().endswith(".3mf"):
         yield from check_3mf(name, content, allowed_emails)
@@ -106,12 +113,14 @@ def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> 
 
 
 def check_content(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
-    """Check one file, or one entry of a 3MF file."""
+    """The findings in one file, or in one entry of a 3MF file."""
     suffix = PurePosixPath(name).suffix.lower()
     if suffix == ".gcode":
-        yield Finding(name, None, Rule.GCODE, "sliced G-code does not belong in the repository")
+        yield Finding(
+            name, None, Rule.GCODE, "sliced G-code does not belong in the repository. Remove it with git rm --cached"
+        )
     if suffix in UNREADABLE_PHOTO_SUFFIXES:
-        yield Finding(name, None, Rule.UNREADABLE_PHOTO, "its location data can't be checked, convert it to JPEG")
+        yield Finding(name, None, Rule.UNREADABLE_PHOTO, "its location data cannot be checked. Convert it to JPEG")
     elif suffix in READABLE_PHOTO_SUFFIXES:
         yield from check_photo(name, content)
     else:
@@ -125,9 +134,19 @@ def check_content(name: str, content: bytes, allowed_emails: frozenset[str]) -> 
 def check_text(name: str, text: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
     for number, line in enumerate(text.splitlines(), start=1):
         if HOME_PATH.search(line):
-            yield Finding(name, number, Rule.HOME_PATH, "use a path relative to the repository")
+            yield Finding(
+                name,
+                number,
+                Rule.HOME_PATH,
+                "the line contains a home-directory path. Use a path relative to the repository",
+            )
         if any(not is_allowed_email(email, allowed_emails) for email in EMAIL.findall(line)):
-            yield Finding(name, number, Rule.EMAIL, "remove the address, or list it under allowed-emails")
+            yield Finding(
+                name,
+                number,
+                Rule.EMAIL,
+                "the line contains an email address. Remove the address or list it under allowed_emails",
+            )
 
 
 def is_allowed_email(email: str, allowed_emails: frozenset[str]) -> bool:
@@ -139,23 +158,42 @@ def check_photo(name: str, content: bytes) -> Iterator[Finding]:
         with Image.open(io.BytesIO(content)) as image:
             location = image.getexif().get_ifd(ExifTags.IFD.GPSInfo)
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
-        yield Finding(name, None, Rule.UNREADABLE_PHOTO, "the image can't be opened, so it can't be checked")
+        yield Finding(
+            name,
+            None,
+            Rule.UNREADABLE_PHOTO,
+            "the image cannot be opened, so it cannot be checked. Save it again as JPEG or PNG",
+        )
         return
     if location or b"GPSLatitude" in content:
-        yield Finding(name, None, Rule.PHOTO_LOCATION, "remove the location data from the photo")
+        yield Finding(
+            name, None, Rule.PHOTO_LOCATION, "the photo contains location data. Remove the location data from the photo"
+        )
 
 
 def check_3mf(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
     if name.lower().endswith(".gcode.3mf"):
-        yield Finding(name, None, Rule.GCODE, "sliced G-code does not belong in the repository")
+        yield Finding(
+            name, None, Rule.GCODE, "sliced G-code does not belong in the repository. Remove it with git rm --cached"
+        )
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             entries = {entry.filename: archive.read(entry) for entry in archive.infolist() if not entry.is_dir()}
     except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError):
-        yield Finding(name, None, Rule.UNREADABLE_3MF, "the file is damaged or encrypted, so it can't be checked")
+        yield Finding(
+            name,
+            None,
+            Rule.UNREADABLE_3MF,
+            "the file is damaged or encrypted, so it cannot be checked. Export it again from the slicer",
+        )
         return
     for entry_name, entry_content in entries.items():
         entry_path = f"{name}!{entry_name}"
         yield from check_content(entry_path, entry_content, allowed_emails)
         if FILLED_AUTHOR_FIELD.search(entry_content.decode(errors="ignore")):
-            yield Finding(entry_path, None, Rule.PROJECT_AUTHOR, "remove the author and account fields")
+            yield Finding(
+                entry_path,
+                None,
+                Rule.PROJECT_AUTHOR,
+                "the project names its author or account. Remove the author and account fields",
+            )

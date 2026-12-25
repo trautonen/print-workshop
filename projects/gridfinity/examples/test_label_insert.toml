@@ -1,5 +1,5 @@
 # Test print: one 1x1x4 box with the stacking lip and a printed label insert.
-[base]
+[baseplate]
 area = [42.5, 42.5]
 magnets = "none"
 

@@ -36,7 +36,7 @@ def screw_joints(catalogue: Catalogue) -> list[Joint]:
             head_part="lid",
             tip_part="base",
             washer=washer,
-            nut=trap,
+            nut_trap=trap,
         )
         for index, (name, (screw, trap, washer)) in enumerate(choices.items())
     ]

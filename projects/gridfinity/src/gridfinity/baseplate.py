@@ -61,14 +61,15 @@ def split_evenly(sizes: list[float], limit: float) -> list[range]:
     """The fewest groups of neighbours that each fit the limit, with the largest group as small as possible."""
     if max(sizes) > limit:
         raise WorkshopError(
-            f"a baseplate cell of {max(sizes):g} mm does not fit the printer, which has room for {limit:g} mm"
+            f"baseplate: a cell of {max(sizes):g} mm does not fit the printer, which has room for {limit:g} mm. "
+            "Use a smaller area or no widened side in that direction"
         )
     splits = (split_into(count, sizes, limit) for count in range(1, len(sizes) + 1))
     return next(split for split in splits if split is not None)
 
 
 def split_into(count: int, sizes: list[float], limit: float, start: int = 0) -> list[range] | None:
-    """The sizes from `start` on in `count` groups, or None when they don't fit."""
+    """The sizes from `start` on in `count` groups, or None when they do not fit."""
     if count == 1:
         return [range(start, len(sizes))] if sum(sizes[start:]) <= limit else None
     best, smallest = None, math.inf
@@ -113,7 +114,7 @@ def cell_socket(cell: Cell, base_height: float) -> Shape:
     top_z = base_height + SOCKET_PROFILE[-1][0]
     socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, SOCKET_PROFILE, base_height)
     above = rounded_slab(cell.width, cell.length, SOCKET_CORNER_RADIUS, top_z, top_z + CUT_OVERSHOOT)
-    return Pos(cell.center_x, cell.center_y) * (socket + above)
+    return Pos(cell.centre_x, cell.centre_y) * (socket + above)
 
 
 def cell_opening(cell: Cell, base_height: float, *, has_magnets: bool) -> Shape:
@@ -124,12 +125,12 @@ def cell_opening(cell: Cell, base_height: float, *, has_magnets: bool) -> Shape:
         pad = Rectangle(MAGNET_PAD_SIZE, MAGNET_PAD_SIZE)
         outline = as_sketch(outline - [Pos(x, y) * pad for x in (-pad_x, pad_x) for y in (-pad_y, pad_y)])
     opening = extrude(outline, base_height + 2 * CUT_OVERSHOOT)
-    return Pos(cell.center_x, cell.center_y, -CUT_OVERSHOOT) * opening
+    return Pos(cell.centre_x, cell.centre_y, -CUT_OVERSHOOT) * opening
 
 
 def magnet_holes(cell: Cell, base_height: float) -> list[Shape]:
     hole = Cylinder(MAGNET_HOLE_DIAMETER / 2, MAGNET_HOLE_DEPTH, align=(Align.CENTER, Align.CENTER, Align.MAX))
-    return [Pos(x, y, base_height) * hole for x, y in cell.magnet_centers]
+    return [Pos(x, y, base_height) * hole for x, y in cell.magnet_centres]
 
 
 def connectors(grid: Grid, tile: Tile) -> list[Shape]:
@@ -158,9 +159,9 @@ def connector_row(grid: Grid, tile: Tile, edge: int, direction: Rot, outline: Sk
     connector = direction * extrude(outline, height)
     if direction is RIGHT:
         x = grid.column_edges[edge]
-        return [Pos(x, grid.cell(tile.columns.start, row).center_y) * connector for row in tile.rows]
+        return [Pos(x, grid.cell(tile.columns.start, row).centre_y) * connector for row in tile.rows]
     y = grid.row_edges[edge]
-    return [Pos(grid.cell(column, tile.rows.start).center_x, y) * connector for column in tile.columns]
+    return [Pos(grid.cell(column, tile.rows.start).centre_x, y) * connector for column in tile.columns]
 
 
 def connector_outline(clearance_per_side: float = 0.0) -> Sketch:

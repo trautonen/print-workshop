@@ -38,15 +38,16 @@ from .profiles import profile_stack, rounded_slab
 
 
 def check_box(shape: BoxShape, plate: Grid) -> None:
-    """Stop with a message when the box does not fit the baseplate, or its floor, shelf or text does not fit the box."""
+    """Stops with a message when the box does not fit the baseplate, or its floor, shelf or text does not fit it."""
     if not shape.grid.fits_on(plate):
         raise WorkshopError(
-            f"{shape.name}: a box of {shape.grid.size_text} cells does not fit the baseplate of {plate.size_text} cells"
+            f"box {shape.number}: a box of {shape.grid.size_text} cells does not fit the baseplate of "
+            f"{plate.size_text} cells. Make size smaller or baseplate.area larger"
         )
     if shape.rim_z < FLOOR_FILLET_TOP_Z:
         raise WorkshopError(
-            f"{shape.name}: {shape.height_units} height units leave no room for the rounded floor. "
-            f"Use at least {math.ceil(FLOOR_FILLET_TOP_Z / HEIGHT_UNIT)} height units."
+            f"box {shape.number}: {shape.height_units} height units leave no room for the rounded floor. "
+            f"Use at least {math.ceil(FLOOR_FILLET_TOP_Z / HEIGHT_UNIT)} height units"
         )
     if shape.has_shelf:
         check_shelf(shape)
@@ -57,19 +58,21 @@ def check_box(shape: BoxShape, plate: Grid) -> None:
 def check_shelf(shape: BoxShape) -> None:
     if shape.shelf_front_y <= shape.wall_thickness - shape.length / 2:
         raise WorkshopError(
-            f"{shape.name}: a {shape.shelf_depth:g} mm label shelf is deeper than the box. Use a smaller shelf_depth."
+            f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is deeper than the box. "
+            "Use a smaller shelf_depth"
         )
     if shape.holds_insert and shape.label_length <= 2 * LABEL_CORNER_RADIUS:
         raise WorkshopError(
-            f"{shape.name}: a {shape.shelf_depth:g} mm shelf has no room for a label insert. Use a deeper shelf_depth."
+            f"box {shape.number}: a {shape.shelf_depth:g} mm shelf has no room for a label insert. "
+            "Use a deeper shelf_depth"
         )
     missing_height = FLOOR_FILLET_TOP_Z - shape.shelf_wall_z
     if missing_height > 0:
         raise WorkshopError(
-            f"{shape.name}: {shape.height_units} height units is too short for a {shape.shelf_depth:g} mm label "
-            f"shelf, its underside would end {missing_height:.1f} mm below the top of the floor fillet. "
-            f"Use at least {math.ceil((shape.rim_z + missing_height) / HEIGHT_UNIT)} height units, "
-            "a shallower shelf_depth, or no label shelf."
+            f"box {shape.number}: {shape.height_units} height units is too short for a {shape.shelf_depth:g} mm "
+            f"label shelf, because its underside would end {missing_height:.1f} mm below the top of the floor "
+            f"fillet. Use at least {math.ceil((shape.rim_z + missing_height) / HEIGHT_UNIT)} height units, "
+            "a shallower shelf_depth, or no label shelf"
         )
 
 
@@ -95,22 +98,22 @@ def box_outside(shape: BoxShape) -> Shape:
 
 def foot(cell: Cell) -> Shape:
     width, length = cell.width - 2 * BOX_CLEARANCE_PER_SIDE, cell.length - 2 * BOX_CLEARANCE_PER_SIDE
-    return Pos(cell.center_x, cell.center_y) * profile_stack(width, length, BOX_CORNER_RADIUS, FOOT_PROFILE)
+    return Pos(cell.centre_x, cell.centre_y) * profile_stack(width, length, BOX_CORNER_RADIUS, FOOT_PROFILE)
 
 
 def magnet_holes(shape: BoxShape, magnets: Magnets) -> list[Shape]:
     hole = Cylinder(MAGNET_HOLE_DIAMETER / 2, MAGNET_HOLE_DEPTH, align=(Align.CENTER, Align.CENTER, Align.MIN))
-    return [Pos(x, y) * hole for x, y in magnet_centers(shape, magnets)]
+    return [Pos(x, y) * hole for x, y in magnet_centres(shape, magnets)]
 
 
-def magnet_centers(shape: BoxShape, magnets: Magnets) -> list[Point]:
+def magnet_centres(shape: BoxShape, magnets: Magnets) -> list[Point]:
     match magnets:
         case Magnets.NONE:
             return []
         case Magnets.CORNERS:
-            return Cell(0, 0, shape.grid.width, shape.grid.length).magnet_centers
+            return Cell(0, 0, shape.grid.width, shape.grid.length).magnet_centres
         case Magnets.ALL:
-            return [center for cell in shape.cells for center in cell.magnet_centers]
+            return [centre for cell in shape.cells for centre in cell.magnet_centres]
 
 
 def cavity(shape: BoxShape) -> Shape:
