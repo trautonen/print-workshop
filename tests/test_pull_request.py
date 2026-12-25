@@ -16,9 +16,9 @@ from workshop.cli import app
 from workshop.errors import WorkshopError
 from workshop.pull_request import (
     ComparedRun,
+    find_pull_request_number,
     renders_section,
     replace_renders_section,
-    resolve_pull_request,
     write_renders_section,
 )
 
@@ -29,8 +29,8 @@ SECTION = "## Renders\n\nThe new table"
 TABLE = "| Part | Status | Comparison |"
 
 
-def compared_run(*images: str, heading: str | None = None) -> ComparedRun:
-    return ComparedRun(heading, TABLE, {Path(image).stem: Path(image) for image in images}, is_unchanged=False)
+def compared_run(*images: str) -> ComparedRun:
+    return ComparedRun(None, TABLE, {Path(image).stem: Path(image) for image in images}, is_unchanged=False)
 
 
 @pytest.fixture
@@ -68,7 +68,69 @@ def test_an_existing_section_is_replaced_with_its_subheadings_and_the_sections_a
     assert replace_renders_section(once, SECTION) == once
 
 
-@pytest.mark.parametrize("body", ["", "Text", "Text\n\n### Renders\n\nof another level\n"])
+@pytest.mark.parametrize(
+    "after",
+    [
+        "# Notes\n\nkept\n",
+        "Notes\n=====\n\nkept\n",
+        "Notes\n-----\n\nkept\n",
+        "Notes in\ntwo lines\n---\n\nkept\n",
+        "Notes\r\n=====\r\n\r\nkept\r\n",
+    ],
+    ids=["level one", "underlined level one", "underlined level two", "two underlined lines", "underlined with crlf"],
+)
+def test_a_heading_after_the_section_is_kept_with_its_text(after: str):
+    body = f"Text\n\n## Renders\n\n### demo large\n\nold\n\n---\n\nold\n\n{after}"
+
+    once = replace_renders_section(body, SECTION)
+
+    assert once == f"Text\n\n{SECTION}\n\n{after}"
+    assert replace_renders_section(once, SECTION) == once
+
+
+@pytest.mark.parametrize(
+    "old",
+    [
+        "- ```md\n  ## Not a heading\n  ```\n",
+        "<!--\n```\n-->\n",
+        "- item\n---\n",
+        "> quote\n---\n",
+        f"{TABLE}\n| --- | --- | --- |\n| block | changed | - |\n---\n",
+        "- item\n\n  ## In a list item\n\n> ## In a quote\n",
+    ],
+    ids=[
+        "fence on a list marker",
+        "fence line in a comment",
+        "rule below a list",
+        "rule below a quote",
+        "rule below a table",
+        "headings in a list item and a quote",
+    ],
+)
+def test_the_whole_section_is_replaced_and_the_text_around_it_is_kept_whatever_blocks_they_hold(old: str):
+    before = f"Text\n\n{old}\n"
+    after = f"## Checklist\n\n{old}"
+
+    once = replace_renders_section(f"{before}## Renders\n\n{old}\nold\n\n{after}", SECTION)
+
+    assert once == f"{before}{SECTION}\n\n{after}"
+    assert replace_renders_section(once, SECTION) == once
+
+
+def test_a_section_whose_heading_has_closing_number_signs_is_replaced():
+    assert replace_renders_section("Text\n\n## Renders ##\n\nold\n", SECTION) == f"Text\n\n{SECTION}\n"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "",
+        "Text",
+        "Text\n\n### Renders\n\nof another level\n",
+        "# Renders\n\nof another level\n",
+        "Renders\n===\n\nof another level\n",
+    ],
+)
 def test_a_missing_section_is_appended_once(body: str):
     once = replace_renders_section(body, SECTION)
 
@@ -82,6 +144,15 @@ def test_a_section_is_replaced_in_a_body_with_crlf_line_endings():
     after = "## Checklist\r\n\r\n- [x] done\r\n"
 
     replaced = replace_renders_section(f"{before}## Renders\r\n\r\nold\r\n\r\n{after}", SECTION)
+
+    assert replaced == f"{before}{SECTION}\n\n{after}"
+
+
+def test_a_lone_carriage_return_before_the_section_is_kept_and_does_not_move_the_section():
+    before = "Text in\rtwo lines\n\n"
+    after = "## Checklist\n"
+
+    replaced = replace_renders_section(f"{before}## Renders\n\nold\n\n{after}", SECTION)
 
     assert replaced == f"{before}{SECTION}\n\n{after}"
 
@@ -109,7 +180,7 @@ def test_the_section_references_each_image_by_a_path_that_markdown_can_hold():
 def test_a_gh_that_can_attach_files_is_accepted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str):
     monkeypatch.setattr(pull_request, "subprocess", FakeGh(version=version))
 
-    assert resolve_pull_request(tmp_path, None) == 14
+    assert find_pull_request_number(tmp_path, None) == 14
 
 
 @pytest.mark.parametrize("version", ["2.98.1", "1.200.0", "DEV"])
@@ -119,14 +190,14 @@ def test_a_gh_that_is_too_old_or_has_no_readable_version_is_refused(
     monkeypatch.setattr(pull_request, "subprocess", FakeGh(version=version))
 
     with pytest.raises(WorkshopError):
-        resolve_pull_request(tmp_path, 14)
+        find_pull_request_number(tmp_path, 14)
 
 
 def test_a_missing_gh_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("PATH", str(tmp_path))
 
     with pytest.raises(WorkshopError):
-        resolve_pull_request(tmp_path, 14)
+        find_pull_request_number(tmp_path, 14)
 
 
 @pytest.mark.parametrize("failing", ["--version", "auth status --active", "pr view"])
@@ -134,7 +205,16 @@ def test_what_gh_reports_is_shown_when_it_cannot_be_used(tmp_path: Path, monkeyp
     monkeypatch.setattr(pull_request, "subprocess", FakeGh(failing=failing))
 
     with pytest.raises(WorkshopError, match=FakeGh.error):
-        resolve_pull_request(tmp_path, 14)
+        find_pull_request_number(tmp_path, 14)
+
+
+def test_a_renders_section_with_an_open_code_block_is_replaced(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    gh = FakeGh("Text\n\n## Renders\n\n```\nold\n")
+    monkeypatch.setattr(pull_request, "subprocess", gh)
+
+    write_renders_section(tmp_path, find_pull_request_number(tmp_path, 14), [compared_run()])
+
+    assert gh.body == f"Text\n\n## Renders\n\n{TABLE}\n"
 
 
 def test_what_gh_reports_is_shown_when_the_edit_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -153,7 +233,7 @@ def test_gh_gets_the_environment_without_the_variables_that_force_colour(
     monkeypatch.setenv("GH_FORCE_TTY", "100%")
     monkeypatch.setenv("UNRELATED_VARIABLE", "kept")
 
-    write_renders_section(tmp_path, resolve_pull_request(tmp_path, None), [compared_run()])
+    write_renders_section(tmp_path, find_pull_request_number(tmp_path, None), [compared_run()])
 
     assert len(gh.environments) == len(gh.commands) > 0
     for environment in gh.environments:
@@ -249,6 +329,44 @@ def test_an_edit_of_the_description_during_the_render_is_kept(add_demo: AddDemo,
 
     assert result.exit_code == 0, result.output
     assert gh.body == "Edited text\n\n## Renders\n"
+
+
+OPEN_BLOCKS = pytest.mark.parametrize(
+    "body",
+    ["Text\n\n```sh\nuv sync\n", "Text\n\n<!-- A note\n"],
+    ids=["code fence", "comment"],
+)
+
+
+@OPEN_BLOCKS
+def test_a_description_that_ends_in_an_open_block_is_refused_before_rendering_and_stays_as_it_is(
+    rendered_projects: list[str], add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch, body: str
+):
+    add_demo("")
+    gh = FakeGh(body)
+    monkeypatch.setattr(pull_request, "subprocess", gh)
+
+    result = CliRunner().invoke(app, ["render", "demo", "--against", "main", "--pr"])
+
+    assert result.exit_code == 1
+    assert "pull request 14" in result.output
+    assert rendered_projects == []
+    assert gh.body == body
+
+
+@OPEN_BLOCKS
+def test_a_description_that_gets_an_open_block_during_the_render_stays_as_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str
+):
+    gh = FakeGh("Text")
+    monkeypatch.setattr(pull_request, "subprocess", gh)
+    number = find_pull_request_number(tmp_path, None)
+    gh.body = body
+
+    with pytest.raises(WorkshopError):
+        write_renders_section(tmp_path, number, [compared_run()])
+
+    assert gh.body == body
 
 
 def test_nothing_is_rendered_when_gh_is_not_logged_in(

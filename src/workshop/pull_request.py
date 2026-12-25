@@ -6,19 +6,20 @@ import re
 import subprocess
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from urllib.parse import quote
 
-from workshop.errors import WorkshopError
+from markdown_it import MarkdownIt
+
+from workshop.errors import FIX_CAUSE_ADVICE, WorkshopError
 
 SECTION_TITLE = "Renders"
 MIN_GH_VERSION = (2, 99, 0)  # The first version with `gh pr edit --attach`.
 MAX_ATTACHMENTS = 50  # The most files that one gh command attaches.
 # These make gh colour its JSON even when its output is not a terminal.
 FORCED_COLOUR_VARIABLES = ("CLICOLOR_FORCE", "GH_FORCE_TTY")
-
-LEVEL_TWO_HEADING = re.compile(r" {0,3}##\s(.*)")
-CODE_FENCE = re.compile(r" {0,3}(`{3,}(?!.*`)|~{3,})(.*)")
+OPEN_PULL_REQUEST_ADVICE = "Open a pull request for the current branch, or give the number of an open one to --pr"
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,7 @@ class PullRequest:
     body: str
 
 
-def resolve_pull_request(repository: Path, number: int | None) -> int:
+def find_pull_request_number(repository: Path, number: int | None) -> int:
     """The number of the given pull request, or of the current branch's one, when gh is ready to edit it."""
     check_gh(repository)
     return view_pull_request(repository, number).number
@@ -59,7 +60,7 @@ def write_renders_section(repository: Path, number: int, runs: Sequence[Compared
     run_gh(
         repository,
         ["pr", "edit", str(number), "--body-file", "-", *attachments],
-        advice="Fix the cause and run the command again",
+        advice=FIX_CAUSE_ADVICE,
         standard_input=body,
     )
 
@@ -79,37 +80,43 @@ def renders_section(runs: Sequence[ComparedRun]) -> str:
 
 
 def replace_renders_section(body: str, section: str) -> str:
-    """The body with `section` in place of its Renders section, or at the end when it has none."""
-    lines = re.split(r"(?<=\n)", body)
-    headings = list(level_two_headings(lines))
-    start = next((index for index, title in headings if title == SECTION_TITLE), None)
+    """The body with `section` in place of its Renders section, or at the end when it has none.
+
+    The section starts at a level-two heading and ends at the next heading of level one or two.
+    """
+    # The lines must end where the Markdown parser ends them, or the indices of the headings do not fit.
+    lines = re.split(r"(?<=\n)|(?<=\r)(?!\n)", body)
+    found = list(headings(body))
+    start = next((index for index, level, title in found if level == 2 and title == SECTION_TITLE), None)
     if start is None:
         text = body.rstrip("\r\n")
         return f"{text}\n\n{section}\n" if text else f"{section}\n"
-    end = next((index for index, _ in headings if index > start), len(lines))
+    end = next((index for index, level, _ in found if index > start and level <= 2), len(lines))
     before, after = "".join(lines[:start]), "".join(lines[end:])
     return f"{before}{section}\n\n{after}" if after else f"{before}{section}\n"
 
 
-def level_two_headings(lines: Sequence[str]) -> Iterator[tuple[int, str]]:
-    """The line index and title of each level-two heading outside fenced code blocks."""
-    open_fence = None
-    for index, line in enumerate(lines):
-        fence = CODE_FENCE.match(line)
-        if open_fence is not None:
-            # A block ends at a fence of the same character that is at least as long and has no text after it.
-            if fence and fence[1].startswith(open_fence) and not fence[2].strip():
-                open_fence = None
-        elif fence:
-            open_fence = fence[1]
-        elif heading := LEVEL_TWO_HEADING.match(line):
-            yield index, heading[1].strip()
+def has_renders_section(body: str) -> bool:
+    return any(level == 2 and title == SECTION_TITLE for _, level, title in headings(body))
+
+
+def headings(body: str) -> Iterator[tuple[int, int, str]]:
+    """The index of the first line, the level and the title of each heading of the body.
+
+    A heading inside a list item or a quote is not included. A line ends at a line feed, at a carriage return, or at
+    both together.
+    """
+    # GitHub renders tables. Without the rule, a table row above a line of - characters is read as a heading.
+    tokens = MarkdownIt("commonmark").enable("table").parse(body)
+    for opening, content in pairwise(tokens):
+        if opening.type == "heading_open" and opening.level == 0 and opening.map is not None:
+            yield opening.map[0], int(opening.tag.removeprefix("h")), content.content
 
 
 def check_gh(repository: Path) -> None:
     """Checks that gh is installed, can attach files and is logged in."""
     minimum = ".".join(map(str, MIN_GH_VERSION))
-    output = run_gh(repository, ["--version"], advice="Fix the cause and run the command again")
+    output = run_gh(repository, ["--version"], advice=FIX_CAUSE_ADVICE)
     version = re.search(r"\bgh version (\d+)\.(\d+)\.(\d+)", output)
     if version is None:
         raise WorkshopError(f"command gh: its version cannot be read. Install version {minimum} or later")
@@ -122,18 +129,23 @@ def check_gh(repository: Path) -> None:
 
 
 def view_pull_request(repository: Path, number: int | None) -> PullRequest:
-    """The open pull request with the number, or the one of the current branch."""
+    """The open pull request with the number, or the one of the current branch, when its body can take the section."""
     selection = [] if number is None else [str(number)]
     output = run_gh(
         repository,
         ["pr", "view", *selection, "--json", "number,body,state"],
-        advice="Open a pull request for the current branch, or give the number of an open one to --pr",
+        advice=OPEN_PULL_REQUEST_ADVICE,
     )
     fields = json.loads(output)
     if fields["state"] != "OPEN":
         raise WorkshopError(
-            f"pull request {fields['number']}: it is {fields['state'].lower()}. "
-            "Open a pull request for the current branch, or give the number of an open one to --pr"
+            f"pull request {fields['number']}: it is {fields['state'].lower()}. {OPEN_PULL_REQUEST_ADVICE}"
+        )
+    # In a code block or a comment that is still open at the end of the body, an appended heading is not a heading.
+    if not has_renders_section(replace_renders_section(fields["body"], f"## {SECTION_TITLE}")):
+        raise WorkshopError(
+            f"pull request {fields['number']}: its description ends inside a code block or an HTML comment that is "
+            "not closed. Close the code block or the comment in the description and run the command again"
         )
     return PullRequest(fields["number"], fields["body"])
 
