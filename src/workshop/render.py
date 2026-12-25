@@ -58,7 +58,7 @@ INLAY_COLOURS = ("#1f5fa8", "#c0392b", "#2e8b57")
 HARDWARE_COLOUR = "#7d8590"
 EDGE_COLOUR = "#2b2b2b"
 EDGE_FEATURE_ANGLE = 30.0  # In degrees. Edges between faces that turn by more than this are drawn.
-EDGE_LINE_WIDTH = 1.5
+EDGE_LINE_WIDTH = 1.5  # In pixels.
 AMBIENT_LIGHT = 0.35
 # Each light is (position, intensity) in camera coordinates, aimed at the focal point, so that every view is lit alike.
 LIGHTS = (((-1.0, 1.0, 1.0), 0.75), ((1.0, 0.3, 1.0), 0.3))
@@ -82,9 +82,9 @@ VIEWS = {
 DEFAULT_VIEWS = ("iso", "iso_under", "front", "top")
 
 COMPARISON_SCALE = 0.5  # Of the renders in a comparison image.
-COMPARISON_FONT_SIZE = 28
-COMPARISON_VIEW_NAME_WIDTH = 170
-COMPARISON_HEADER_HEIGHT = 50
+COMPARISON_FONT_SIZE = 28  # In pixels.
+COMPARISON_VIEW_NAME_WIDTH = 170  # In pixels.
+COMPARISON_HEADER_HEIGHT = 50  # In pixels.
 COMPARISON_COLUMNS = ("base", "head", "changed")
 COMPARISON_FADE = 0.35  # How much of the head's colour stays in the third column.
 COMPARISON_THRESHOLD = 8  # Per colour channel, out of 255, for a pixel to count as changed.
