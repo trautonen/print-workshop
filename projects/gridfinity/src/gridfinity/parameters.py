@@ -40,7 +40,7 @@ MAGNET_FROM_CELL_EDGE = 8.0  # To the magnet's centre, as Gridfinity Rebuilt pla
 # Baseplate. The connectors follow GridFlock's edge puzzle defaults.
 DEFAULT_AREA_CLEARANCE = 0.5  # Chosen. How much smaller than its area the baseplate is, in total.
 PRINTER_MARGIN_PER_SIDE = 2.0  # Chosen. Also holds the connectors, which stick out on one side.
-BASE_HEIGHT = 2.25  # Chosen. Below the sockets, without magnets.
+BASE_HEIGHT = 2.85  # Chosen. Of the socket floor, without magnets.
 MAGNET_FLOOR_THICKNESS = 1.0  # Chosen.
 OPENING_FROM_CELL_EDGE = 6.0  # Chosen. Leaves the socket's 3.85 plus a 2.15 wall.
 MAGNET_PAD_SIZE = 13.0  # Chosen. Solid square in each corner of a cell.
@@ -49,8 +49,11 @@ CONNECTOR_NECK_WIDTH = 3.0
 CONNECTOR_HEAD_DEPTH = 2.5
 CONNECTOR_HEAD_WIDTH = 10.0
 CONNECTOR_ROOT_DEPTH = 0.5  # Inside the connector's own tile, to join it.
-CONNECTOR_HEIGHT = 2.0
-CONNECTOR_SLOT_HEIGHT = 2.25
+MIN_FLOOR_ABOVE_SLOT = 0.6  # Chosen. Three 0.2 mm layers.
+CONNECTOR_SLOT_HEIGHT = BASE_HEIGHT - MIN_FLOOR_ABOVE_SLOT
+# From GridFlock. Not a named fit, because it is a gap on one side only, under the bridged ceiling of the slot.
+CONNECTOR_TOP_GAP = 0.25
+CONNECTOR_HEIGHT = CONNECTOR_SLOT_HEIGHT - CONNECTOR_TOP_GAP
 CONNECTOR_CLEARANCE_PER_SIDE = 0.15  # GridFlock's default, so not a named fit.
 
 # Box.

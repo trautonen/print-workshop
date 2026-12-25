@@ -26,10 +26,10 @@ from .parameters import (
     CONNECTOR_ROOT_DEPTH,
     CONNECTOR_SLOT_HEIGHT,
     CUT_OVERSHOOT,
-    MAGNET_FLOOR_THICKNESS,
     MAGNET_HOLE_DEPTH,
     MAGNET_HOLE_DIAMETER,
     MAGNET_PAD_SIZE,
+    MIN_FLOOR_ABOVE_SLOT,
     OPENING_FROM_CELL_EDGE,
     PRINTER_MARGIN_PER_SIDE,
     SOCKET_CORNER_RADIUS,
@@ -47,6 +47,20 @@ class Tile:
 
     columns: range
     rows: range
+
+
+def check_baseplate(baseplate: Baseplate) -> None:
+    """Stops with a message when the base is too low for a connector slot or the floor above the slots is too thin."""
+    if CONNECTOR_HEIGHT <= 0:
+        raise WorkshopError(
+            f"baseplate: a BASE_HEIGHT of {BASE_HEIGHT:g} mm is too low for a connector slot, its top gap and "
+            f"{MIN_FLOOR_ABOVE_SLOT:g} mm of floor above it. Raise BASE_HEIGHT in parameters.py"
+        )
+    if baseplate.base_height - MIN_FLOOR_ABOVE_SLOT < CONNECTOR_SLOT_HEIGHT:
+        raise WorkshopError(
+            f"baseplate: the {baseplate.base_height:g} mm socket floor leaves less than {MIN_FLOOR_ABOVE_SLOT:g} mm "
+            f"above the {CONNECTOR_SLOT_HEIGHT:g} mm connector slots. Raise MAGNET_FLOOR_THICKNESS in parameters.py"
+        )
 
 
 def plate_tiles(grid: Grid, printer: Printer) -> list[Tile]:
@@ -88,7 +102,7 @@ def split_into(count: int, sizes: list[float], limit: float, start: int = 0) -> 
 
 def build_tile(baseplate: Baseplate, tile: Tile) -> Shape:
     has_magnets = baseplate.magnets != Magnets.NONE
-    base_height = MAGNET_FLOOR_THICKNESS + MAGNET_HOLE_DEPTH if has_magnets else BASE_HEIGHT
+    base_height = baseplate.base_height
     body = tile_slab(baseplate.grid, tile, base_height + SOCKET_PROFILE[-1][0])
     for cell in (baseplate.grid.cell(column, row) for column in tile.columns for row in tile.rows):
         body = body - cell_socket(cell, base_height) - cell_opening(cell, base_height, has_magnets=has_magnets)

@@ -13,7 +13,7 @@ from workshop.filament import Filament
 from workshop.model import Model, Part
 from workshop.printers import Printer
 
-from .baseplate import build_tile, plate_tiles
+from .baseplate import build_tile, check_baseplate, plate_tiles
 from .box import build_box, check_box
 from .box_shape import BoxShape
 from .cells import Baseplate
@@ -25,6 +25,7 @@ from .seam import seam_mask
 
 def build(config: GridfinityConfig, printer: Printer) -> Model:
     baseplate = Baseplate.from_config(config.baseplate)
+    check_baseplate(baseplate)
     shapes = [
         BoxShape.from_config(number, box, baseplate, config.baseplate.filament)
         for number, box in enumerate(config.box, start=1)

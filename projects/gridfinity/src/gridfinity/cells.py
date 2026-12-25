@@ -8,7 +8,7 @@ from itertools import accumulate, product
 from typing import Self
 
 from .config import BaseplateConfig, Magnets, WidenedCells
-from .parameters import CELL_SIZE, MAGNET_FROM_CELL_EDGE
+from .parameters import BASE_HEIGHT, CELL_SIZE, MAGNET_FLOOR_THICKNESS, MAGNET_FROM_CELL_EDGE, MAGNET_HOLE_DEPTH
 
 type Point = tuple[float, float]
 
@@ -114,6 +114,11 @@ class Baseplate:
             is_back_row_widened=is_back,
             magnets=config.magnets,
         )
+
+    @property
+    def base_height(self) -> float:
+        """The height of the socket floor and of the magnet pads."""
+        return BASE_HEIGHT if self.magnets == Magnets.NONE else MAGNET_FLOOR_THICKNESS + MAGNET_HOLE_DEPTH
 
     def box_grid(self, columns: int, rows: int, widened: WidenedCells | None) -> Grid:
         """The cells under a box, which can include the widened column or row."""
