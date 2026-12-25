@@ -884,6 +884,19 @@ def test_a_missing_git_is_reported(repository: Path, monkeypatch: pytest.MonkeyP
         pass
 
 
+@pytest.mark.parametrize("printer_name", [None, "wide"])
+def test_a_missing_uv_is_reported(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, printer_name: str | None
+):
+    root, project, base = demo_with_base
+    write_wide_printer(root)
+    use_base_folder(monkeypatch, base)
+    monkeypatch.setenv("PATH", str(root))
+
+    with pytest.raises(WorkshopError):
+        list(render.render_runs(root, [(project, None)], ["iso"], "main", printer_name))
+
+
 def test_a_project_that_the_base_does_not_have_is_reported_as_added(
     repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ):

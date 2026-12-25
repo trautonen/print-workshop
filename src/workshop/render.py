@@ -592,17 +592,26 @@ def base_environment() -> dict[str, str]:
     return {key: value for key, value in os.environ.items() if key not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")}
 
 
+def run_uv(
+    base: Path, *arguments: str, extra_environment: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Runs uv in the base checkout and returns the finished process, whatever its exit code.
+
+    The process gets the environment for commands in the base checkout, with `extra_environment` added to it.
+    """
+    environment = base_environment() | (extra_environment or {})
+    try:
+        return subprocess.run(
+            ["uv", *arguments], cwd=base, env=environment, capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError as error:
+        raise WorkshopError("command uv: it is not installed. Install it from docs.astral.sh/uv") from error
+
+
 def base_takes_printer(base: Path) -> bool:
     """Whether the `build` command of the base checkout has the `--printer` option, which refs from before it lack."""
-    process = subprocess.run(
-        ["uv", "run", "--no-dev", "workshop", "build", "--help"],
-        cwd=base,
-        # A forced colour setting puts escape codes inside the option names, except on a dumb terminal.
-        env=base_environment() | {"TERM": "dumb"},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    # A forced colour setting puts escape codes inside the option names, except on a dumb terminal.
+    process = run_uv(base, "run", "--no-dev", "workshop", "build", "--help", extra_environment={"TERM": "dumb"})
     return process.returncode == 0 and "--printer" in process.stdout
 
 
@@ -676,12 +685,12 @@ def build_base(
     `base_printer_name` to the build when it is given.
     """
     project_folder = project.folder.relative_to(repository)
-    command = ["uv", "run", "--no-dev", "workshop", "build", project.settings.name]
+    arguments = ["run", "--no-dev", "workshop", "build", project.settings.name]
     base_config_file = None if config_file is None else config_file_for_base(repository, base, config_file)
     if base_config_file is not None:
-        command += ["--config", str(base_config_file)]
+        arguments += ["--config", str(base_config_file)]
     if base_printer_name is not None:
-        command += ["--printer", base_printer_name]
+        arguments += ["--printer", base_printer_name]
     for relative in (Path(LOCAL_SETTINGS_FILE), project_folder / LOCAL_SETTINGS_FILE):
         if (repository / relative).is_file():
             shutil.copyfile(repository / relative, base / relative)
@@ -689,7 +698,7 @@ def build_base(
     base_printers.mkdir(exist_ok=True)
     for name in set(printer_names(repository)) - set(printer_names(base)):
         shutil.copyfile(repository / PRINTERS_FOLDER / f"{name}.toml", base_printers / f"{name}.toml")
-    process = subprocess.run(command, cwd=base, env=base_environment(), capture_output=True, text=True, check=False)
+    process = run_uv(base, *arguments)
     folder = output_folder(base, project, base_config_file)
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
