@@ -32,7 +32,9 @@ from .parameters import (
     MIN_FLOOR_ABOVE_SLOT,
     OPENING_FROM_CELL_EDGE,
     PRINTER_MARGIN_PER_SIDE,
+    SEAT_GAP,
     SOCKET_CORNER_RADIUS,
+    SOCKET_DEPTH,
     SOCKET_PROFILE,
 )
 from .profiles import as_sketch, profile_stack, rounded_slab
@@ -103,7 +105,7 @@ def split_into(count: int, sizes: list[float], limit: float, start: int = 0) -> 
 def build_tile(baseplate: Baseplate, tile: Tile) -> Shape:
     has_magnets = baseplate.magnets != Magnets.NONE
     base_height = baseplate.base_height
-    body = tile_slab(baseplate.grid, tile, base_height + SOCKET_PROFILE[-1][0])
+    body = tile_slab(baseplate.grid, tile, base_height + SOCKET_DEPTH)
     for cell in (baseplate.grid.cell(column, row) for column in tile.columns for row in tile.rows):
         body = body - cell_socket(cell, base_height) - cell_opening(cell, base_height, has_magnets=has_magnets)
         if has_magnets:
@@ -125,10 +127,11 @@ def tile_slab(grid: Grid, tile: Tile, height: float) -> Shape:
 
 def cell_socket(cell: Cell, base_height: float) -> Shape:
     """The space for a box's foot."""
-    top_z = base_height + SOCKET_PROFILE[-1][0]
-    socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, SOCKET_PROFILE, base_height)
-    above = rounded_slab(cell.width, cell.length, SOCKET_CORNER_RADIUS, top_z, top_z + CUT_OVERSHOOT)
-    return Pos(cell.centre_x, cell.centre_y) * (socket + above)
+    # The straight bottom of the profile goes on down to the floor, which leaves the gap under a seated foot. The top of
+    # the profile passes the top of the tile by RIDGE_CUT_DEPTH, so it also cuts the land on the ridges.
+    profile = [(-SEAT_GAP, SOCKET_PROFILE[0][1]), *SOCKET_PROFILE]
+    socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, profile, base_height + SEAT_GAP)
+    return Pos(cell.centre_x, cell.centre_y) * socket
 
 
 def cell_opening(cell: Cell, base_height: float, *, has_magnets: bool) -> Shape:

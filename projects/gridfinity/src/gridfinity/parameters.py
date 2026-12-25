@@ -16,9 +16,22 @@ CELL_SIZE = 42.0
 HEIGHT_UNIT = 7.0
 BOX_CLEARANCE_PER_SIDE = 0.25  # Between a box and the edge of its cells. Fixed by the standard, so not a named fit.
 BOX_CORNER_RADIUS = 3.75
-FOOT_PROFILE: Profile = [(0.0, 2.95), (0.8, 2.15), (2.6, 2.15), (4.75, 0.0)]
-# The straight 0.35 mm at the bottom leaves 0.25 mm under a box's 4.75 mm feet, so a box rests on the 45 degree faces,
-# not on the floor.
+STANDARD_FOOT_HEIGHT = 4.75
+# Chosen. A straight on top of every foot. gridfinity_extended_openscad and cq-gridfinity start the underside of a box
+# at 5.0 mm, Gridfinity Rebuilt at 4.75 mm. With 45 degree chamfers a box sinks as much as its clearance per side c, so
+# the gap between the underside of a box and the ridges is s + t - c, where s is this straight and t is
+# RIDGE_CUT_DEPTH. With both at 0.25 mm the gap is 0.05 to 0.45 mm for a clearance of 0.05 to 0.45 mm, which is each
+# part up to 0.1 mm per side too large or too small.
+FOOT_STRAIGHT_HEIGHT = 0.25
+FOOT_PROFILE: Profile = [
+    (0.0, 2.95),
+    (0.8, 2.15),
+    (2.6, 2.15),
+    (STANDARD_FOOT_HEIGHT, 0.0),
+    (STANDARD_FOOT_HEIGHT + FOOT_STRAIGHT_HEIGHT, 0.0),
+]
+# At nominal size the chamfers of foot and socket meet when the underside of a foot is level with the start of this
+# profile. The profile alone therefore leaves no gap under a box, and the baseplate adds SEAT_GAP below it.
 SOCKET_PROFILE: Profile = [(0.0, 2.85), (0.35, 2.85), (1.05, 2.15), (2.85, 2.15), (5.0, 0.0)]
 SOCKET_CORNER_RADIUS = 4.0
 # Z is above the rim. The first point is the ledge, the lip's lower edge.
@@ -42,6 +55,16 @@ DEFAULT_AREA_CLEARANCE = 0.5  # Chosen. How much smaller than its area the basep
 PRINTER_MARGIN_PER_SIDE = 2.0  # Chosen. Also holds the connectors, which stick out on one side.
 BASE_HEIGHT = 2.85  # Chosen. Of the socket floor, without magnets.
 MAGNET_FLOOR_THICKNESS = 1.0  # Chosen.
+# Chosen. Between the socket floor or magnet pads and the feet of a seated box, so that elephant foot, a proud magnet or
+# glue does not lift the box off the chamfers. Small, to keep the magnets close. A box sinks deeper when the real
+# clearance per side is larger than 0.25 mm, so the gap under its feet is 0.05 mm at the largest clearance of 0.45 mm
+# and never closes. Not a named fit, because a fit is for parts that go together, and these faces must not touch.
+SEAT_GAP = 0.25
+# Chosen. Cut off the top of the standard socket profile, so that each ridge ends in a flat land. The 0.5 mm between two
+# cells takes one extrusion line. Deeper than the 0.10 mm of cq-gridfinity. FOOT_STRAIGHT_HEIGHT explains the gap above
+# the ridges.
+RIDGE_CUT_DEPTH = 0.25
+SOCKET_DEPTH = SEAT_GAP + SOCKET_PROFILE[-1][0] - RIDGE_CUT_DEPTH  # From the socket floor to the top of a tile.
 OPENING_FROM_CELL_EDGE = 6.0  # Chosen. Leaves the socket's 3.85 plus a 2.15 wall.
 MAGNET_PAD_SIZE = 13.0  # Chosen. Solid square in each corner of a cell.
 CONNECTOR_NECK_DEPTH = 1.2  # Depth is across the seam, width along it.
