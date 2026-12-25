@@ -33,7 +33,7 @@ Each `[[box]]` makes one box:
 | `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf |
 | `label_filament` | the box's filament | Filament of a separate label |
 | `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is |
-| `text_height` | `5` | Height of the capitals in mm |
+| `text_height` | `5` | Height of the capitals in mm, at least 3 |
 | `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0 |
 | `filament` | the baseplate's filament | `"pla"` or `"petg"` |
 

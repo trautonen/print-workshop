@@ -15,6 +15,7 @@ from .parameters import (
     DEFAULT_TEXT_HEIGHT,
     DEFAULT_WALL_THICKNESS,
     MAX_WALL_THICKNESS,
+    MIN_TEXT_HEIGHT,
     MIN_WALL_THICKNESS,
 )
 
@@ -67,7 +68,7 @@ class BoxConfig(BaseModel):
     label_style: LabelStyle = "inlay"
     label_filament: Filament | None = None
     shelf_depth: PositiveFloat = DEFAULT_SHELF_DEPTH
-    text_height: PositiveFloat = DEFAULT_TEXT_HEIGHT
+    text_height: float = Field(default=DEFAULT_TEXT_HEIGHT, ge=MIN_TEXT_HEIGHT)
     wall: float = Field(default=DEFAULT_WALL_THICKNESS, ge=MIN_WALL_THICKNESS, le=MAX_WALL_THICKNESS)
     filament: Filament | None = None
 

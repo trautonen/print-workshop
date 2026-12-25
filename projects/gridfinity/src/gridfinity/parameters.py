@@ -130,7 +130,10 @@ LIP_CHAMFER = 0.15  # Chosen. At 45 degrees on the lip's lower edge, so it slide
 TAB_KEEP_OUT = 0.01  # Chosen. Keeps the groove and the chamfer from leaving a skin on the tab.
 
 # Label text.
-DEFAULT_TEXT_HEIGHT = 5.0  # Chosen. Of the capitals. Straight strokes are 1.0 mm wide at 5 mm.
+# Chosen. Of the capitals. At 5 mm the font's vertical strokes are 1.0 mm wide and its horizontal strokes about 0.8 mm.
+DEFAULT_TEXT_HEIGHT = 5.0
+# Chosen. At 3 mm the font's vertical strokes are 0.6 mm wide and its horizontal strokes about 0.5 mm.
+MIN_TEXT_HEIGHT = 3.0
 TEXT_DEPTH = 0.6  # Chosen. Three layers of 0.2 mm.
 SHELF_TEXT_SIDE_MARGIN = 2.0  # Chosen. From the box walls.
 MIN_BODY_WIDTH_BESIDE_GROOVE = 0.8  # Chosen. Two lines, between the text and the groove at an end of the label insert.
