@@ -33,7 +33,7 @@ class PartMesh:
 
 def mesh_part(part: Part) -> PartMesh:
     body = mesh_shape(turn(part.shape, part.print_rotation))
-    inlays = {label: mesh_shape(turn(shape, part.print_rotation)) for label, shape in part.inlays.items()}
+    inlays = {inlay_name: mesh_shape(turn(shape, part.print_rotation)) for inlay_name, shape in part.inlays.items()}
     meshes = [body, *inlays.values()]
     lowest = min(mesh.bounds[0][2] for mesh in meshes)
     for mesh in meshes:
