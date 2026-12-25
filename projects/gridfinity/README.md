@@ -15,7 +15,7 @@ The baseplate fills the area with 42 mm cells and widens one outer column and ro
 | Key | Default | Meaning |
 |---|---|---|
 | `area` | required | Width in X and length in Y, in mm, of the space for the baseplate, such as the inside of a drawer or a box |
-| `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty |
+| `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty. A side that you set in a direction without leftover space is refused |
 | `clearance` | `0.5` | Total amount in mm by which the baseplate is smaller than `area` in each direction. Half of it is left free on each side |
 | `magnets` | `"none"` | `"corners"` makes magnet holes in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
 | `filament` | `"pla"` | `"pla"` or `"petg"`. PETG boxes and labels are made 0.8 % larger in X and Y, because PETG shrinks more than PLA. The baseplate tiles are not scaled. The 0.8 % is a published starting value that no print has measured yet |
@@ -26,7 +26,7 @@ Each `[[box]]` makes one box:
 |---|---|---|
 | `size` | required | Cells in X, cells in Y, and height in units of 7 mm. The box must fit the baseplate |
 | `name` | `box 1`, `box 2`, ... | Name in the slicer |
-| `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner |
+| `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner. Needs leftover space in that direction and a side in `baseplate.widened` for it: `"left"` or `"right"` for x, `"front"` or `"back"` for y. `"both"` needs the two conditions in x and in y |
 | `stacking_lip` | `true` | Lip that another box stands on |
 | `label` | none | Text, with symbols such as `{screw socket hex}`, `{nut}` and `{washer}` |
 | `label_shelf` | `true` with a label | Shelf at the back that carries the label |

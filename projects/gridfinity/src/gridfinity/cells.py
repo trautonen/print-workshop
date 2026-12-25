@@ -7,8 +7,17 @@ from dataclasses import dataclass, replace
 from itertools import accumulate, product
 from typing import Self
 
-from .config import BaseplateConfig, Magnets, WidenedCells
-from .parameters import BASE_HEIGHT, CELL_SIZE, MAGNET_FLOOR_THICKNESS, MAGNET_FROM_CELL_EDGE, MAGNET_HOLE_DEPTH
+from workshop.errors import WorkshopError
+
+from .config import BaseplateConfig, GridfinityConfig, Magnets, WidenedCells
+from .parameters import (
+    BASE_HEIGHT,
+    CELL_SIZE,
+    LEFTOVER_TOLERANCE,
+    MAGNET_FLOOR_THICKNESS,
+    MAGNET_FROM_CELL_EDGE,
+    MAGNET_HOLE_DEPTH,
+)
 
 type Point = tuple[float, float]
 
@@ -101,12 +110,14 @@ class Baseplate:
     def from_config(cls, config: BaseplateConfig) -> Self:
         width, length = (size - config.clearance for size in config.area)
         is_right, is_back = "right" in config.widened, "back" in config.widened
-        extra_width = width % CELL_SIZE if is_right or "left" in config.widened else 0.0
-        extra_length = length % CELL_SIZE if is_back or "front" in config.widened else 0.0
+        columns, leftover_width = cell_count_and_leftover(width)
+        rows, leftover_length = cell_count_and_leftover(length)
+        extra_width = leftover_width if is_right or "left" in config.widened else 0.0
+        extra_length = leftover_length if is_back or "front" in config.widened else 0.0
         return cls(
             grid=Grid(
-                cell_sizes(int(width // CELL_SIZE), extra_width, is_last_widened=is_right),
-                cell_sizes(int(length // CELL_SIZE), extra_length, is_last_widened=is_back),
+                cell_sizes(columns, extra_width, is_last_widened=is_right),
+                cell_sizes(rows, extra_length, is_last_widened=is_back),
             ),
             extra_width=extra_width,
             extra_length=extra_length,
@@ -128,6 +139,41 @@ class Baseplate:
             cell_sizes(columns, extra_width, is_last_widened=self.is_right_column_widened),
             cell_sizes(rows, extra_length, is_last_widened=self.is_back_row_widened),
         )
+
+
+def check_widened(config: GridfinityConfig, baseplate: Baseplate) -> None:
+    """Stops with a message when a box or the baseplate is widened in a direction without leftover space."""
+    has_space = {"x": baseplate.extra_width > 0, "y": baseplate.extra_length > 0}
+    # Boxes come first: a widened box needs a side in baseplate.widened, so advice on the side alone would not last.
+    for number, box in enumerate(config.box, start=1):
+        if box.widened is None:
+            continue
+        wanted = ("x", "y") if box.widened == "both" else (box.widened,)
+        full = [direction.upper() for direction in wanted if not has_space[direction]]
+        if not full:
+            continue
+        usable = [direction for direction in has_space if has_space[direction]]
+        advice = f'Remove widened or use widened = "{usable[0]}"' if usable else "Remove widened"
+        raise WorkshopError(
+            f'box {number}: widened = "{box.widened}" has no leftover space in {" and ".join(full)}. {advice}'
+        )
+    if "widened" not in config.baseplate.model_fields_set:
+        return
+    for side in config.baseplate.widened:
+        direction = "x" if side in ("left", "right") else "y"
+        if not has_space[direction]:
+            raise WorkshopError(
+                f"baseplate: widened has {side}, but there is no leftover space in {direction.upper()}. "
+                f"Remove {side} from baseplate.widened or change baseplate.area"
+            )
+
+
+def cell_count_and_leftover(size: float) -> tuple[int, float]:
+    """The number of whole cells in `size` and the leftover space beside them."""
+    nearest_count = round(size / CELL_SIZE)
+    if abs(size - nearest_count * CELL_SIZE) <= LEFTOVER_TOLERANCE:
+        return nearest_count, 0.0
+    return int(size // CELL_SIZE), size % CELL_SIZE
 
 
 def cell_sizes(count: int, extra: float, *, is_last_widened: bool) -> list[float]:

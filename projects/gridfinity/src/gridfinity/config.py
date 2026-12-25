@@ -14,6 +14,7 @@ from .parameters import (
     DEFAULT_SHELF_DEPTH,
     DEFAULT_TEXT_HEIGHT,
     DEFAULT_WALL_THICKNESS,
+    LEFTOVER_TOLERANCE,
     LINE_WIDTH,
     MAX_WALL_THICKNESS,
     MIN_TEXT_HEIGHT,
@@ -43,7 +44,7 @@ class BaseplateConfig(BaseModel):
     @model_validator(mode="after")
     def check_area(self) -> Self:
         smallest = CELL_SIZE + self.clearance
-        if min(self.area) < smallest:
+        if min(self.area) - self.clearance < CELL_SIZE - LEFTOVER_TOLERANCE:
             raise ValueError(
                 f"area has no room for one cell and the clearance. Make area at least {smallest:g} mm on each side"
             )

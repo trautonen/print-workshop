@@ -16,7 +16,7 @@ from workshop.printers import Printer
 from .baseplate import build_tile, check_baseplate, plate_tiles
 from .box import build_box, check_box
 from .box_shape import BoxShape
-from .cells import Baseplate
+from .cells import Baseplate, check_widened
 from .config import GridfinityConfig, Magnets
 from .label_insert import build_label
 from .parameters import EXTRA_SHRINKAGE_PERCENT
@@ -26,6 +26,7 @@ from .seam import seam_mask
 def build(config: GridfinityConfig, printer: Printer) -> Model:
     baseplate = Baseplate.from_config(config.baseplate)
     check_baseplate(baseplate)
+    check_widened(config, baseplate)
     shapes = [
         BoxShape.from_config(number, box, baseplate, config.baseplate.filament)
         for number, box in enumerate(config.box, start=1)

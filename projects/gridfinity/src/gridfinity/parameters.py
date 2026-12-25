@@ -59,6 +59,9 @@ MAGNET_FROM_CELL_EDGE = 8.0  # To the magnet's centre, as Gridfinity Rebuilt pla
 # Baseplate. The connectors follow GridFlock's edge puzzle defaults.
 DEFAULT_AREA_CLEARANCE = 0.5  # Chosen. How much smaller than its area the baseplate is, in total.
 PRINTER_MARGIN_PER_SIDE = 2.0  # Chosen. Also holds the connectors, which stick out on one side.
+# Chosen. A size that differs from a whole number of cells by no more than this, above or below, counts as that whole
+# number, because the difference is floating-point noise.
+LEFTOVER_TOLERANCE = 1e-6
 BASE_HEIGHT = 2.85  # Chosen. Of the socket floor, without magnets.
 MAGNET_FLOOR_THICKNESS = 1.0  # Chosen.
 # Chosen. Between the socket floor or magnet pads and the feet of a seated box, so that elephant foot, a proud magnet or
