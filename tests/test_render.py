@@ -204,6 +204,11 @@ def copy_demo_to_base(repository: Path, tmp_path_factory: pytest.TempPathFactory
     return root, project, base
 
 
+def use_base_folder(monkeypatch: pytest.MonkeyPatch, base: Path) -> None:
+    """Makes `render.base_checkout` yield the base folder."""
+    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+
+
 @pytest.fixture
 def demo_with_base(
     repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory
@@ -581,7 +586,7 @@ def test_render_prints_one_overlap_notice_for_the_head_and_one_for_the_base(
     head_pairs = list(combinations(head_parts, 2))
     base_pairs = list(combinations(base_parts, 2))
     fake = fake_build_process(project, model=named_blocks(*base_parts, distance=2))
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake)
 
     def overlap_notices(stderr: str) -> list[list[tuple[str, ...]]]:
@@ -606,7 +611,7 @@ def test_a_comparison_prints_only_the_table_to_stdout_and_the_file_names_to_stde
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = demo_with_base
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(8)))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
@@ -625,7 +630,7 @@ def test_the_comparison_table_names_the_views_that_its_statuses_cover(
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     _, project, base = demo_with_base
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5)))
 
     result = run("render", "demo", "--views", "top", "--against", "main")
@@ -639,7 +644,7 @@ def test_each_comparison_table_of_several_runs_has_a_heading_that_names_its_exam
 ):
     _, project, base = sized_demo_with_base
     small_block = Model(parts=[Part("block", Box(30, 10, 5))])
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=small_block))
 
     result = run("render", "--all", "--views", "iso", "--against", "main")
@@ -657,7 +662,7 @@ def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and
 ):
     root, project, base = sized_demo_with_base
     gh = FakeGh("Text\n\n## Renders\n\nAn earlier table\n\n## Checklist\n")
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(8)))
     monkeypatch.setattr(pull_request, "subprocess", gh)
     # The renders folder keeps the images of earlier runs, which are not part of this comparison.
@@ -699,7 +704,7 @@ def test_the_renders_section_has_a_remark_below_the_table_only_when_every_part_i
     kept_parts = ["first", "second", "third"]
     base_model = named_blocks(*kept_parts, *removed_parts, distance=2)
     gh = FakeGh()
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=base_model))
     monkeypatch.setattr(pull_request, "subprocess", gh)
 
@@ -720,7 +725,7 @@ def test_a_private_project_cannot_be_compared_and_writes_nothing(
 ):
     add_demo(BLOCK, private=True)
     base = tmp_path_factory.mktemp("base")
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
@@ -874,7 +879,7 @@ def test_a_project_that_the_base_does_not_have_is_reported_as_added(
 ):
     add_demo(BLOCK)
     base = tmp_path_factory.mktemp("base")
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
@@ -893,7 +898,7 @@ def test_a_project_with_another_name_in_the_base_is_reported_as_added_with_a_not
     settings_file = base / "projects/demo/project.toml"
     settings_file.write_text(settings_file.read_text().replace('name = "demo"', 'name = "earlier-demo"'))
     commands: list[list[str]] = []
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
@@ -913,7 +918,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_adde
     settings_file = base / "projects/demo/project.toml"
     settings_file.write_text(settings_file.read_text() + f'{base_key} = "demo:Size"\n')
     commands: list[list[str]] = []
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
@@ -939,7 +944,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
     config_file = folder / "new.toml"
     config_file.write_text("width = 30\n")
     commands: list[list[str]] = []
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
     result = run("render", "demo", "--config", str(config_file), "--views", "iso", "--against", "main")
@@ -968,7 +973,7 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
     _, project, base = demo_with_base
     (base / "projects/demo/project.toml").write_text(settings)
     commands: list[list[str]] = []
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
@@ -986,7 +991,7 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build_
     config_file = "projects/demo/examples/small.toml"
     (base / "projects/demo/project.toml").write_text(settings)
     commands: list[list[str]] = []
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
 
     result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
@@ -1005,7 +1010,7 @@ def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_noti
     config_file = "projects/demo/examples/new.toml"
     (root / config_file).write_text("width = 30\n")
     commands: list[list[str]] = []
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
 
     result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
@@ -1027,7 +1032,7 @@ def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_
     config_file = "projects/demo/examples/small.toml"
     commands: list[list[str]] = []
     fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake)
 
     result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
@@ -1049,7 +1054,7 @@ def test_both_sides_of_a_comparison_are_built_with_the_same_config_file_from_out
     config_file.write_text("width = 30\n")
     commands: list[list[str]] = []
     fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake)
 
     result = run("render", "demo", "--config", str(config_file), "--views", "iso", "--against", "main")
@@ -1127,7 +1132,7 @@ def test_the_printer_goes_to_the_base_build_only_when_it_takes_the_option(
     write_wide_printer(root)
     commands: list[list[str]] = []
     fake = fake_build_process(project, model=block_model(5), takes_printer=takes_printer, commands=commands)
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake)
 
     list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
@@ -1146,7 +1151,7 @@ def test_a_comparison_with_a_named_printer_draws_the_head_for_that_printer(
     root, project, base = copy_demo_to_base(repository, tmp_path_factory)
     write_wide_printer(root)
     wide_block = Model(parts=[Part("block", Box(300, 10, 5))])
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=wide_block, takes_printer=True))
 
     result = run("render", "demo", "--views", "iso", "--against", "main", "--printer", "wide")
@@ -1168,7 +1173,7 @@ def test_commands_in_the_base_do_not_get_the_python_environment_of_the_working_t
     fake = fake_build_process(
         project, model=block_model(5), takes_printer=True, commands=commands, environments=environments
     )
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake)
 
     list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
@@ -1217,7 +1222,7 @@ def test_the_base_build_finds_a_printer_that_only_the_working_tree_has(
     write_wide_printer(root)
     printers: list[Printer] = []
     fake = fake_build_process(project, model=block_model(5), takes_printer=True, printers=printers)
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    use_base_folder(monkeypatch, base)
     monkeypatch.setattr(render, "subprocess", fake)
 
     result = run("render", "demo", "--views", "iso", "--against", "main", "--printer", "wide")
