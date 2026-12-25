@@ -96,14 +96,14 @@ Pattern: *what it belongs to*, then *feature*, then *dimension*. The name should
 Use these terms with one meaning:
 
 - `plate` is the printer's build plate. `baseplate` is the Gridfinity base.
-- `hardware` is the non-printed objects in an assembly. `catalogue` is the sizes and fits from `hardware/`. One catalogue file (currently `hardware/screws.toml`) covers screws, nuts and washers.
+- `hardware` is the non-printed objects in an assembly. `catalogue` is the sizes and fits from `hardware/`. One catalogue file, `hardware/sizes.toml`, covers screws, nuts and washers.
 - `label` is a printed label. Names that the slicer shows end in `_name`. The current `Part` fields are `title` for the object and `body_label` for its main body.
-- The cut overshoot is `CUT_OVERSHOOT` (currently `OVERSHOOT` in `workshop.joints` and in the fit test plate project).
-- Names use British spelling for centre, except where they match build123d, such as `Align.CENTER`. Project names follow forms such as `centre_x`, `SLIDER_CENTRE_X` and `magnet_centres` (currently `center_x`, `center_y`, `from_center_x`, `from_center_y`, `symbol_center_y`, `center`, `centered_cells`, `magnet_centers`, `SLIDER_CENTER_X`, `PIN_CENTER_X`, `HINGE_CENTER_X`, `SD_CENTER_X` and `GAUGE_CENTER_Y`).
-- The project model key is `config` (currently `parameters`) in `project.toml`.
-- Gridfinity uses the `baseplate` table (currently `base`) and `widened` keys (currently `edge_sides` on the base and `edge` on a box).
-- A joint's nut trap is `Joint.nut_trap` (currently `Joint.nut`).
-- The publish-check configuration key is `allowed_emails` (currently `allowed-emails`).
+- The cut overshoot is `CUT_OVERSHOOT`.
+- Names use British spelling for centre, except where they match build123d, such as `Align.CENTER`. Project names follow forms such as `centre_x`, `SLIDER_CENTRE_X` and `magnet_centres`.
+- The project model key is `config` in `project.toml`.
+- Gridfinity uses the `baseplate` table and `widened` keys.
+- A joint's nut trap is `Joint.nut_trap`.
+- The publish-check configuration key is `allowed_emails`.
 
 Examples use the current API field names.
 
@@ -186,7 +186,7 @@ def lid_left_joint(catalogue: Catalogue) -> Joint:
         at=Location((LID_SCREW_X, 0, LID_TOP_Z), (180, 0, 0)),  # On the lid's top, pointing down.
         head_part="lid",
         tip_part="body",
-        nut=NutTrap(catalogue.nut(diameter=3), seat=11, slot=(0, -1, 0)),  # Pushed in from the front.
+        nut_trap=NutTrap(catalogue.nut(diameter=3), seat=11, slot=(0, -1, 0)),  # Pushed in from the front.
     )
 ```
 
@@ -265,8 +265,8 @@ def build(config: SdCardBoxConfig) -> Model:
 ```
 
 - A project with one filament has a `CATALOGUE` constant in `parameters.py`, as in the parameter block above. A project whose filament comes from its config calls `catalogue_for` in `build` in `assembly.py`. It passes the catalogue to `joints.py` and to every part that needs a fit. Joint functions take the catalogue as an argument in both cases.
-- Without `nut`, the screw cuts its thread into a pilot hole. Only wood screws can do that.
-- `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that cannot be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic around a hole or nut, a head or nut with no plastic to rest on, and a head that a screwdriver cannot reach. They also report hardware that runs into other hardware.
+- Without `nut_trap`, the screw cuts its thread into a pilot hole. Only wood screws can do that.
+- `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that cannot be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic round a hole or nut, a head or nut with no plastic to rest on, and a head that a screwdriver cannot reach. They also report hardware that runs into other hardware.
 - Set `tip_may_show=True` when the tip may come out, for example with a nut that is pushed in along the screw.
 
 ### Edges

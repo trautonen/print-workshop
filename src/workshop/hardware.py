@@ -21,7 +21,7 @@ from workshop.filament import Filament
 from workshop.projects import find_repository
 from workshop.toml_files import read_file
 
-SIZES_FILE = "hardware/screws.toml"
+SIZES_FILE = "hardware/sizes.toml"
 FITS_FILE = "hardware/fits.toml"
 STOCK_FILE = "hardware/stock.local.toml"
 
@@ -77,11 +77,11 @@ class ScrewSize(Entry):
         if self.head == "countersunk":
             required, other = other, required
         if getattr(self, required) is None:
-            raise ValueError(f"a {self.head} head needs {required}")
+            raise ValueError(f"a {self.head} head needs {required}. Add {required}")
         if getattr(self, other) is not None:
-            raise ValueError(f"a {self.head} head takes no {other}")
+            raise ValueError(f"a {self.head} head takes no {other}. Remove {other}")
         if self.head_diameter <= self.diameter:
-            raise ValueError("head_diameter must be larger than diameter")
+            raise ValueError("head_diameter is not larger than diameter. Make head_diameter larger")
         return self
 
     @property
@@ -147,19 +147,19 @@ class Catalogue:
     def screw(self, screw_type: str, *, diameter: float, length: float) -> Screw:
         types = sorted({known_type for known_type, _ in self.screws})
         if screw_type not in types:
-            raise WorkshopError(f"there is no screw type {screw_type}. Types: {', '.join(types)}")
+            raise WorkshopError(f'screw type "{screw_type}": there is no such screw type. Types: {", ".join(types)}')
         size = self.screws.get((screw_type, diameter))
         if size is None:
             diameters = [known for known_type, known in self.screws if known_type == screw_type]
             raise WorkshopError(
-                f"there is no {screw_type} with diameter {diameter:g}. Diameters: {join_sizes(diameters)}"
+                f'screw "{screw_type}" {diameter:g}: there is no such size. Diameters: {join_sizes(diameters)}'
             )
         if self.owned_lengths is not None:
             lengths = self.owned_lengths.get((screw_type, diameter), ())
             if length not in lengths:
                 raise WorkshopError(
-                    f"{screw_type} {diameter:g} x {length:g} is not in {STOCK_FILE}. "
-                    f"Lengths there: {join_sizes(lengths)}"
+                    f'screw "{screw_type}" {diameter:g} x {length:g}: the length is not in {STOCK_FILE}. '
+                    f"Lengths: {join_sizes(lengths)}"
                 )
         return Screw(
             type=screw_type,
@@ -176,19 +176,19 @@ class Catalogue:
     def nut(self, *, diameter: float) -> Nut:
         nut = self.nuts.get(diameter)
         if nut is None:
-            raise WorkshopError(f"there is no nut with diameter {diameter:g}. Diameters: {join_sizes(self.nuts)}")
+            raise WorkshopError(f"nut {diameter:g}: there is no such size. Diameters: {join_sizes(self.nuts)}")
         return nut
 
     def washer(self, *, diameter: float) -> Washer:
         washer = self.washers.get(diameter)
         if washer is None:
-            raise WorkshopError(f"there is no washer with diameter {diameter:g}. Diameters: {join_sizes(self.washers)}")
+            raise WorkshopError(f"washer {diameter:g}: there is no such size. Diameters: {join_sizes(self.washers)}")
         return washer
 
     def clearance(self, fit: str) -> float:
         """Clearance per side."""
         if fit not in self.fits:
-            raise WorkshopError(f"there is no fit {fit}. Fits: {', '.join(self.fits)}")
+            raise WorkshopError(f'fit "{fit}": there is no such fit. Fits: {", ".join(self.fits)}')
         return self.fits[fit].filament.get(self.filament, self.fits[fit].clearance_per_side)
 
     def fitted(self, size: float, fit: str) -> float:
@@ -210,7 +210,7 @@ def load_catalogue(repository: Path, filament: Filament) -> Catalogue:
 
 
 def catalogue_for(module_file: str, filament: Filament) -> Catalogue:
-    """The catalogue of the repository that contains a module. Call it with `__file__`."""
+    """The catalogue of the repository that contains the module whose `__file__` is `module_file`."""
     return load_catalogue(find_repository(Path(module_file)), filament)
 
 
@@ -243,7 +243,7 @@ def index_screws[T: (ScrewSize, OwnedLengths)](file: str, entries: Iterable[T]) 
     for entry in entries:
         key = (entry.type, entry.diameter)
         if key in indexed:
-            raise WorkshopError(f"{file}: {entry.type} {entry.diameter:g} is listed twice")
+            raise WorkshopError(f"{file}: {entry.type} {entry.diameter:g} is listed twice. Remove one entry")
         indexed[key] = entry
     return indexed
 
@@ -252,7 +252,7 @@ def index_diameters[T: (Nut, Washer)](kind: str, entries: Iterable[T]) -> dict[f
     indexed: dict[float, T] = {}
     for entry in entries:
         if entry.diameter in indexed:
-            raise WorkshopError(f"{SIZES_FILE}: {kind} {entry.diameter:g} is listed twice")
+            raise WorkshopError(f"{SIZES_FILE}: {kind} {entry.diameter:g} is listed twice. Remove one entry")
         indexed[entry.diameter] = entry
     return indexed
 

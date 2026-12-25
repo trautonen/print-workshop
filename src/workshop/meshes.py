@@ -63,5 +63,7 @@ def mesh_shape(shape: Shape) -> trimesh.Trimesh:
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "shape.stl"
         if not writer.Write(shape.wrapped, str(path)):
-            raise WorkshopError("a shape could not be turned into a mesh")
+            raise WorkshopError(
+                "a shape could not be turned into a mesh. Check that every part and inlay is a valid solid"
+            )
         return trimesh.load_mesh(path)

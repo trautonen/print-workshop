@@ -1,5 +1,5 @@
 # Sizes of screws, nuts and washers in mm. Each type and diameter has one entry. The length of a screw is chosen where
-# it is used, so it isn't listed here.
+# it is used, so it is not listed here.
 
 [[screw]]
 type = "machine-button"

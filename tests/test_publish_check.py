@@ -86,7 +86,7 @@ def test_email_is_reported(root: Path, add: AddFile):
 
 
 def test_email_listed_in_pyproject_is_allowed(root: Path, add: AddFile):
-    add("pyproject.toml", f'[tool.workshop.publish-check]\nallowed-emails = ["{EMAIL}"]\n')
+    add("pyproject.toml", f'[tool.workshop.publish-check]\nallowed_emails = ["{EMAIL}"]\n')
     add("FONT-LICENSE.txt", EMAIL)
     assert check_repository(root) == []
 

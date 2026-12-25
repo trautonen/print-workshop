@@ -10,7 +10,7 @@ from workshop.errors import WorkshopError
 from workshop.hardware import Catalogue, Nut, Screw, Washer
 from workshop.model import Hardware
 
-OVERSHOOT = 1.0  # Above the outer surface, so that no skin remains.
+CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
 END_GAP = 0.3  # Past the screw's tip, and past the nut.
 
 
@@ -23,7 +23,7 @@ class NutTrap:
     """Direction from the screw to the opening the nut is pushed in through, in the model's coordinates.
     None: the nut is pushed in along the screw, from the tip's side."""
     slot_length: float = 40.0
-    """From the nut to the outside. Make it longer when the nut lies deep in a part."""
+    """From the nut to the outside. A nut that lies deep in a part needs a longer slot."""
 
 
 @dataclass(frozen=True)
@@ -41,24 +41,45 @@ class Joint:
     head_part: str
     tip_part: str
     washer: Washer | None = None
-    nut: NutTrap | None = None
+    nut_trap: NutTrap | None = None
     """None: the screw cuts its thread into a pilot hole."""
     tip_may_show: bool = False
 
     def __post_init__(self) -> None:
-        if self.nut is None and self.screw.pilot_diameter is None:
-            raise WorkshopError(f"{self.name}: a {self.screw.type} screw needs a nut")
-        if self.nut is None and self.head_part == self.tip_part:
-            raise WorkshopError(f"{self.name}: a screw without a nut must join two different parts")
-        for kind, item in {"nut": self.nut.nut if self.nut else None, "washer": self.washer}.items():
+        if self.nut_trap is None and self.screw.pilot_diameter is None:
+            raise WorkshopError(
+                f"joint {self.name}: a {self.screw.type} screw cuts no thread of its own and needs a nut trap. "
+                "Set nut_trap or choose a screw type with a pilot hole"
+            )
+        if self.nut_trap is None and self.head_part == self.tip_part:
+            raise WorkshopError(
+                f"joint {self.name}: a screw without a nut trap must join two different parts. "
+                "Set nut_trap or set tip_part to a part other than head_part"
+            )
+        nut = self.nut_trap.nut if self.nut_trap else None
+        for field, item in {"nut_trap.nut": nut, "washer": self.washer}.items():
             if item and item.diameter != self.screw.diameter:
                 raise WorkshopError(
-                    f"{self.name}: the {kind} is for {item.diameter:g} mm screws, not {self.screw.diameter:g} mm"
+                    f"joint {self.name}: {field} is for {item.diameter:g} mm screws, not {self.screw.diameter:g} mm. "
+                    f"Set {field} to one for {self.screw.diameter:g} mm screws"
                 )
         if self.washer and self.is_countersunk:
-            raise WorkshopError(f"{self.name}: a countersunk head takes no washer")
-        if self.nut and self.nut.slot and (abs(self.slot_direction.Z) > 1e-6 or self.slot_direction.length < 1e-6):
-            raise WorkshopError(f"{self.name}: the nut's slot must be at a right angle to the screw")
+            raise WorkshopError(
+                f"joint {self.name}: a countersunk head takes no washer. "
+                "Remove washer or choose a screw whose head is not countersunk"
+            )
+        if self.nut_trap and self.nut_trap.slot:
+            if self.slot_direction.length < 1e-6:
+                raise WorkshopError(
+                    f"joint {self.name}: nut_trap.slot has no direction. "
+                    "Set nut_trap.slot to a direction at a right angle to the screw, "
+                    "or to None to push the nut in along the screw"
+                )
+            if abs(self.slot_direction.Z) > 1e-6:
+                raise WorkshopError(
+                    f"joint {self.name}: nut_trap.slot is not at a right angle to the screw. "
+                    "Set nut_trap.slot to a direction at a right angle to the screw"
+                )
 
     @property
     def is_countersunk(self) -> bool:
@@ -70,7 +91,10 @@ class Joint:
 
     @property
     def head_top_z(self) -> float:
-        """A countersunk head sinks into its recess, which is wider, until the cones touch. Other heads end flush."""
+        """The top of the head.
+
+        A countersunk head sinks into its recess, which is wider, until the cones touch. Other heads end flush.
+        """
         if self.is_countersunk:
             return cone_height(self.recess_diameter, self.screw.head_diameter, self.screw.head_angle)
         return 0.0
@@ -81,7 +105,7 @@ class Joint:
 
     @property
     def tip_z(self) -> float:
-        """The length of a countersunk screw includes its head."""
+        """The tip of the screw. The length of a countersunk screw includes its head."""
         return (self.head_top_z if self.is_countersunk else self.head_bottom_z) + self.screw.length
 
     @property
@@ -115,45 +139,47 @@ class Joint:
     @property
     def nut_seat_radius(self) -> float:
         """Halfway between the edge of the hole and the flats of the nut."""
-        assert self.nut is not None
-        return (self.hole_diameter + self.nut.nut.across_flats) / 4
+        assert self.nut_trap is not None
+        return (self.hole_diameter + self.nut_trap.nut.across_flats) / 4
 
     @property
     def tip_hole_diameter(self) -> float:
-        if self.nut is None and self.screw.pilot_diameter is not None:
+        if self.nut_trap is None and self.screw.pilot_diameter is not None:
             return self.screw.pilot_diameter
         return self.hole_diameter
 
     @property
     def slot_direction(self) -> Vector:
         """The nut's slot in the joint's own coordinates."""
-        assert self.nut is not None and self.nut.slot is not None
+        assert self.nut_trap is not None and self.nut_trap.slot is not None
         to_joint = self.at.inverse()
-        return (to_joint * Pos(*self.nut.slot)).position - to_joint.position
+        return (to_joint * Pos(*self.nut_trap.slot)).position - to_joint.position
 
     @property
     def slot_angle(self) -> float:
         """Degrees about the screw. A corner of the nut points there."""
-        if self.nut is None or self.nut.slot is None:
+        if self.nut_trap is None or self.nut_trap.slot is None:
             return 0.0
         return math.degrees(math.atan2(self.slot_direction.Y, self.slot_direction.X))
 
     def head_cut(self) -> Shape:
-        """To remove from the head part: the recess and the hole for the screw."""
-        cut: Shape = cylinder(self.hole_diameter, -OVERSHOOT, self.tip_z + END_GAP)
+        """The cut for the head part: the recess and the hole for the screw."""
+        cut: Shape = cylinder(self.hole_diameter, -CUT_OVERSHOOT, self.tip_z + END_GAP)
         if self.is_countersunk:
-            cut = cut + cylinder(self.recess_diameter, -OVERSHOOT, 0)
+            cut = cut + cylinder(self.recess_diameter, -CUT_OVERSHOOT, 0)
             cut = cut + cone(self.recess_diameter, self.hole_diameter, 0, self.recess_depth)
         else:
-            cut = cut + cylinder(self.recess_diameter, -OVERSHOOT, self.recess_depth)
+            cut = cut + cylinder(self.recess_diameter, -CUT_OVERSHOOT, self.recess_depth)
         return self.at * cut
 
     def tip_cut(self) -> Shape:
-        """To remove from the tip part: the pilot hole, or the hole for the screw and the nut trap."""
+        """The cut for the tip part: the pilot hole, or the hole for the screw and the nut trap."""
         cut: Shape = cylinder(self.tip_hole_diameter, self.head_bottom_z, self.tip_z + END_GAP)
-        if self.nut:
-            across_flats = self.catalogue.fitted(self.nut.nut.across_flats, "nut_pocket")
-            cut = cut + self.nut_path(self.nut, across_flats, self.nut.nut.thickness + END_GAP, self.nut.slot_length)
+        if self.nut_trap:
+            across_flats = self.catalogue.fitted(self.nut_trap.nut.across_flats, "nut_pocket")
+            cut = cut + self.nut_path(
+                self.nut_trap, across_flats, self.nut_trap.nut.thickness + END_GAP, self.nut_trap.slot_length
+            )
         return self.at * cut
 
     def nut_path(self, trap: NutTrap, across_flats: float, height: float, length: float) -> Shape:
@@ -177,12 +203,12 @@ class Joint:
         if self.washer:
             bottom = self.head_bottom_z + self.washer.thickness
             ring = cylinder(self.washer.outer_diameter, self.head_bottom_z, bottom)
-            hole = cylinder(self.washer.inner_diameter, self.head_bottom_z - OVERSHOOT, bottom + OVERSHOOT)
+            hole = cylinder(self.washer.inner_diameter, self.head_bottom_z - CUT_OVERSHOOT, bottom + CUT_OVERSHOOT)
             items.append(Hardware(f"{self.name} washer", self.at * (ring - hole)))
-        if self.nut:
-            nut = self.nut.nut
-            bored = hexagon(nut.across_flats, nut.thickness) - cylinder(nut.diameter, -OVERSHOOT, 2 * nut.thickness)
-            place = self.at * Pos(0, 0, self.nut.seat) * Rot(0, 0, self.slot_angle)
+        if self.nut_trap:
+            nut = self.nut_trap.nut
+            bored = hexagon(nut.across_flats, nut.thickness) - cylinder(nut.diameter, -CUT_OVERSHOOT, 2 * nut.thickness)
+            place = self.at * Pos(0, 0, self.nut_trap.seat) * Rot(0, 0, self.slot_angle)
             items.append(Hardware(f"{self.name} nut", place * bored))
         return items
 
@@ -201,7 +227,7 @@ def cone_height(first_diameter: float, last_diameter: float, angle: float | None
 
 
 def hexagon(across_flats: float, height: float) -> Part:
-    """A corner points to +X, so two flats lie along X."""
+    """A hexagonal prism with a corner pointing to +X, so that two flats lie along X."""
     radius = across_flats / math.sqrt(3)
     corners = [(radius * math.cos(k * math.pi / 3), radius * math.sin(k * math.pi / 3)) for k in range(6)]
     return extrude(Polygon(*corners, align=None), height)

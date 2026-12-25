@@ -35,8 +35,10 @@ class TextArea:
     name: str
     front_y: float
     back_y: float
-    text_width: float  # What is left between the side margins.
-    front_margin: float | None = None  # From the front to the letters. Without it, the text is centred.
+    text_width: float
+    """What is left between the side margins."""
+    front_margin: float | None = None
+    """From the front to the letters. Without it, the text is centred."""
 
     @property
     def length(self) -> float:
@@ -66,14 +68,14 @@ def label_text(shape: BoxShape, label: str) -> Shape:
     line = text_line(label, shape.text_height)
     check_text(shape, label, line, area)
     bounds = line.outline.bounding_box()
-    center_x = (bounds.min.X + bounds.max.X) / 2
+    centre_x = (bounds.min.X + bounds.max.X) / 2
     if area.front_margin is None:
         y = (area.front_y + area.back_y) / 2 - (line.bottom_y + line.top_y) / 2
     else:
         y = area.front_y + area.front_margin - bounds.min.Y
     # Upward whatever way an outline runs: a clockwise symbol face would otherwise extrude down.
     text = extrude(line.outline, TEXT_DEPTH, dir=(0, 0, 1))
-    return Pos(-center_x, y, shape.shelf_top_z - TEXT_DEPTH) * text
+    return Pos(-centre_x, y, shape.shelf_top_z - TEXT_DEPTH) * text
 
 
 def shelf_text_area(shape: BoxShape) -> TextArea:
@@ -101,19 +103,22 @@ def check_text(shape: BoxShape, label: str, line: TextLine, area: TextArea) -> N
     width, length = size.X, size.Y
     if width > area.text_width:
         raise WorkshopError(
-            f"{shape.name}: label {label!r} is {width:.1f} mm wide at {shape.text_height:g} mm text "
-            f"height, the {area.name} has room for {area.text_width:.1f} mm. Shorten the label or use a wider box."
+            f'box {shape.number}: label "{label}" is {width:.1f} mm wide at {shape.text_height:g} mm text '
+            f"height, but the {area.name} has room for {area.text_width:.1f} mm. "
+            "Shorten the label or use a wider box"
         )
     needed_length = line.length + 2 * TEXT_MARGIN
     if needed_length > area.length:
         raise WorkshopError(
-            f"{shape.name}: {shape.text_height:g} mm text needs {needed_length:.1f} mm, "
-            f"the visible {area.name} is {area.length:.1f} mm. Use a smaller text_height or a deeper shelf_depth."
+            f"box {shape.number}: {shape.text_height:g} mm text needs {needed_length:.1f} mm, "
+            f"but the visible {area.name} is {area.length:.1f} mm. "
+            "Use a smaller text_height or a deeper shelf_depth"
         )
     if area.front_margin is not None and area.front_margin + length + TEXT_MARGIN > area.length:
         raise WorkshopError(
-            f"{shape.name}: {shape.text_height:g} mm text {area.front_margin:g} mm from the front of the {area.name} "
-            f"comes within {TEXT_MARGIN:g} mm of its back. Use a smaller text_height or a deeper shelf_depth."
+            f"box {shape.number}: {shape.text_height:g} mm text {area.front_margin:g} mm from the front of the "
+            f"{area.name} comes within {TEXT_MARGIN:g} mm of its back. "
+            "Use a smaller text_height or a deeper shelf_depth"
         )
 
 
@@ -123,14 +128,14 @@ def text_line(label: str, text_height: float) -> TextLine:
     baseline_y = text_outline("H", text_height).bounding_box().min.Y
     bottom_y, top_y = capitals_and_descenders.min.Y, capitals_and_descenders.max.Y
     symbol_height = SYMBOL_HEIGHT_RATIO * text_height
-    symbol_center_y = baseline_y + text_height / 2
+    symbol_centre_y = baseline_y + text_height / 2
     pieces: list[Sketch] = []
     left_x = 0.0
     for word in filter(None, (part.strip() for part in re.split(r"(\{[^}]*\})", label))):
         if word.startswith("{") and word.endswith("}"):
-            piece = Pos(0, symbol_center_y) * symbol(word[1:-1].split(), symbol_height)
-            bottom_y = min(bottom_y, symbol_center_y - symbol_height / 2)
-            top_y = max(top_y, symbol_center_y + symbol_height / 2)
+            piece = Pos(0, symbol_centre_y) * symbol(word[1:-1].split(), symbol_height)
+            bottom_y = min(bottom_y, symbol_centre_y - symbol_height / 2)
+            top_y = max(top_y, symbol_centre_y + symbol_height / 2)
         else:
             piece = text_outline(word, text_height)
         piece = Pos(left_x - piece.bounding_box().min.X) * piece

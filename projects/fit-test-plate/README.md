@@ -29,8 +29,8 @@ Hardware: M3 x 14 (two), M4 x 14 and M5 x 14 button heads, M4 x 12 slotted cylin
 | Fit | Test | Right when |
 |---|---|---|
 | `screw_hole` | Put each screw through its hole in the lid | It drops through without gripping |
-| `screw_head_recess` | Look at each head and the washer in their recesses | They sit flat, and don't stand above the surface. The countersunk head ends about 0.3 mm below it |
-| `nut_pocket` | Push the nuts into the slots at the front of the base | They go in by hand and don't turn when you tighten the screw |
+| `screw_head_recess` | Look at each head and the washer in their recesses | They sit flat, and do not stand above the surface. The countersunk head ends about 0.3 mm below it |
+| `nut_pocket` | Push the nuts into the slots at the front of the base | They go in by hand and do not turn when you tighten the screw |
 | `push_together` | Push the pin into its hole | It goes in by hand and stays |
 | `drop_in` | Put an SD card in the slot | It goes in and out easily |
 | `sliding` | Drop the block into the channel | It slides freely |

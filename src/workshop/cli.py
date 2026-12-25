@@ -20,10 +20,12 @@ if TYPE_CHECKING:
     from workshop.checks import CheckResult
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
-ConfigFile = Annotated[Path | None, typer.Option("--config", help="TOML file for a parametric project.")]
+ConfigFile = Annotated[
+    Path | None, typer.Option("--config", help="Read the config of a parametric project from this TOML file.")
+]
 PrinterName = Annotated[
     str | None,
-    typer.Option("--printer", help="Name of a printer in printers/. Overrides every settings.local.toml."),
+    typer.Option("--printer", help="Use this printer from printers/ instead of the one that settings.local.toml sets."),
 ]
 
 
@@ -38,7 +40,9 @@ def error_messages() -> Iterator[None]:
 
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
-hardware_commands = typer.Typer(no_args_is_help=True, help="Screws, nuts and washers, and how they fit.")
+hardware_commands = typer.Typer(
+    no_args_is_help=True, help="List and check the screws, nuts, washers and fits in hardware/."
+)
 app.add_typer(hardware_commands, name="hardware")
 
 
@@ -124,7 +128,15 @@ def list_fits(
 def check_hardware() -> None:
     """Check the files in hardware/."""
     catalogue = load_catalogue(find_repository(Path.cwd()), Filament.PLA)
-    typer.echo(f"{len(catalogue.screws)} screws, {len(catalogue.fits)} fits, no problems")
+    counts = [
+        count(len(catalogue.screws), "screw size"),
+        count(len(catalogue.nuts), "nut size"),
+        count(len(catalogue.washers), "washer size"),
+        count(len(catalogue.fits), "fit"),
+    ]
+    if catalogue.owned_lengths is not None:
+        counts.append(count(sum(map(len, catalogue.owned_lengths.values())), "owned screw length"))
+    typer.echo(f"{', '.join(counts)}, no problems")
 
 
 # The commands below import the CAD libraries only when they run, because loading them takes seconds.
@@ -133,20 +145,20 @@ def check_hardware() -> None:
 @app.command("describe")
 @error_messages()
 def describe_project(name: ProjectName) -> None:
-    """Print the parameters of a project as a JSON Schema."""
-    from workshop.build import describe_parameters
+    """Print the config of a project as a JSON Schema."""
+    from workshop.build import describe_config
 
-    typer.echo(describe_parameters(get_project(find_repository(Path.cwd()), name)))
+    typer.echo(describe_config(get_project(find_repository(Path.cwd()), name)))
 
 
 @app.command("build")
 @error_messages()
-def build(name: ProjectName, config: ConfigFile = None, printer: PrinterName = None) -> None:
+def build(name: ProjectName, config_file: ConfigFile = None, printer: PrinterName = None) -> None:
     """Write STEP, STL and 3MF files to build/, and check them."""
     from workshop.build import build_project
 
     repository = find_repository(Path.cwd())
-    files, results = build_project(repository, get_project(repository, name), config, printer)
+    files, results = build_project(repository, get_project(repository, name), config_file, printer)
     for file in files:
         typer.echo(file.relative_to(repository))
     report(results)
@@ -156,27 +168,29 @@ def build(name: ProjectName, config: ConfigFile = None, printer: PrinterName = N
 @error_messages()
 def check(
     name: Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")] = None,
-    config: ConfigFile = None,
-    check_all: Annotated[bool, typer.Option("--all", help="Every public project, with each of its examples.")] = False,
+    config_file: ConfigFile = None,
+    check_all: Annotated[
+        bool, typer.Option("--all", help="Check every public project with each of its examples.")
+    ] = False,
     printer: PrinterName = None,
 ) -> None:
     """Check the meshes and screw joints of a project without writing files."""
-    from workshop.build import check_project, example_configs
+    from workshop.build import check_project, example_config_files
 
     if check_all == (name is not None):
-        raise WorkshopError("give either a project name or --all")
+        raise WorkshopError("check takes a project name or --all, not both or neither. Give one of them")
     repository = find_repository(Path.cwd())
     runs: list[tuple[Project, Path | None]] = []
     if name is not None:
-        runs.append((get_project(repository, name), config))
+        runs.append((get_project(repository, name), config_file))
     else:
         projects, broken = find_projects(repository)
         for project in broken:
             raise WorkshopError(describe_broken_project(repository, project))
         for project in projects:
             if not project.is_private:
-                configs = example_configs(project) if project.settings.parameters else [None]
-                runs += [(project, file) for file in configs]
+                config_files = example_config_files(project) if project.settings.config else [None]
+                runs += [(project, file) for file in config_files]
     results = []
     for project, file in runs:
         typer.echo(f"Checking {project.settings.name}{f' {file.stem}' if file else ''}")
@@ -185,13 +199,18 @@ def check(
 
 
 def report(results: "list[CheckResult]") -> None:
-    """Print warnings and problems. Problems exit with 1."""
+    """Prints warnings and problems, and exits with 1 when there is a problem."""
     for result in results:
         typer.echo(str(result))
     problems = sum(result.level == "problem" for result in results)
-    typer.echo(f"{problems} problems, {len(results) - problems} warnings")
+    typer.echo(f"{count(problems, 'problem')}, {count(len(results) - problems, 'warning')}")
     if problems:
         raise typer.Exit(1)
+
+
+def count(number: int, noun: str) -> str:
+    """The number with the noun, which is plural unless the number is 1."""
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
 @app.command("publish-check")
@@ -208,4 +227,4 @@ def publish_check(
         typer.echo(str(finding))
     if findings:
         raise typer.Exit(1)
-    typer.echo(f"No private data found in {len(tracked_files(repository_top(root)))} files.")
+    typer.echo(f"No private data found in {count(len(tracked_files(repository_top(root))), 'file')}")
