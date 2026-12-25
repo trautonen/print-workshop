@@ -6,6 +6,7 @@ by their bodies first, and by their renders only when the bodies differ.
 """
 
 import ctypes
+import functools
 import hashlib
 import itertools
 import json
@@ -15,7 +16,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -90,6 +91,7 @@ COMPARISON_THRESHOLD = 8  # Per colour channel, out of 255, for a pixel to count
 COMPARISON_MARK_COLOUR = (255, 0, 255)
 
 MATCH_TOLERANCE = 0.0001  # In mm. Covers the rounding of one body in two STEP files and their meshes.
+MAX_UNSHARED_VOLUME = 0.01  # In mm3. Covers rounding in the CAD kernel.
 
 EGL_MESSAGE = (
     "system library EGL: it is missing, and rendering needs it. "
@@ -103,11 +105,15 @@ type PartPair = tuple[str, str]
 """The names of two parts that share volume."""
 type Run = tuple[Project, Path | None]
 """A project with its config file, or with None when it runs without one."""
+type ShapePredicate = Callable[[Shape, Shape], bool]
+"""A function that tells whether a claim about two shapes holds, such as `fill_same_space`."""
 
 
 @dataclass(frozen=True)
 class Body:
     shape: Shape
+    """The CAD shape. In the assembly, a body of a part has the shape from the part's own file, so that a comparison
+    recognises a pair of bodies that it has already checked. The mesh is from the assembly file."""
     mesh: trimesh.Trimesh
     colour: str
 
@@ -248,19 +254,36 @@ def load_scenes(folder: Path) -> Scenes:
     remaining = [Body(shape, mesh_shape(shape), HARDWARE_COLOUR) for shape in import_children(assembly_file)]
     bodies: list[Body] = []
     while remaining:
-        name = next((name for name, part in unmatched.items() if starts_with_part(remaining, part)), None)
+        name = leading_part(remaining, unmatched)
         if name is None:
             bodies.append(remaining.pop(0))
         else:
             for part_body in unmatched.pop(name).bodies:
-                bodies.append(replace(remaining.pop(0), colour=part_body.colour))
+                bodies.append(replace(remaining.pop(0), shape=part_body.shape, colour=part_body.colour))
     return Scenes(parts, Scene(bodies))
 
 
-def starts_with_part(bodies: Sequence[Body], part: Scene) -> bool:
-    """Whether the first bodies equal the bodies of the part, one by one."""
+def leading_part(bodies: Sequence[Body], parts: dict[str, Scene]) -> str | None:
+    """The name of the part whose bodies come first, or None when they are not the bodies of any part."""
+    names = [name for name, part in parts.items() if leading_bodies_have_equal_measures(bodies, part)]
+    if len(names) > 1:
+        # Interlocking parts can agree in every measure. The shared volume of one detailed body can take seconds, so a
+        # single match is taken without it.
+        return next((name for name in names if leading_bodies_fill_same_space(bodies, parts[name])), None)
+    return names[0] if names else None
+
+
+def leading_bodies_have_equal_measures(bodies: Sequence[Body], part: Scene) -> bool:
+    """Whether the first bodies have the same measures as the bodies of the part, one by one."""
     return len(bodies) >= len(part.bodies) and all(
         have_equal_measures(body.mesh, part_body.mesh) for body, part_body in zip(bodies, part.bodies, strict=False)
+    )
+
+
+def leading_bodies_fill_same_space(bodies: Sequence[Body], part: Scene) -> bool:
+    """Whether the first bodies fill the same space as the bodies of the part, one by one."""
+    return all(
+        fill_same_space(body.shape, part_body.shape) for body, part_body in zip(bodies, part.bodies, strict=False)
     )
 
 
@@ -282,16 +305,16 @@ def have_equal_vertices(first: trimesh.Trimesh, second: trimesh.Trimesh) -> bool
     )
 
 
-def occupy_equal_volume(first: Shape, second: Shape) -> bool:
-    """Whether the volume that two shapes share is the whole volume of each."""
+def fill_same_space(first: Shape, second: Shape) -> bool:
+    """Whether two shapes fill the same space, so that neither has volume outside the other."""
     volume = max(sum(solid.volume for solid in shape.solids()) for shape in (first, second))
-    return volume - shared_volume(first, second) <= MAX_SHARED_VOLUME
+    return volume - shared_volume(first, second) <= MAX_UNSHARED_VOLUME
 
 
-def have_equal_bodies(first: Scene, second: Scene) -> bool:
+def have_equal_bodies(first: Scene, second: Scene, fill_same_space: ShapePredicate) -> bool:
     """Whether two scenes have the same bodies in the same order with the same colours.
 
-    Two bodies are the same when their measures and vertices agree and they occupy the same volume. Triangles are not
+    Two bodies are the same when their measures and vertices agree and they fill the same space. Triangles are not
     compared, because two STEP files can split the same face into different ones.
     """
     if len(first.bodies) != len(second.bodies):
@@ -303,7 +326,7 @@ def have_equal_bodies(first: Scene, second: Scene) -> bool:
         and have_equal_measures(body.mesh, other.mesh)
         and have_equal_vertices(body.mesh, other.mesh)
         for body, other in pairs
-    ) and all(occupy_equal_volume(body.shape, other.shape) for body, other in pairs)
+    ) and all(fill_same_space(body.shape, other.shape) for body, other in pairs)
 
 
 def import_children(file: Path) -> list[Shape]:
@@ -416,9 +439,17 @@ def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None
     comparisons = []
     if base is not None:
         base_scenes = base.shown(not overlaps and not base_overlaps)
+        # The assembly repeats the bodies of the parts. A cache on the function itself would keep the shapes of every
+        # run in memory.
+        cached_fill_same_space = functools.cache(fill_same_space)
         for name in sorted(head_scenes.keys() | base_scenes.keys()):
             comparison, image = compare_scene(
-                name, base_scenes.get(name), head_scenes.get(name), views, head_renders.get(name)
+                name,
+                base_scenes.get(name),
+                head_scenes.get(name),
+                views,
+                head_renders.get(name),
+                cached_fill_same_space,
             )
             comparisons.append(comparison)
             if image is not None:
@@ -427,7 +458,12 @@ def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None
 
 
 def compare_scene(
-    name: str, base: Scene | None, head: Scene | None, views: Sequence[str], head_renders: dict[str, bytes] | None
+    name: str,
+    base: Scene | None,
+    head: Scene | None,
+    views: Sequence[str],
+    head_renders: dict[str, bytes] | None,
+    fill_same_space: ShapePredicate,
 ) -> tuple[Comparison, tuple[str, bytes] | None]:
     """The comparison of one scene, with the file name and content of its image when there is a difference to show."""
     if head is None or head_renders is None:
@@ -437,7 +473,7 @@ def compare_scene(
         rows = [(view, None, head_renders[view]) for view in views]
         return Comparison(name, Status.ADDED, file_name), (file_name, compare_image(rows))
     # Different triangles of the same face change a few pixels, so equal bodies are not left to the renders.
-    if have_equal_bodies(base, head):
+    if have_equal_bodies(base, head, fill_same_space):
         return Comparison(name, Status.UNCHANGED, None), None
     # Both sides get the same frame, so that a part that only got shorter shows the change.
     bounds = union(base.bounds, head.bounds)

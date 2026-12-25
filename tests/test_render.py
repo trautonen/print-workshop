@@ -296,6 +296,26 @@ def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged
     assert not any(name.startswith("compare.") for name in same.images)
 
 
+@pytest.mark.parametrize(
+    ("inlays", "hardware", "block_status"),
+    [
+        ({"label": Pos(0, 0, 2.5) * Box(8, 4, 1)}, [], render.Status.CHANGED),
+        ({}, [Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))], render.Status.UNCHANGED),
+    ],
+    ids=["inlay", "hardware"],
+)
+def test_comparison_reports_an_added_body_as_changed_when_the_other_bodies_are_the_same(
+    tmp_path: Path, inlays: dict[str, Shape], hardware: list[Hardware], block_status: "Status"
+):
+    block = Box(20, 10, 5)
+    write_model(Model(parts=[Part("block", block)]), tmp_path / "base")
+    write_model(Model(parts=[Part("block", block, inlays=inlays)], hardware=hardware), tmp_path / "head")
+
+    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+
+    assert statuses(renders) == {"block": block_status, "assembly": render.Status.CHANGED}
+
+
 @pytest.mark.parametrize(("base_size", "head_size"), [(10, 12), (12, 10)])
 def test_comparison_reports_a_part_that_is_scaled_evenly_as_changed(tmp_path: Path, base_size: float, head_size: float):
     write_model(Model(parts=[Part("cube", Box(base_size, base_size, base_size))]), tmp_path / "base")
@@ -439,6 +459,23 @@ def test_the_assembly_shows_interlocking_parts_with_the_same_bounds_in_their_own
     part_colours = [body.colour for name in ("right", "left") for body in scenes.parts[name].bodies]
     assert [body.colour for body in scenes.assembly.bodies] == part_colours
     assert render.HARDWARE_COLOUR not in part_colours
+    assert scenes.overlaps() == []
+
+
+def test_the_assembly_recognises_parts_that_differ_only_in_the_space_they_fill(tmp_path: Path):
+    # A square cut along its diagonals. Opposite triangles are one part, so both parts have the same vertices.
+    front = extrude(Polygon((-10, -10), (10, -10), (0, 0), align=None), 20)
+    front_and_back = front + Rot(0, 0, 180) * front
+    # The part without an inlay is first in the order of the file names, and second in the assembly.
+    upright = Part("upright", front_and_back, inlays={"label": Pos(0, -7, 20.5) * Box(4, 4, 1)}, bodies=2)
+    sideways = Part("sideways", Rot(0, 0, 90) * front_and_back, bodies=2)
+    write_model(Model(parts=[upright, sideways]), tmp_path / "model")
+
+    scenes = render.load_scenes(tmp_path / "model")
+
+    part_bodies = [body for name in ("upright", "sideways") for body in scenes.parts[name].bodies]
+    assert [body.colour for body in scenes.assembly.bodies] == [body.colour for body in part_bodies]
+    assert [body.shape for body in scenes.assembly.bodies] == [body.shape for body in part_bodies]
     assert scenes.overlaps() == []
 
 

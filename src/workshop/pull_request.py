@@ -87,7 +87,7 @@ def replace_renders_section(body: str, section: str) -> str:
     # The lines must end where the Markdown parser ends them, or the indices of the headings do not fit.
     lines = re.split(r"(?<=\n)|(?<=\r)(?!\n)", body)
     found = list(headings(body))
-    start = next((index for index, level, title in found if level == 2 and title == SECTION_TITLE), None)
+    start = next((index for index, level, title in found if is_renders_heading(level, title)), None)
     if start is None:
         text = body.rstrip("\r\n")
         return f"{text}\n\n{section}\n" if text else f"{section}\n"
@@ -97,7 +97,11 @@ def replace_renders_section(body: str, section: str) -> str:
 
 
 def has_renders_section(body: str) -> bool:
-    return any(level == 2 and title == SECTION_TITLE for _, level, title in headings(body))
+    return any(is_renders_heading(level, title) for _, level, title in headings(body))
+
+
+def is_renders_heading(level: int, title: str) -> bool:
+    return level == 2 and title == SECTION_TITLE
 
 
 def headings(body: str) -> Iterator[tuple[int, int, str]]:
