@@ -60,7 +60,11 @@ Text uses Roboto Condensed Bold, which is in `src/workshop/fonts/` with its lice
 
 A label shelf needs a box of at least 3 height units, because a 2 unit box is too low for a shelf with printable text. At 3 units the deepest shelf is 12.2 mm for `"inlay"` and 12 mm for `"insert"`, and the underside of the shelf runs into the rounded floor.
 
-On the default `shelf_depth`, capitals without accents, and digits, fit the default 5 mm `text_height` in depth in both styles. Symbols, accents and brackets can need more depth in both styles, and descenders can need more depth on a label insert. A label with them can therefore need a smaller `text_height` or a deeper `shelf_depth`. A deeper shelf for a label insert needs a box of at least 4 height units, because at 3 units the default 12 mm is already its deepest. The build refuses any label that does not fit and says what to change.
+The following is about depth at the default `shelf_depth` and the default 5 mm `text_height`. On an inlay shelf, capitals, digits, accented letters, descenders, round and square brackets, single curly brackets and symbols fit, also together. A few rare characters do not, such as some capitals with two stacked accents.
+
+On a label insert, capitals, digits, common accented letters, descenders and symbols each fit on their own, and so does a single curly bracket. Round and square brackets need more depth, as do some combinations, such as a descender with an accent or a symbol. Such a label needs a smaller `text_height` or a deeper `shelf_depth`, and a deeper shelf for an insert needs a box of at least 4 height units. The build refuses any label that does not fit and says what to change.
+
+`label_shelf = true` with `label_style = "insert"` and no `label` makes a box with an empty pocket. A label that you print later fits it when you make it for a box with the same `size`, `widened` and `shelf_depth` on the same baseplate.
 
 ## Credits
 

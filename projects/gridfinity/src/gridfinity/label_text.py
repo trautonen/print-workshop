@@ -55,9 +55,11 @@ class TextArea:
 class TextLine:
     """Text and symbols on a line.
 
-    `bottom_y` and `top_y` cover capitals, descenders and symbols, whether or not the text has any descenders. Labels
-    with the same symbols or without any therefore share one baseline. Accents and brackets can reach past
-    `bottom_y` and `top_y`.
+    `bottom_y` and `top_y` cover capitals, descenders and symbols, whether or not the text has any descenders. Inlay
+    labels, whose text is in the box's shelf (`label_style` "inlay"), therefore share one baseline when they have one
+    text height, the same box shape, and the same symbols or none. On insert labels the lowest point of the outline
+    sits at the front margin, so their baseline depends on the characters and symbols. Accents and brackets can reach
+    past `bottom_y` and `top_y`.
     """
 
     outline: Sketch
