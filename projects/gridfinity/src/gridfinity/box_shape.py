@@ -127,13 +127,11 @@ class BoxShape:
         return self.shelf_top_z - SHELF_FRONT_HEIGHT
 
     @property
-    def shelf_wall_z(self) -> float:
-        """Where the shelf's sloped underside would meet the inner face of a wall of default thickness."""
-        return self.shelf_front_bottom_z - self.shelf_depth * SHELF_UNDERSIDE_SLOPE
-
-    @property
     def max_shelf_depth(self) -> float:
-        """The deepest shelf_depth whose `shelf_wall_z` is not below the top of the floor."""
+        """The deepest shelf_depth whose sloped underside meets a default wall's inner face at or above the floor top.
+
+        A default wall is DEFAULT_WALL_THICKNESS thick. The wall thickness of the box does not change the limit.
+        """
         # Rounded, so that floating-point noise does not refuse a shelf that ends exactly at the floor.
         return round((self.shelf_front_bottom_z - FLOOR_TOP_Z) / SHELF_UNDERSIDE_SLOPE, 6)
 

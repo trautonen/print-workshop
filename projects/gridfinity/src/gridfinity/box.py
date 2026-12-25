@@ -19,6 +19,7 @@ from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
     BOX_CORNER_RADIUS,
     CUT_OVERSHOOT,
+    DEFAULT_WALL_THICKNESS,
     FLOOR_FILLET_RADIUS,
     FLOOR_FILLET_TOP_Z,
     FLOOR_TOP_Z,
@@ -93,7 +94,8 @@ def check_shelf(shape: BoxShape) -> None:
         deepest = math.floor(shape.max_shelf_depth * 10) / 10  # Down, so that the named depth is accepted.
         raise WorkshopError(
             f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is too deep for {shape.height_units} height "
-            "units, because its underside would end below the top of the floor. Use a shelf_depth of at most "
+            f"units, because the limit is judged for a {DEFAULT_WALL_THICKNESS:g} mm wall, whatever wall the box has, "
+            "and there the underside would end below the top of the floor. Use a shelf_depth of at most "
             f"{deepest:g} mm, or at least {shape.height_units_for_shelf(shape.shelf_depth)} height units"
         )
 
@@ -159,10 +161,11 @@ def cavity(shape: BoxShape) -> Shape:
 def label_shelf(shape: BoxShape) -> Shape:
     """A shelf along the back wall, with an underside that prints without supports."""
     back_y = shape.length / 2
+    shelf_back_bottom_z = shape.shelf_front_bottom_z - (back_y - shape.shelf_front_y) * SHELF_UNDERSIDE_SLOPE
     outline = [
         (shape.shelf_front_y, shape.shelf_top_z),
         (back_y, shape.shelf_top_z),
-        (back_y, shape.shelf_wall_z - shape.wall_thickness * SHELF_UNDERSIDE_SLOPE),
+        (back_y, shelf_back_bottom_z),
         (shape.shelf_front_y, shape.shelf_front_bottom_z),
     ]
     if shape.holds_insert:
