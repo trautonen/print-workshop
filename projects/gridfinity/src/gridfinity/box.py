@@ -31,8 +31,8 @@ from .parameters import (
     MAGNET_HOLE_DEPTH,
     MAGNET_HOLE_DIAMETER,
     MIN_CAVITY_CORNER_RADIUS,
-    SHELF_FRONT_HEIGHT,
-    SHELF_UNDERSIDE_ANGLE,
+    MIN_SHELF_DEPTH_FOR_TEXT,
+    SHELF_UNDERSIDE_SLOPE,
 )
 from .profiles import profile_stack, rounded_slab
 
@@ -45,9 +45,15 @@ def check_box(shape: BoxShape, plate: Grid) -> None:
             f"{plate.size_text} cells. Make size smaller or baseplate.area larger"
         )
     if shape.rim_z < FLOOR_FILLET_TOP_Z:
+        # A shelf needs a taller box than the floor does.
+        height_units = (
+            shape.height_units_for_shelf(MIN_SHELF_DEPTH_FOR_TEXT)
+            if shape.has_shelf
+            else math.ceil(FLOOR_FILLET_TOP_Z / HEIGHT_UNIT)
+        )
         raise WorkshopError(
             f"box {shape.number}: {shape.height_units} height units leave no room for the rounded floor. "
-            f"Use at least {math.ceil(FLOOR_FILLET_TOP_Z / HEIGHT_UNIT)} height units"
+            f"Use at least {height_units} height units"
         )
     if shape.has_shelf:
         check_shelf(shape)
@@ -56,6 +62,12 @@ def check_box(shape: BoxShape, plate: Grid) -> None:
 
 
 def check_shelf(shape: BoxShape) -> None:
+    if shape.max_shelf_depth < MIN_SHELF_DEPTH_FOR_TEXT:
+        raise WorkshopError(
+            f"box {shape.number}: no label shelf with printable text fits {shape.height_units} height units. "
+            f"Use at least {shape.height_units_for_shelf(MIN_SHELF_DEPTH_FOR_TEXT)} height units, "
+            "or remove label and label_shelf"
+        )
     if shape.shelf_front_y <= shape.wall_thickness - shape.length / 2:
         raise WorkshopError(
             f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is deeper than the box. "
@@ -66,13 +78,12 @@ def check_shelf(shape: BoxShape) -> None:
             f"box {shape.number}: a {shape.shelf_depth:g} mm shelf has no room for a label insert. "
             "Use a deeper shelf_depth"
         )
-    missing_height = FLOOR_FILLET_TOP_Z - shape.shelf_wall_z
-    if missing_height > 0:
+    if shape.shelf_depth > shape.max_shelf_depth:
+        deepest = math.floor(shape.max_shelf_depth * 10) / 10  # Down, so that the named depth is accepted.
         raise WorkshopError(
-            f"box {shape.number}: {shape.height_units} height units is too short for a {shape.shelf_depth:g} mm "
-            f"label shelf, because its underside would end {missing_height:.1f} mm below the top of the floor "
-            f"fillet. Use at least {math.ceil((shape.rim_z + missing_height) / HEIGHT_UNIT)} height units, "
-            "a shallower shelf_depth, or no label shelf"
+            f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf is too deep for {shape.height_units} height "
+            "units, because its underside would end below the top of the floor. Use a shelf_depth of at most "
+            f"{deepest:g} mm, or at least {shape.height_units_for_shelf(shape.shelf_depth)} height units"
         )
 
 
@@ -137,13 +148,11 @@ def cavity(shape: BoxShape) -> Shape:
 def label_shelf(shape: BoxShape) -> Shape:
     """A shelf along the back wall, with an underside that prints without supports."""
     back_y = shape.length / 2
-    slope = math.tan(math.radians(SHELF_UNDERSIDE_ANGLE))
-    front_bottom_z = shape.shelf_top_z - SHELF_FRONT_HEIGHT
     outline = [
         (shape.shelf_front_y, shape.shelf_top_z),
         (back_y, shape.shelf_top_z),
-        (back_y, shape.shelf_wall_z - shape.wall_thickness * slope),
-        (shape.shelf_front_y, front_bottom_z),
+        (back_y, shape.shelf_wall_z - shape.wall_thickness * SHELF_UNDERSIDE_SLOPE),
+        (shape.shelf_front_y, shape.shelf_front_bottom_z),
     ]
     if shape.holds_insert:
         # Up to the rim behind the ledge, so a box without a lip still has the pocket's back wall and rib.

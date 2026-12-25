@@ -1,5 +1,7 @@
 """Every dimension in mm, unless its comment says otherwise."""
 
+import math
+
 from workshop.filament import Filament
 
 type Profile = list[tuple[float, float]]  # Each point is (z, inset from the outer face), from the bottom up.
@@ -98,8 +100,16 @@ MIN_CAVITY_CORNER_RADIUS = FLOOR_FILLET_RADIUS + 0.25
 DEFAULT_SHELF_DEPTH = 12.0  # Chosen. From the inner face of a wall of default thickness, whatever the box's own wall.
 SHELF_FRONT_HEIGHT = 1.6  # Chosen.
 SHELF_UNDERSIDE_ANGLE = 45.0  # Chosen. From horizontal, so it prints without supports.
+# A ratio, not a length in mm: the height that the underside drops per mm of shelf depth.
+SHELF_UNDERSIDE_SLOPE = math.tan(math.radians(SHELF_UNDERSIDE_ANGLE))
 SHELF_BELOW_RIM = 1.2  # Chosen.
 INSERT_SHELF_BELOW_LEDGE = 0.2  # Chosen. For a shelf that holds a label insert.
+# Chosen. An inlay shelf under the stacking lip needs about 7.3 mm for capitals of MIN_TEXT_HEIGHT, and a shelf for a
+# label insert needs about 8.7 mm for the same text. The one value still decides correctly for both styles: a 2 unit box
+# allows a shelf of only 5.2 mm for an inlay and 5.0 mm for an insert, and a 3 unit box allows 12.2 and 12.0 mm, so no
+# height gives a depth between the two needs. The limit applies to the depth that the height of a box allows, not to the
+# shelf_depth option. A box whose height allows only a shallower shelf takes none.
+MIN_SHELF_DEPTH_FOR_TEXT = 7.5
 
 # Label insert. It drops into a pocket that ends at the lip's ledge. Ribs on the pocket's front and back walls click
 # into a groove round the label. The label prints face down, so the lip under its groove is printed last: it is two

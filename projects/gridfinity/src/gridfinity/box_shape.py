@@ -15,6 +15,7 @@ from .config import BoxConfig, LabelStyle
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
     DEFAULT_WALL_THICKNESS,
+    FLOOR_TOP_Z,
     HEIGHT_UNIT,
     INSERT_SHELF_BELOW_LEDGE,
     LABEL_CLEARANCE_PER_SIDE,
@@ -27,7 +28,7 @@ from .parameters import (
     LIP_HEIGHT,
     SHELF_BELOW_RIM,
     SHELF_FRONT_HEIGHT,
-    SHELF_UNDERSIDE_ANGLE,
+    SHELF_UNDERSIDE_SLOPE,
 )
 
 
@@ -116,10 +117,27 @@ class BoxShape:
         return self.length / 2 - DEFAULT_WALL_THICKNESS - self.shelf_depth
 
     @property
+    def shelf_front_bottom_z(self) -> float:
+        """The height of the lower edge of the shelf's front, where the sloped underside starts."""
+        return self.shelf_top_z - SHELF_FRONT_HEIGHT
+
+    @property
     def shelf_wall_z(self) -> float:
         """Where the shelf's sloped underside would meet the inner face of a wall of default thickness."""
-        slope = math.tan(math.radians(SHELF_UNDERSIDE_ANGLE))
-        return self.shelf_top_z - SHELF_FRONT_HEIGHT - self.shelf_depth * slope
+        return self.shelf_front_bottom_z - self.shelf_depth * SHELF_UNDERSIDE_SLOPE
+
+    @property
+    def max_shelf_depth(self) -> float:
+        """The deepest shelf_depth whose `shelf_wall_z` is not below the top of the floor."""
+        # Rounded, so that floating-point noise does not refuse a shelf that ends exactly at the floor.
+        return round((self.shelf_front_bottom_z - FLOOR_TOP_Z) / SHELF_UNDERSIDE_SLOPE, 6)
+
+    def height_units_for_shelf(self, shelf_depth: float) -> int:
+        """The lowest number of height units, from that of the box up, that allows a shelf of this depth."""
+        missing_height = (shelf_depth - self.max_shelf_depth) * SHELF_UNDERSIDE_SLOPE
+        # Rounded, so that floating-point noise does not add a height unit.
+        missing_units = math.ceil(round(missing_height / HEIGHT_UNIT, 9))
+        return self.height_units + max(missing_units, 0)
 
     @property
     def label_width(self) -> float:

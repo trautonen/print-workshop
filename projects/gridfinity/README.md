@@ -32,7 +32,7 @@ Each `[[box]]` makes one box:
 | `label_shelf` | `true` with a label | Shelf at the back that carries the label |
 | `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf |
 | `label_filament` | the box's filament | Filament of a separate label |
-| `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is |
+| `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is. The height of the box limits the depth, see [Labels](#labels) |
 | `text_height` | `5` | Height of the capitals in mm, at least 3 |
 | `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0 |
 | `filament` | the baseplate's filament | `"pla"` or `"petg"` |
@@ -54,7 +54,11 @@ Hardware: one magnet per hole when `magnets` is `"corners"` or `"all"`. The magn
 
 ## Labels
 
-Text uses Roboto Condensed Bold, which is in `src/workshop/fonts/` with its license. `text_height` is the height of the capitals. A 1x1 box has room for 35 mm of text, about 12 characters at the default height.
+Text uses Roboto Condensed Bold, which is in `src/workshop/fonts/` with its license. `text_height` is the height of the capitals. On a 1x1 box, a shelf has about 35 mm of room for text at the default `wall`, and a label insert has 33.8 mm.
+
+A label shelf needs a box of at least 3 height units, because a 2 unit box is too low for a shelf with printable text. At 3 units the deepest shelf is 12.2 mm for `"inlay"` and 12 mm for `"insert"`, and the underside of the shelf runs into the rounded floor.
+
+On the default `shelf_depth`, capitals without accents, and digits, fit the default 5 mm `text_height` in depth in both styles. Symbols, accents and brackets can need more depth in both styles, and descenders can need more depth on a label insert. A label with them can therefore need a smaller `text_height` or a deeper `shelf_depth`. A deeper shelf for a label insert needs a box of at least 4 height units, because at 3 units the default 12 mm is already its deepest. The build refuses any label that does not fit and says what to change.
 
 ## Credits
 
