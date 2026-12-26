@@ -18,6 +18,7 @@ A frame either fills a rectangular area or has a given number of 50 mm cells. A 
 | `grid` | none | Columns in X and rows in Y, as whole numbers of 50 mm cells: `[4, 4]` makes a frame of 200 by 200 mm. Exactly one of `area` and `grid` must be set |
 | `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty. A side that you set in a direction without leftover space is refused. The key is refused with `grid` |
 | `clearance` | `0.5` | Total amount in mm by which the frame is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
+| `max_piece_cells` | none | Most cells that a piece of the frame has in X and in Y, as a whole number of at least 1. Without it, only the size of the printer splits the frame. The key is refused when it would split nothing, which is when it is at least the number of columns and at least the number of rows |
 
 Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
@@ -33,8 +34,9 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
 - 0.4 mm nozzle and 0.2 mm layers, with adaptive layer height off.
 - The parts print as they stand, without supports.
-- A 4x4 frame with `grid` is 200 mm wide. The largest frame with `grid` for the X2D is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
-- A frame with `area` can be up to 256 mm wide and long on the X2D. It fits only its Direct Drive nozzle when both its width and its length are above 235.5 mm. When at least one of them is 235.5 mm or less, the frame also fits the Bowden nozzle, if needed turned by 90 degrees on the plate.
+- A 4x4 frame with `grid` is 200 mm wide. The largest frame with `grid` that the X2D prints in one piece is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
+- A frame with `area` in one piece can be up to 256 mm wide and long on the X2D. It fits only its Direct Drive nozzle when both its width and its length are above 235.5 mm. When at least one of them is 235.5 mm or less, the frame also fits the Bowden nozzle, if needed turned by 90 degrees on the plate.
+- A larger frame is split along the cell lines, through the middle of a ridge, into the fewest pieces that fit the nozzle with the largest reach, which is Direct Drive on the X2D. The pieces are exported as `frame_1`, `frame_2` and so on, numbered from left to right and then from front to back. A frame in one piece is exported as `frame`.
 
 Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check these in the preview:
 
@@ -45,7 +47,15 @@ Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check
 
 ## Assembly
 
-Lay the frame on a flat surface and stand the boxes in its openings. A box goes through the frame and stands on the surface, except in some half cell positions, see [Stacking](#stacking). Nothing is glued or screwed, and the boxes also stand and stack without the frame.
+A split frame is glued together first. Its guidance pins are on the right and back joint faces, and their slots are in the left and front faces. The pins only line up the pieces, and the glue holds them.
+
+1. Put glue on the joint faces.
+2. On a flat surface, push the pieces of each row together.
+3. Push the finished rows together.
+
+Keep this order. A piece with slots on two sides cannot slide onto both sets of pins one after the other.
+
+Lay the frame on a flat surface and stand the boxes in its openings. A box goes through the frame and stands on the surface, except in some half cell positions, see [Stacking](#stacking). A frame in one piece and the boxes need no glue or screws, and the boxes also stand and stack without the frame.
 
 A widened box is larger than its `size` by the leftover space. Every foot along the widened side takes that space: the feet of the right or left column get wider in X, and the feet of the back or front row get longer in Y. The grooves stay on the cell lines of the frame and, where the box has half pitch feet, also on the half cell lines.
 
@@ -53,7 +63,7 @@ A widened box fits at the widened side. When it has half pitch feet in the widen
 
 In each direction, a box that stands within one cell can shift by the size of that cell minus its own size, where a widened cell and a widened box include the leftover space. For example, a normal 1x1 box in a widened cell shifts by the leftover space. A box half a cell wide or long shifts by 25 mm in a normal cell, because the frame has no ridge on half cell lines. A box that crosses a cell line with a groove over the ridge is held in that direction. Where a box fills its cell, 0.35 mm is left between each ridge and the outer edge of the box.
 
-The config does not say where a box stands, so the parts overlap in `assembly.step`.
+The config does not say where a box stands, so the boxes overlap each other and the frame in `assembly.step`. The pieces of a split frame lie there where they are used.
 
 ## Stacking
 
@@ -99,6 +109,8 @@ Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes 
 
 [examples/widened_cells.toml](examples/widened_cells.toml) tries the widened cells. Its frame fills an area of 230 by 215 mm: 4x4 cells, where the right column is 29.5 mm wider and the back row 14.5 mm longer than 50 mm. It has a normal 1x1 box for comparison, a 1x1 box for the right column, a 1x1 box for the back row, and two equal 1x1 boxes for the back right corner that stack. It also has a 0.5x1 box widened in x, which combines half a cell with the leftover space and can shift by 25 mm in X in the right column. Its last box is a 2x1 box of 2 units widened in y with half pitch grooves, which can also stand half a cell off along the back row. Check that the widened boxes drop into their places freely and that the two corner boxes stack.
 
+[examples/joint_test.toml](examples/joint_test.toml) is a test print for the guidance pins. Print it before a large frame. It makes two frame pieces of one cell with one joint. Check that the pins go into the slots by hand, that the joint faces close, that both pieces lie flat and that there is room for glue.
+
 The exported meshes of the 2x3 boxes of 1 unit have these volumes:
 
 | Floor and wall | Volume |
@@ -123,6 +135,7 @@ No print has confirmed the following:
 - Whether the corners of the boxes lift from the plate.
 - Whether a line shows on the outside where the walls start.
 - The fit of a box in the frame and on another box.
+- The fit of the guidance pins in their slots, and the bridge over each slot.
 - The seat of a box on the rim chamfer of the box below.
 - Possible sag of the groove ceilings. Where grooves cross, a ceiling has room for a 5.2 mm circle. Where a groove meets the outside, the edge of its ceiling is 10.4 mm long.
 

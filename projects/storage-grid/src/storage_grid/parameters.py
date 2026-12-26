@@ -14,6 +14,20 @@ DEFAULT_AREA_CLEARANCE = 0.5  # How much smaller than its area the frame is, in 
 # A size that differs from a whole number of cells by no more than this, above or below, counts as that whole number,
 # because the difference is floating-point noise.
 LEFTOVER_TOLERANCE = 1e-6
+# A piece that is longer than the reach of the nozzle by no more than this still fits, because the difference is
+# floating-point noise.
+REACH_TOLERANCE = 1e-6
+# The guidance pins of a joint between two pieces of the frame, and the slots that they go into.
+PIN_WIDTH = 5.0  # Along the joint.
+PIN_HEIGHT = 3 * LAYER_HEIGHT
+PIN_LENGTH = 1.2  # Past the joint face.
+PIN_ROOT_DEPTH = 0.5  # How far a pin runs back into its own ridge, so that the two join into one body.
+PIN_TIP_CHAMFER = 0.4  # Of the two tip corners, in plan.
+PIN_FROM_JOINT_END = CELL_SIZE / 4  # To the middle of the pin.
+# Not a named fit, because it leaves room for glue.
+PIN_CLEARANCE_PER_SIDE = 0.15
+SLOT_EXTRA_DEPTH = 0.3  # How much deeper a slot is than its pin reaches, so that the joint faces close.
+SLOT_HEIGHT = PIN_HEIGHT + 2 * LAYER_HEIGHT  # Two layers stay free above a pin.
 
 # The fit of a box in the frame and on another box. Insets are horizontal distances from the lines of an area: the cell
 # lines for the outer edge and walls of a box and for the frame, and the lines of a Footprint for a foot or a hollow. A

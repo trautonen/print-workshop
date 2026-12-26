@@ -1,24 +1,49 @@
 """The frame and the boxes.
 
 X is the width, Y is the length, and Z points up. The frame and every box are centred on the origin, each with its
-underside at z = 0, because the config does not say where a box stands. In assembly.step the parts therefore overlap.
+underside at z = 0, because the config does not say where a box stands. In assembly.step the frame and the boxes
+therefore overlap. The pieces of a split frame lie where they sit in the frame.
 """
 
 from workshop.model import Model, Part
+from workshop.printer import Printer
 
 from .box import build_box
 from .cell import Frame, check_boxes_fit_frame, check_widened
 from .config import BoxConfig, StorageGridConfig
-from .frame import build_frame
+from .frame import build_frame, build_frame_piece
+from .piece import Piece, check_max_piece_cells, frame_pieces
 
 
-def build(config: StorageGridConfig) -> Model:
-    """The frame and one part for each box of the config."""
+def build(config: StorageGridConfig, printer: Printer) -> Model:
+    """The frame, in pieces if the printer or the config splits it, and one part for each box of the config."""
     frame = Frame.from_config(config.frame)
     check_widened(config, frame)
     check_boxes_fit_frame(config, frame)
+    check_max_piece_cells(config.frame.max_piece_cells, frame)
+    pieces = frame_pieces(frame, config.frame.max_piece_cells, printer)
     boxes = [box_part(number, box, frame) for number, box in enumerate(config.box, start=1)]
-    return Model(parts=[Part("frame", build_frame(frame)), *boxes])
+    return Model(parts=[*frame_parts(frame, pieces), *boxes])
+
+
+def frame_parts(frame: Frame, pieces: list[Piece]) -> list[Part]:
+    """The part of a frame in one piece, or one part for each piece with its column and row in its object name."""
+    whole_frame = build_frame(frame)
+    if len(pieces) == 1:
+        return [Part("frame", whole_frame)]
+    column_starts = sorted({piece.columns.start for piece in pieces})
+    row_starts = sorted({piece.rows.start for piece in pieces})
+    return [
+        Part(
+            f"frame_{number}",
+            build_frame_piece(frame, whole_frame, piece),
+            object_name=(
+                f"frame {number} column {column_starts.index(piece.columns.start) + 1} "
+                f"row {row_starts.index(piece.rows.start) + 1}"
+            ),
+        )
+        for number, piece in enumerate(pieces, start=1)
+    ]
 
 
 def box_part(number: int, box: BoxConfig, frame: Frame) -> Part:

@@ -48,6 +48,8 @@ class FrameConfig(BaseModel):
     """The sides whose outer cells take the leftover space of the area."""
     clearance: NonNegativeFloat = DEFAULT_AREA_CLEARANCE
     """How much smaller than the area the frame is, in mm and in total in each direction."""
+    max_piece_cells: PositiveInt | None = None
+    """Most cells that a piece of the frame has in X and in Y. Without it, only the size of the printer splits."""
 
     @model_validator(mode="after")
     def check_area_or_grid(self) -> Self:

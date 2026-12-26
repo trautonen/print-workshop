@@ -75,6 +75,16 @@ class Frame:
         return sum(self.row_lengths)
 
     @property
+    def column_edges(self) -> list[float]:
+        """X of every line between columns and of the two outer edges, from left to right."""
+        return centred_edges(self.column_widths)
+
+    @property
+    def row_edges(self) -> list[float]:
+        """Y of every line between rows and of the two outer edges, from front to back."""
+        return centred_edges(self.row_lengths)
+
+    @property
     def cells(self) -> list[Cell]:
         """The cells column by column, and in each column row by row."""
         columns = cell_centres_and_sizes(self.column_widths)
@@ -150,5 +160,10 @@ def cell_sizes(count: int, extra: float, *, is_last_widened: bool, size: float =
 
 def cell_centres_and_sizes(sizes: list[float]) -> list[tuple[float, float]]:
     """The centre and size of each cell or half cell in `sizes` along one direction, in a row centred on the origin."""
-    low_edges = accumulate(sizes[:-1], initial=-sum(sizes) / 2)
+    low_edges = centred_edges(sizes)[:-1]
     return [(low_edge + size / 2, size) for low_edge, size in zip(low_edges, sizes, strict=True)]
+
+
+def centred_edges(sizes: list[float]) -> list[float]:
+    """Where each of `sizes` starts and where the last one ends, in a row centred on the origin."""
+    return list(accumulate(sizes, initial=-sum(sizes) / 2))
