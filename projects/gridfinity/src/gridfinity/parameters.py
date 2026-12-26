@@ -124,12 +124,15 @@ MIN_SHELF_DEPTH_FOR_TEXT = 7.5
 # the lip and a rib. The label fills the finger notch in the shelf's front and is lifted out by that tab.
 LABEL_THICKNESS = 1.2  # From Cullenect Labels.
 LABEL_CORNER_RADIUS = 1.0
+# The width of a box 2 cells wide. Wider boxes take a label of the same width, because a wider label is harder to get
+# in.
+BOX_WIDTH_FOR_WIDEST_LABEL = 2 * CELL_SIZE - 2 * BOX_CLEARANCE_PER_SIDE
 # Not a named fit, because the snap-in label needs its own clearance. Its test print is examples/test_label_insert.toml.
 LABEL_CLEARANCE_PER_SIDE = 0.12
 LABEL_FRONT_WALL_THICKNESS = 1.2  # Of the shelf, in front of the pocket.
 LABEL_SIDE_WALL_THICKNESS = 1.5
-# Does not follow nozzle_diameter, so that a label insert has the same size for both nozzles and fits any box of its
-# size. Lines of 0.4 mm are also whole lines of a 0.2 mm nozzle.
+# Does not follow nozzle_diameter, so that a label insert has the same size for both nozzles. Lines of 0.4 mm are also
+# whole lines of a 0.2 mm nozzle.
 LABEL_LINE_WIDTH = 0.4
 TAB_WIDTH = 19 * LABEL_LINE_WIDTH
 # Not a named fit, because the snap-in label's tab needs its own clearance. Its test print is

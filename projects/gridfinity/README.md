@@ -63,7 +63,7 @@ Hardware: one magnet per hole when `magnets` is `"corners"` or `"all"`. The magn
 
 ## Labels
 
-Text uses Roboto Condensed Bold, which is in `src/workshop/font/` with its license. `text_height` is the height of the capitals. The build refuses a character that the font cannot draw and names it. A pair of curly brackets always encloses a symbol name, so text such as `{M3}` cannot be printed in curly brackets. On a 1x1 box, a shelf has about 35 mm of room for text at the default `wall`, and a label insert has 33.8 mm.
+Text uses Roboto Condensed Bold, which is in `src/workshop/font/` with its license. `text_height` is the height of the capitals. The build refuses a character that the font cannot draw and names it. A pair of curly brackets always encloses a symbol name, so text such as `{M3}` cannot be printed in curly brackets. On a 1x1 box, a shelf has about 35 mm of room for text at the default `wall`. A label insert has 33.8 mm on a 1x1 box without widened cells and 75.8 mm on the widest label. A label insert is at most 78 mm wide, which is the size for a box 2 cells wide. On a wider box, the label sits in the middle of the shelf.
 
 A label shelf needs a box of at least 3 height units, because a 2 unit box is too low for a shelf with printable text. At 3 units the deepest shelf is 12.2 mm for `"inlay"` and 12 mm for `"insert"`, and the underside of the shelf runs into the rounded floor.
 
@@ -71,7 +71,7 @@ The following is about depth at the default `shelf_depth` and the default 5 mm `
 
 On a label insert, capitals, digits, common accented letters, descenders and symbols each fit on their own, and so does a single curly bracket. Round and square brackets need more depth, as do some combinations, such as a descender with an accent or a symbol. Such a label needs a smaller `text_height` or a deeper `shelf_depth`, and a deeper shelf for an insert needs a box of at least 4 height units. The build refuses any label that does not fit and says what to change.
 
-`label_shelf = true` with `label_style = "insert"` and no `label` makes a box with an empty pocket. A label that you print later fits it when you make it for a box with the same `size`, `widened` and `shelf_depth` on the same baseplate.
+`label_shelf = true` with `label_style = "insert"` and no `label` makes a box with an empty pocket. A label that you print later fits it when you make it for a box with the same `shelf_depth` and the same width in X. All boxes at least 2 cells wide take the same 78 mm label at the same `shelf_depth`.
 
 ## Credits
 
