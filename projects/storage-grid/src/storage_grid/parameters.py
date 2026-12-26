@@ -39,8 +39,11 @@ GROOVE_CEILING_Z = RIM_AND_RIDGE_HEIGHT + 2 * LAYER_HEIGHT  # Two layers stay fr
 FOOT_BOTTOM_INSET = RIM_INNER_INSET + SEAT_CLEARANCE_PER_SIDE + RIM_AND_RIDGE_HEIGHT
 FOOT_TOP_INSET = FOOT_BOTTOM_INSET - GROOVE_CEILING_Z
 BODY_BOTTOM_Z = FOOT_BOTTOM_INSET - BOX_CLEARANCE_PER_SIDE  # Where the chamfer of the outer edge ends.
-RIDGE_BOTTOM_INSET = FOOT_BOTTOM_INSET - FRAME_CLEARANCE_PER_SIDE
-RIDGE_TOP_INSET = RIDGE_BOTTOM_INSET - RIM_AND_RIDGE_HEIGHT  # The sides of a ridge are at 45 degrees.
+RIDGE_BOTTOM_INSET = FOOT_BOTTOM_INSET - FRAME_CLEARANCE_PER_SIDE  # Where the 45 degree side would reach the plate.
+RIDGE_TOP_INSET = RIDGE_BOTTOM_INSET - RIM_AND_RIDGE_HEIGHT
+# Of each side of a ridge, from the plate up to the 45 degree side. It leaves no thin edge at the plate, which would
+# print badly and lift.
+RIDGE_VERTICAL_FACE_HEIGHT = 2 * LAYER_HEIGHT
 
 # Box size.
 BOX_CELLS_STEP = HALF_CELL_SIZE / CELL_SIZE  # In cells.
