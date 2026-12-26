@@ -34,7 +34,6 @@ from .parameters import (
     MIN_FLOOR_THICKNESS_ABOVE_SLOT,
     OPENING_FROM_CELL_EDGE,
     PRINTER_MARGIN_PER_SIDE,
-    SEAT_GAP,
     SOCKET_CORNER_RADIUS,
     SOCKET_DEPTH,
     SOCKET_PROFILE,
@@ -141,10 +140,8 @@ def tile_slab(grid: Grid, tile: Tile, height: float) -> Shape:
 
 def cell_socket(cell: Cell, base_height: float) -> Shape:
     """The space for a box's foot."""
-    # The straight bottom of the profile goes on down to the floor, which leaves the gap under a seated foot. The top of
-    # the profile passes the top of the tile by RIDGE_CUT_DEPTH, so it also cuts the land on the ridges.
-    profile = [(-SEAT_GAP, SOCKET_PROFILE[0][1]), *SOCKET_PROFILE]
-    socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, profile, base_height + SEAT_GAP)
+    # The profile passes the top of the tile by RIDGE_CUT_DEPTH, so it also cuts the land on the ridges.
+    socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, SOCKET_PROFILE, base_height)
     return Pos(cell.centre_x, cell.centre_y) * socket
 
 
