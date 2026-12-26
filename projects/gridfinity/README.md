@@ -28,6 +28,8 @@ One key applies to the whole config. Put it above `[baseplate]`, because TOML as
 | `clearance` | `0.5` | Total amount in mm by which the baseplate is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
 | `magnets` | `"none"` | `"corners"` makes magnet holes in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
 | `filament` | `"pla"` | `"pla"` or `"petg"`. It is the filament of the boxes that set none of their own, and it is refused when there is no such box. PETG boxes and labels are made 0.8 % larger in X and Y, because PETG shrinks more than PLA. The baseplate tiles are not scaled. The 0.8 % is a published starting value that no print has measured yet |
+| `brim_ear_diameter` | none | Diameter in mm, from 5 to 20, of the painted brim ears, which help when corners lift from the plate. The ears go on the outermost corners of each tile that touch the plate. Without the key there are no ears. After printing, cut the ears off each tile before you use the baseplate or join its tiles, because the ears reach past the outline of the tile. `workshop check` does not count the ears, and each ear reaches up to half its diameter past the outline, so the tile plus one ear diameter must fit the plate in X and Y. Tiles are split without room for the ears. For example, on the 256 mm plate of the X2D, `grid = [6, 6]` makes one 252 mm tile whose 12 mm ears reach past the plate, and `grid = [5, 5]` leaves room |
+| `brim_ear_gap` | none | Distance in mm, from 0 to 2, between each ear and the tile. A smaller gap holds better and makes the ear harder to remove. Without the key, the process preset in the slicer decides. Needs `brim_ear_diameter` |
 
 Each `[[box]]` makes one box:
 
@@ -45,6 +47,8 @@ Each `[[box]]` makes one box:
 | `text_height` | `5` | Height of the capitals in mm, at least 3. Needs a label |
 | `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0: a whole multiple of `nozzle_diameter`, so it goes in steps of 0.4 mm or 0.2 mm |
 | `filament` | the baseplate's filament | `"pla"` or `"petg"` |
+| `brim_ear_diameter` | none | Diameter in mm, from 5 to 20, of the painted brim ears, which help when corners lift from the plate. The ears go on the outermost corners of the box that touch the plate. A label insert gets no ears. Without the key there are no ears. After printing, cut the ears off the box before you put it in the baseplate, because the ears reach past the feet of the box and it does not stand properly in its cells. `workshop check` does not count the ears. An ear reaches up to half its diameter past the outline, so the box plus one ear diameter must fit the plate in X and Y |
+| `brim_ear_gap` | none | Distance in mm, from 0 to 2, between each ear and the box. A smaller gap holds better and makes the ear harder to remove. Without the key, the process preset in the slicer decides. Needs `brim_ear_diameter` |
 
 A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `countersunk`, `pan`, `flange` and `hex`. Drives are `hex`, `torx`, `phillips`, `pozidriv`, `slot` and `square`. A hex head takes no drive.
 
