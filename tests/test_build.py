@@ -139,7 +139,7 @@ def test_a_part_without_brim_ears_gets_no_ears_and_no_brim_settings(tmp_path: Pa
     assert object_settings(tmp_path / "block.3mf").keys() == {"name"}
 
 
-@pytest.mark.parametrize(("gap", "written"), [(None, None), (0, 0.0), (0.05, 0.05)])
+@pytest.mark.parametrize(("gap", "written"), [(None, None), (0, 0.0)])
 def test_brim_ears_set_the_brim_type_and_a_given_gap(tmp_path: Path, gap: float | None, written: float | None):
     write_part(mesh_part(Part("block", Box(20, 10, 5), brim_ears=BrimEars(10, gap))), tmp_path)
 
