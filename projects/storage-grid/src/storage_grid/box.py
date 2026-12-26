@@ -1,22 +1,24 @@
 """A stackable box with a flat or a ribbed floor.
 
-The origin is at the centre of the box's cells, on the underside of the feet. X is the width, Y is the length, and Z
-points up.
+The origin is at the centre of the area that the box covers, on the underside of the feet. The area is the box's cells,
+plus the leftover space of the frame in the directions in which the box is widened. X is the width, Y is the length, and
+Z points up.
 """
 
 from build123d import Pos
 from build123d.topology import Shape
 
 from .box_shape import BoxShape
+from .cell import Frame
 from .config import BoxConfig, Floor
 from .outline import Profile, profile_stack
 from .outside import box_outside
 from .parameters import CUT_OVERSHOOT, FLOOR_CHAMFER, FLOOR_TOP_Z, FOOT_FLOOR_THICKNESS, RIM_INNER_INSET
 
 
-def build_box(config: BoxConfig) -> Shape:
-    """A box as its config describes it."""
-    shape = BoxShape(config)
+def build_box(config: BoxConfig, frame: Frame) -> Shape:
+    """A box as its config describes it, where a widened box covers the leftover space of `frame`."""
+    shape = BoxShape(config, frame)
     return box_outside(shape) - FLOOR_CAVITIES[config.floor](shape)
 
 

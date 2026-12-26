@@ -1,7 +1,8 @@
 """The solid outside of a box: its feet and its body.
 
-The origin is at the centre of the box's cells, on the underside of the feet. X is the width, Y is the length, and Z
-points up.
+The origin is at the centre of the area that the box covers, on the underside of the feet. The area is the box's cells,
+plus the leftover space of the frame in the directions in which the box is widened. X is the width, Y is the length, and
+Z points up.
 """
 
 from build123d import Pos

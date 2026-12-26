@@ -9,6 +9,12 @@ HEIGHT_UNIT = 20.0
 CELL_CORNER_RADIUS = 5.0  # At the lines of an area. An outline inset from them has this radius minus the inset.
 LAYER_HEIGHT = 0.2  # Of the print. Heights that have to fall between two layers are whole multiples of it.
 
+# Frame.
+DEFAULT_AREA_CLEARANCE = 0.5  # How much smaller than its area the frame is, in total.
+# A size that differs from a whole number of cells by no more than this, above or below, counts as that whole number,
+# because the difference is floating-point noise.
+LEFTOVER_TOLERANCE = 1e-6
+
 # The fit of a box in the frame and on another box. Insets are horizontal distances from the lines of an area: the cell
 # lines for the outer edge and walls of a box and for the frame, and the lines of a Footprint for a foot or a hollow. A
 # footprint line stays on the cell line at the outer edge of a box and is off the middle of the groove on a groove side.

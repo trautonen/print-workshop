@@ -1,7 +1,7 @@
 # First test print. Check that the boxes drop into the frame freely, stand flat and keep their corners down. Compare the
 # two floor designs and wall thicknesses, and stack 1+1 units against 2 and 1+2 against 3.
 [frame]
-size = [4, 4]
+grid = [4, 4]
 
 [[box]]
 size = [1, 1, 1]

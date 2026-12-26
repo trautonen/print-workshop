@@ -8,17 +8,23 @@ uv run workshop build storage-grid --config projects/storage-grid/examples/first
 
 ## Config
 
+A frame either fills a rectangular area or has a given number of 50 mm cells. A frame for an area widens one outer column and row by the leftover space.
+
 `[frame]` describes the frame:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `size` | required | Cells in X and Y, as whole numbers |
+| `area` | none | Width in X and length in Y, in mm, of the space for the frame. It needs room for at least one cell and the clearance. Exactly one of `area` and `grid` must be set |
+| `grid` | none | Columns in X and rows in Y, as whole numbers of 50 mm cells: `[4, 4]` makes a frame of 200 by 200 mm. Exactly one of `area` and `grid` must be set |
+| `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty. A side that you set in a direction without leftover space is refused. The key is refused with `grid` |
+| `clearance` | `0.5` | Total amount in mm by which the frame is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
 
 Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `size` | required | Cells in X, cells in Y, and height in units of 20 mm. X and Y go in steps of 0.5 cells, and the height in whole units. The box must fit the frame in one of its two orientations |
+| `size` | required | Cells in X, cells in Y, and height in units of 20 mm. X and Y go in steps of 0.5 cells, and the height in whole units. The box must fit the frame in one of its two orientations, but a widened box must fit as it stands |
+| `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner. Needs leftover space in that direction and a side in `frame.widened` for it: `"left"` or `"right"` for x, `"front"` or `"back"` for y. `"both"` needs the two conditions in x and in y. A frame with `grid` has no leftover space |
 | `floor` | `"flat"` | `"flat"` or `"ribbed"`. A ribbed floor has a hollow in each foot, with ribs between the hollows. Both floors have the same 45 degree chamfer. On a flat floor it rises to the walls. In each hollow of a ribbed floor it rises to the walls at the outer sides and to the rib tops at the grooves |
 | `wall` | `1.2` | Thickness of the walls in mm: `1.2` or `0.8` |
 | `half_pitch_grooves` | `false` | `true` adds grooves at half cell pitch to the feet in a direction with a whole number of cells. The key is refused when neither direction has a whole number of cells. See [Stacking](#stacking) for when a box needs it |
@@ -27,7 +33,8 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
 - 0.4 mm nozzle and 0.2 mm layers, with adaptive layer height off.
 - The parts print as they stand, without supports.
-- A 4x4 frame is 200 mm wide. The largest frame for the X2D is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
+- A 4x4 frame with `grid` is 200 mm wide. The largest frame with `grid` for the X2D is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
+- A frame with `area` can be up to 256 mm wide and long on the X2D. It fits only its Direct Drive nozzle when both its width and its length are above 235.5 mm. When at least one of them is 235.5 mm or less, the frame also fits the Bowden nozzle, if needed turned by 90 degrees on the plate.
 
 Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check these in the preview:
 
@@ -39,6 +46,12 @@ Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check
 ## Assembly
 
 Lay the frame on a flat surface and stand the boxes in its openings. A box goes through the frame and stands on the surface, except in some half cell positions, see [Stacking](#stacking). Nothing is glued or screwed, and the boxes also stand and stack without the frame.
+
+A widened box is larger than its `size` by the leftover space. Every foot along the widened side takes that space: the feet of the right or left column get wider in X, and the feet of the back or front row get longer in Y. The grooves stay on the cell lines of the frame and, where the box has half pitch feet, also on the half cell lines.
+
+A widened box fits at the widened side. When it has half pitch feet in the widened direction, from a half cell in its size or from `half_pitch_grooves`, it can also stand in other places. These include cells that are not widened, if the leftover space in that direction is 25 mm or less.
+
+In each direction, a box that stands within one cell can shift by the size of that cell minus its own size, where a widened cell and a widened box include the leftover space. For example, a normal 1x1 box in a widened cell shifts by the leftover space. A box half a cell wide or long shifts by 25 mm in a normal cell, because the frame has no ridge on half cell lines. A box that crosses a cell line with a groove over the ridge is held in that direction. Where a box fills its cell, 0.35 mm is left between each ridge and the outer edge of the box.
 
 The config does not say where a box stands, so the parts overlap in `assembly.step`.
 
@@ -67,7 +80,7 @@ A 2x1 box in the middle row of a 2x3 box, with rims under two opposite sides onl
 
 When a small box under a corner of a 2x3 box shifts towards the middle of the large box by more than about 0.1 mm, it can lift the large box by one 0.2 mm layer, and by more when it shifts further. This is the worst case for rigid boxes that do not move, and the first print has to show the real behaviour.
 
-The frame leaves a clearance of 0.35 mm between a ridge and the outer edge of a box.
+A widened box rests as usual on a box widened in the same way. For a normal 1x1 box on a widened 1x1 box, compare the leftover space that the lower box covers in X and in Y, where a direction that is not widened counts as 0. The normal box sits lower than usual by about half of the smaller value, so it keeps the usual height on a box widened in one direction. When the two values differ, the normal box can slide in the direction of the larger one, by about half of the difference to either side. When the smaller value is above about 2.4 mm with 1.2 mm walls on the lower box, or about 1.6 mm with 0.8 mm walls, the normal box drops in and does not stay seated.
 
 ## Examples
 
@@ -83,6 +96,8 @@ Check that the boxes drop into the frame freely, stand flat and keep their corne
 Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes of 1 unit under its corners. See whether the 2x3 boxes need more clearance in the frame. If they do, make the ridge of the frame narrower and keep the foot of the box, because the outer edge of a box also sets its height in a stack.
 
 [examples/full_set.toml](examples/full_set.toml) is a fuller set to try the stack. It has a 4x4 frame, 1x1 boxes of 1, 2, 3 and 4 units, and boxes of other sizes: 0.5x1, 1.5x1, 2x1 and 3x2. Compare the heights of the stacks listed in [Stacking](#stacking).
+
+[examples/widened_cells.toml](examples/widened_cells.toml) tries the widened cells. Its frame fills an area of 230 by 215 mm: 4x4 cells, where the right column is 29.5 mm wider and the back row 14.5 mm longer than 50 mm. It has a normal 1x1 box for comparison, a 1x1 box for the right column, a 1x1 box for the back row, and two equal 1x1 boxes for the back right corner that stack. It also has a 0.5x1 box widened in x, which combines half a cell with the leftover space and can shift by 25 mm in X in the right column. Its last box is a 2x1 box of 2 units widened in y with half pitch grooves, which can also stand half a cell off along the back row. Check that the widened boxes drop into their places freely and that the two corner boxes stack.
 
 The exported meshes of the 2x3 boxes of 1 unit have these volumes:
 

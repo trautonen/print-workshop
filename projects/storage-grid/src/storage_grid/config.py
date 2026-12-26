@@ -1,20 +1,24 @@
 """The config of a frame and its boxes."""
 
 from enum import ReprEnum, StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, PositiveFloat, PositiveInt, model_validator
 
 from .parameters import (
     BOX_CELLS_STEP,
+    CELL_SIZE,
+    DEFAULT_AREA_CLEARANCE,
     DEFAULT_FLOOR,
     DEFAULT_WALL_THICKNESS,
+    LEFTOVER_TOLERANCE,
     MIN_BOX_CELLS,
     THICK_WALL_THICKNESS,
     THIN_WALL_THICKNESS,
 )
 
 type BoxCells = Annotated[float, Field(ge=MIN_BOX_CELLS)]
+type WidenedCells = Literal["x", "y", "both"]
 
 
 class Floor(StrEnum):
@@ -32,12 +36,60 @@ class WallThickness(float, ReprEnum):
 
 
 class FrameConfig(BaseModel):
-    """The open frame that only positions the boxes, sized in cells."""
+    """The open frame that only positions the boxes, sized either as an area in mm or as a grid in cells."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
-    size: tuple[PositiveInt, PositiveInt]
+    area: tuple[PositiveFloat, PositiveFloat] | None = None
+    """Width in X and length in Y of the space for the frame, in mm."""
+    grid: tuple[PositiveInt, PositiveInt] | None = None
     """Cells in X and Y."""
+    widened: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
+    """The sides whose outer cells take the leftover space of the area."""
+    clearance: NonNegativeFloat = DEFAULT_AREA_CLEARANCE
+    """How much smaller than the area the frame is, in mm and in total in each direction."""
+
+    @model_validator(mode="after")
+    def check_area_or_grid(self) -> Self:
+        if self.area is not None and self.grid is not None:
+            raise ValueError("area and grid are both set. Remove one of them")
+        if self.area is None and self.grid is None:
+            raise ValueError("neither area nor grid is set. Add area or grid")
+        return self
+
+    @model_validator(mode="after")
+    def check_grid_options(self) -> Self:
+        if self.grid is None:
+            return self
+        # Each entry is an option of an area and why a grid does not use it.
+        options = (
+            ("clearance", "grid already gives the size of the frame"),
+            ("widened", "a grid has no leftover space"),
+        )
+        for option, reason in options:
+            if option in self.model_fields_set:
+                raise ValueError(
+                    f"{option} has no effect because {reason}. Remove {option} or set area instead of grid"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def check_area(self) -> Self:
+        if self.area is None:
+            return self
+        smallest = CELL_SIZE + self.clearance
+        if min(self.area) - self.clearance < CELL_SIZE - LEFTOVER_TOLERANCE:
+            raise ValueError(
+                f"area has no room for one cell and the clearance. Make area at least {smallest:g} mm on each side"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def check_widened_sides(self) -> Self:
+        for first, second in (("left", "right"), ("front", "back")):
+            if first in self.widened and second in self.widened:
+                raise ValueError(f"widened cannot have both {first} and {second}. Remove one of them")
+        return self
 
 
 class BoxConfig(BaseModel):
@@ -47,6 +99,8 @@ class BoxConfig(BaseModel):
 
     size: tuple[BoxCells, BoxCells, PositiveInt]
     """Cells in X, cells in Y, and height in units."""
+    widened: WidenedCells | None = None
+    """The directions in which the box also covers the leftover space of the frame."""
     floor: Floor = Floor(DEFAULT_FLOOR)
     wall: WallThickness = WallThickness(DEFAULT_WALL_THICKNESS)
     half_pitch_grooves: bool = False
@@ -81,15 +135,17 @@ class StorageGridConfig(BaseModel):
     box: tuple[BoxConfig, ...] = ()
 
     @model_validator(mode="after")
-    def check_boxes_fit_frame(self) -> Self:
-        frame_x, frame_y = self.frame.size
+    def check_box_widened(self) -> Self:
+        sides = self.frame.widened
         for number, box in enumerate(self.box, start=1):
-            cells_x, cells_y, _ = box.size
-            fits_as_given = cells_x <= frame_x and cells_y <= frame_y
-            fits_turned = cells_y <= frame_x and cells_x <= frame_y
-            if not (fits_as_given or fits_turned):
+            if box.widened in ("x", "both") and not {"left", "right"} & set(sides):
                 raise ValueError(
-                    f"box {number}: {cells_x:g}x{cells_y:g} cells do not fit the {frame_x}x{frame_y} frame "
-                    "in either orientation. Make the box smaller or the frame larger"
+                    f'box {number}: widened = "{box.widened}" needs left or right in frame.widened. '
+                    "Add left or right to frame.widened, or change widened on the box"
+                )
+            if box.widened in ("y", "both") and not {"front", "back"} & set(sides):
+                raise ValueError(
+                    f'box {number}: widened = "{box.widened}" needs front or back in frame.widened. '
+                    "Add front or back to frame.widened, or change widened on the box"
                 )
         return self

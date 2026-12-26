@@ -1,10 +1,12 @@
 """The measures of a box that the parts of its solid share.
 
-X and Y are measured from the centre of the box's cells. Heights are in Z, from the underside of the feet up.
+X and Y are measured from the centre of the area that the box covers: its cells, plus the leftover space of the frame in
+the directions in which the box is widened. Heights are in Z, from the underside of the feet up.
 """
 
 from dataclasses import dataclass
 
+from .cell import Frame, cell_centres_and_sizes, cell_sizes
 from .config import BoxConfig
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
@@ -33,19 +35,38 @@ class Footprint:
 
 @dataclass(frozen=True)
 class BoxShape:
-    """The measures of a box that follow from its config."""
+    """The measures of a box that follow from its config and, for a widened box, from the frame."""
 
     config: BoxConfig
+    frame: Frame
+
+    @property
+    def extra_width(self) -> float:
+        """The leftover space of the frame that the box covers in X."""
+        return self.frame.extra_width if self.config.widened in ("x", "both") else 0.0
+
+    @property
+    def extra_length(self) -> float:
+        """The leftover space of the frame that the box covers in Y."""
+        return self.frame.extra_length if self.config.widened in ("y", "both") else 0.0
 
     @property
     def cells_width(self) -> float:
-        """The width from cell line to cell line, not between the outside faces of the box."""
-        return self.config.size[0] * CELL_SIZE
+        """The width of the area that the box covers, from outer cell line to outer cell line.
+
+        This is not the width between the outside faces of the box. It includes the leftover space in X when the box is
+        widened in that direction.
+        """
+        return self.config.size[0] * CELL_SIZE + self.extra_width
 
     @property
     def cells_length(self) -> float:
-        """The length from cell line to cell line, not between the outside faces of the box."""
-        return self.config.size[1] * CELL_SIZE
+        """The length of the area that the box covers, from outer cell line to outer cell line.
+
+        This is not the length between the outside faces of the box. It includes the leftover space in Y when the box is
+        widened in that direction.
+        """
+        return self.config.size[1] * CELL_SIZE + self.extra_length
 
     @property
     def feet(self) -> list[Footprint]:
@@ -70,9 +91,19 @@ class BoxShape:
         """
         cells_x, cells_y, _ = self.config.size
         is_half_pitch_requested = self.config.half_pitch_grooves
-        row_x, row_y = (
-            footprint_row(cells, groove_margin_per_side, is_half_pitch_requested=is_half_pitch_requested)
-            for cells in (cells_x, cells_y)
+        row_x = footprint_row(
+            cells_x,
+            groove_margin_per_side,
+            is_half_pitch_requested=is_half_pitch_requested,
+            extra=self.extra_width,
+            is_last_widened=self.frame.is_right_column_widened,
+        )
+        row_y = footprint_row(
+            cells_y,
+            groove_margin_per_side,
+            is_half_pitch_requested=is_half_pitch_requested,
+            extra=self.extra_length,
+            is_last_widened=self.frame.is_back_row_widened,
         )
         return [Footprint(centre_x, centre_y, width, length) for centre_x, width in row_x for centre_y, length in row_y]
 
@@ -93,21 +124,23 @@ class BoxShape:
 
 
 def footprint_row(
-    cells: float, groove_margin_per_side: float, *, is_half_pitch_requested: bool
+    cells: float, groove_margin_per_side: float, *, is_half_pitch_requested: bool, extra: float, is_last_widened: bool
 ) -> list[tuple[float, float]]:
     """For each foot in one direction, the centre of its two lines and the distance between them.
 
-    The outlines of the foot or of its hollow are inset from these lines. A line on an outer cell line of the box stays
-    there. A line on a groove is `groove_margin_per_side` from the middle of the groove, which lies on a cell line or,
-    with half pitch grooves, also on a half cell line. A positive margin puts the line inside the cell or half cell of
-    its foot or hollow, and a negative margin puts it beyond the middle of the groove.
+    The outlines of the foot or of its hollow are inset from these lines. The last foot, or else the first, is longer by
+    `extra`. A line on an outer edge of the box's area stays there. A line on a groove is `groove_margin_per_side` from
+    the middle of the groove, which lies on a cell line of the frame or, with half pitch grooves, also on a half cell
+    line. A positive margin puts the line inside the cell or half cell of its foot or hollow, and a negative margin puts
+    it beyond the middle of the groove.
     """
     pitch = HALF_CELL_SIZE if is_half_pitch_requested or not cells.is_integer() else CELL_SIZE
     count = round(cells * CELL_SIZE / pitch)
+    sizes = cell_sizes(count, extra, is_last_widened=is_last_widened, size=pitch)
     row = []
-    for index in range(count):
-        low = (index - count / 2) * pitch
-        high = low + pitch
+    for index, (centre, size) in enumerate(cell_centres_and_sizes(sizes)):
+        low = centre - size / 2
+        high = centre + size / 2
         if index > 0:
             low += groove_margin_per_side
         if index < count - 1:
