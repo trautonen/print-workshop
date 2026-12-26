@@ -17,7 +17,7 @@ from workshop.git import repository_top, tracked_files
 from workshop.hardware import join_sizes, load_catalogue, load_fits
 from workshop.new_project import create_project
 from workshop.project import Project, find_projects, find_repository, get_project
-from workshop.publish_check import check_repository
+from workshop.publish_check import repository_findings
 from workshop.pull_request import ComparedRun, find_pull_request_number, write_renders_section
 
 if TYPE_CHECKING:
@@ -182,13 +182,13 @@ def check(
     printer: PrinterName = None,
 ) -> None:
     """Check the meshes and screw joints of a project without writing files."""
-    from workshop.build import check_project
+    from workshop.build import project_results
 
     repository = find_repository(Path.cwd())
     results = []
     for project, file in select_runs(repository, name, config_file, check_all):
         typer.echo(f"Checking {describe_run(project, file)}")
-        results += check_project(repository, project, file, printer)
+        results += project_results(repository, project, file, printer)
     report(results)
 
 
@@ -364,7 +364,7 @@ def publish_check(
     root: Annotated[Path, typer.Argument(readable=False, help="A folder in the repository to check.")] = Path(),
 ) -> None:
     """Look for private data in every file git would publish."""
-    findings = check_repository(root)
+    findings = repository_findings(root)
     for finding in findings:
         typer.echo(str(finding))
     if findings:

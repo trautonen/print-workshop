@@ -13,7 +13,7 @@ from workshop.error import WorkshopError
 from workshop.filament import Filament
 from workshop.hardware import Catalogue, load_catalogue
 from workshop.joint import Joint, NutTrap
-from workshop.joint_check import check_joints
+from workshop.joint_check import joint_results
 from workshop.model import Hardware, Model, Part
 
 SIZES = """\
@@ -126,7 +126,7 @@ def model(joint: Joint, lid: Shape = LID, body: Shape = BODY) -> Model:
 
 
 def problems(model: Model) -> str:
-    return "\n".join(map(str, check_joints(model)))
+    return "\n".join(map(str, joint_results(model)))
 
 
 def test_the_cuts_of_a_joint_make_room_for_its_hardware(joint: Joint, wood_joint: Joint, hardware: Catalogue):
@@ -173,7 +173,7 @@ def test_reports_a_screw_that_runs_into_plastic(joint: Joint):
 def test_reports_screws_that_run_into_each_other(joint: Joint, wood_joint: Joint):
     crossing = replace(wood_joint, name="side", at=Location((-10, 0, 7), (0, 90, 0)))
     blocks = [Part("lid", LID), Part("body", BODY)]
-    results = check_joints(Model(blocks, joints=[joint, crossing]))
+    results = joint_results(Model(blocks, joints=[joint, crossing]))
     assert any(result.name == "corner" and "side screw" in result.message for result in results)
 
 
@@ -209,7 +209,7 @@ def test_needs_plastic_around_the_hole(joint: Joint, wall: float, is_enough: boo
 
 def test_needs_plastic_around_the_nut(joint: Joint):
     body = Pos(0, 10 - 4.4, 15) * Box(20, 20, 10)
-    results = check_joints(model(joint, body=body))
+    results = joint_results(model(joint, body=body))
     assert any(re.search(r"\d mm .*nut in body", result.message) for result in results)
 
 

@@ -77,11 +77,11 @@ class PyprojectFile(BaseModel):
     tool: ToolSettings = Field(default_factory=ToolSettings)
 
 
-def check_repository(root: Path) -> list[Finding]:
+def repository_findings(root: Path) -> list[Finding]:
     """The findings in every tracked file of the repository that contains `root`."""
     top = repository_top(root)
     allowed_emails = read_allowed_emails(top)
-    return [finding for name in tracked_files(top) for finding in check_tracked_file(top, name, allowed_emails)]
+    return [finding for name in tracked_files(top) for finding in tracked_file_findings(top, name, allowed_emails)]
 
 
 def read_allowed_emails(top: Path) -> frozenset[str]:
@@ -91,7 +91,7 @@ def read_allowed_emails(top: Path) -> frozenset[str]:
     return frozenset(pyproject.tool.workshop.publish_check.allowed_emails)
 
 
-def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+def tracked_file_findings(top: Path, name: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
     if name.startswith("private/"):
         yield Finding(
             name,
@@ -101,7 +101,7 @@ def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> 
         )
     path = top / name
     if path.is_symlink():
-        yield from check_text(name, str(path.readlink()), allowed_emails)
+        yield from text_findings(name, str(path.readlink()), allowed_emails)
         return
     if not path.is_file():
         return
@@ -109,12 +109,12 @@ def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> 
         yield Finding(name, None, Rule.FILE_SIZE, "the file is larger than 5 MB. Attach it to a release instead")
     content = path.read_bytes()
     if name.lower().endswith(".3mf"):
-        yield from check_3mf(name, content, allowed_emails)
+        yield from findings_in_3mf(name, content, allowed_emails)
     else:
-        yield from check_content(name, content, allowed_emails)
+        yield from content_findings(name, content, allowed_emails)
 
 
-def check_content(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+def content_findings(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
     """The findings in one file, or in one entry of a 3MF file."""
     suffix = PurePosixPath(name).suffix.lower()
     if suffix == ".gcode":
@@ -124,16 +124,16 @@ def check_content(name: str, content: bytes, allowed_emails: frozenset[str]) -> 
     if suffix in UNREADABLE_PHOTO_SUFFIXES:
         yield Finding(name, None, Rule.UNREADABLE_PHOTO, "its location data cannot be checked. Convert it to JPEG")
     elif suffix in READABLE_PHOTO_SUFFIXES:
-        yield from check_photo(name, content)
+        yield from photo_findings(name, content)
     else:
         try:
             text = content.decode()
         except UnicodeDecodeError:
             return
-        yield from check_text(name, text, allowed_emails)
+        yield from text_findings(name, text, allowed_emails)
 
 
-def check_text(name: str, text: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+def text_findings(name: str, text: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
     for number, line in enumerate(text.splitlines(), start=1):
         if HOME_PATH.search(line):
             yield Finding(
@@ -155,7 +155,7 @@ def is_allowed_email(email: str, allowed_emails: frozenset[str]) -> bool:
     return email in allowed_emails or email.startswith("git@") or email.endswith(ALLOWED_EMAIL_DOMAINS)
 
 
-def check_photo(name: str, content: bytes) -> Iterator[Finding]:
+def photo_findings(name: str, content: bytes) -> Iterator[Finding]:
     try:
         with Image.open(io.BytesIO(content)) as image:
             location = image.getexif().get_ifd(ExifTags.IFD.GPSInfo)
@@ -173,7 +173,7 @@ def check_photo(name: str, content: bytes) -> Iterator[Finding]:
         )
 
 
-def check_3mf(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+def findings_in_3mf(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
     if name.lower().endswith(".gcode.3mf"):
         yield Finding(
             name, None, Rule.GCODE, "sliced G-code does not belong in the repository. Remove it with git rm --cached"
@@ -191,7 +191,7 @@ def check_3mf(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iter
         return
     for entry_name, entry_content in entries.items():
         entry_path = f"{name}!{entry_name}"
-        yield from check_content(entry_path, entry_content, allowed_emails)
+        yield from content_findings(entry_path, entry_content, allowed_emails)
         if FILLED_AUTHOR_FIELD.search(entry_content.decode(errors="ignore")):
             yield Finding(
                 entry_path,

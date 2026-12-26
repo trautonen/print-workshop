@@ -11,7 +11,7 @@ from PIL import ExifTags, Image
 from typer.testing import CliRunner
 
 from workshop.cli import app
-from workshop.publish_check import Rule, check_repository
+from workshop.publish_check import Rule, repository_findings
 
 HOME_PATH = "/".join(["", "Users", "someone", "file.txt"])
 EMAIL = "@".join(["someone", "private-mail.fi"])
@@ -41,7 +41,7 @@ def add(root: Path) -> AddFile:
 
 
 def rules(root: Path) -> set[tuple[str, Rule]]:
-    return {(finding.path, finding.rule) for finding in check_repository(root)}
+    return {(finding.path, finding.rule) for finding in repository_findings(root)}
 
 
 def photo(*, with_location: bool) -> bytes:
@@ -65,20 +65,20 @@ def project_3mf(entries: dict[str, str | bytes]) -> bytes:
 
 def test_clean_repository_has_no_findings(root: Path, add: AddFile):
     add("README.md", "git@github.com:owner/name.git\nname@users.noreply.github.com\nsomeone@example.com\n")
-    assert check_repository(root) == []
+    assert repository_findings(root) == []
 
 
 @pytest.mark.parametrize("text", [HOME_PATH, HOME_PATH.replace("Users", "home"), "C:" + HOME_PATH.replace("/", "\\")])
 def test_home_path_is_reported_with_its_line(root: Path, add: AddFile, text: str):
     add("notes.txt", "first\n" + text)
-    [finding] = check_repository(root)
+    [finding] = repository_findings(root)
     assert (finding.path, finding.rule, finding.line) == ("notes.txt", Rule.HOME_PATH, 2)
 
 
 @pytest.mark.parametrize("name", ["runner", "<name>", "$USER", "|pattern"])
 def test_ci_runner_and_placeholder_homes_are_allowed(root: Path, add: AddFile, name: str):
     add("notes.txt", HOME_PATH.replace("someone", name))
-    assert check_repository(root) == []
+    assert repository_findings(root) == []
 
 
 def test_email_is_reported(root: Path, add: AddFile):
@@ -95,12 +95,12 @@ def test_email_listed_in_pyproject_is_allowed(root: Path, add: AddFile):
         f'[tool.workshop.publish-check]\nallowed_emails = ["{EMAIL}"]\n',
     )
     add("FONT-LICENSE.txt", EMAIL)
-    assert check_repository(root) == []
+    assert repository_findings(root) == []
 
 
 def test_private_value_is_never_in_a_finding(root: Path, add: AddFile):
     add("notes.txt", f"{EMAIL}\n{HOME_PATH}\n")
-    findings = check_repository(root)
+    findings = repository_findings(root)
     assert len(findings) == 2
     assert not any("someone" in str(finding) or "private-mail" in str(finding) for finding in findings)
 
@@ -117,7 +117,7 @@ def test_photo_with_location_in_xmp_is_reported(root: Path, add: AddFile):
 
 def test_photo_without_location_passes(root: Path, add: AddFile):
     add("photo.jpg", photo(with_location=False))
-    assert check_repository(root) == []
+    assert repository_findings(root) == []
 
 
 def test_photo_that_cannot_be_checked_is_reported(root: Path, add: AddFile):
@@ -133,7 +133,7 @@ def test_3mf_with_author_field_is_reported(root: Path, add: AddFile):
 def test_3mf_with_empty_author_fields_passes(root: Path, add: AddFile):
     model = '<model><metadata name="Designer"></metadata><metadata name="DesignerUserId"/></model>'
     add("part.3mf", project_3mf({MODEL_ENTRY: model}))
-    assert check_repository(root) == []
+    assert repository_findings(root) == []
 
 
 def test_3mf_with_gcode_is_reported(root: Path, add: AddFile):
@@ -167,7 +167,7 @@ def test_ignored_private_folder_is_not_scanned(root: Path, add: AddFile):
     add(".gitignore", "/private/\n")
     (root / "private").mkdir()
     (root / "private" / "notes.txt").write_text(HOME_PATH)
-    assert check_repository(root) == []
+    assert repository_findings(root) == []
 
 
 def test_force_added_private_file_is_reported(root: Path, add: AddFile):
@@ -185,7 +185,7 @@ def test_symlink_to_home_folder_is_reported(root: Path):
 def test_file_deleted_from_the_working_tree_is_skipped(root: Path, add: AddFile):
     add("notes.txt", HOME_PATH)
     (root / "notes.txt").unlink()
-    assert check_repository(root) == []
+    assert repository_findings(root) == []
 
 
 def test_subfolder_checks_the_whole_repository(root: Path, add: AddFile):

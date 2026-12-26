@@ -47,6 +47,8 @@ Contents follow this order:
 6. Helpers below their first caller.
 7. Lookup tables of functions.
 
+A function named `check_*` stops with an error when it finds something wrong, and it does not return what it found. A Pydantic validator that raises is such a function, and it returns the value it validated. A function that returns the problems or results of a check has a noun name, such as `nut_problems`. The `check_*` functions that item 5 places before `build_*` are the ones that stop with an error.
+
 A 3D result is typed `Shape`, imported from `build123d.topology`. A 2D outline is typed `Sketch`. Adding sketches gives a result typed `Compound | Wire`, and cutting sketches gives a result typed `Compound`. The return type of `offset` is `Curve | Sketch | Part | Compound`. None of these operations has a return type of just `Sketch`. Before returning or extruding such a result, rebuild it from its faces with `Sketch(outline.faces())`, as Gridfinity's `profile.as_sketch` does. This needs no cast. `Part` always means `workshop.model.Part`. Do not import build123d's `Part`, including under another name such as `Part as Solid`.
 
 ## What `build` returns

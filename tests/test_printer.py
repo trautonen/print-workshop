@@ -4,7 +4,7 @@ import pytest
 from build123d import Box
 from typer.testing import CliRunner
 
-from workshop.check import Level, check_part
+from workshop.check import Level, part_results
 from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.mesh import mesh_part
@@ -43,13 +43,13 @@ def run(*arguments: str):
 def test_a_part_is_compared_with_every_nozzle(repository: Path, size: tuple[float, float, float], level: Level | None):
     printer = load_printer(repository, "test")
 
-    results = check_part(mesh_part(Part("block", Box(*size))), printer)
+    results = part_results(mesh_part(Part("block", Box(*size))), printer)
 
     assert [result.level for result in results] == ([] if level is None else [level])
 
 
 def test_a_warning_names_the_nozzle_that_fits(repository: Path):
-    [result] = check_part(mesh_part(Part("block", Box(190, 100, 100))), load_printer(repository, "test"))
+    [result] = part_results(mesh_part(Part("block", Box(190, 100, 100))), load_printer(repository, "test"))
 
     assert "left" in result.message
     assert "right" not in result.message

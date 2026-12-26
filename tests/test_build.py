@@ -10,7 +10,7 @@ from conftest import PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, write_wide_print
 from typer.testing import CliRunner
 
 import workshop.build
-from workshop.check import CheckResult, Level, check_part
+from workshop.check import CheckResult, Level, part_results
 from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
@@ -43,7 +43,7 @@ def model_file(path: Path) -> ElementTree.Element:
 
 
 def problems(part: Part) -> list[CheckResult]:
-    return [result for result in check_part(mesh_part(part), PRINTER) if result.level == Level.PROBLEM]
+    return [result for result in part_results(mesh_part(part), PRINTER) if result.level == Level.PROBLEM]
 
 
 def test_build_writes_step_stl_and_3mf(repository: Path, add_demo: AddDemo):
@@ -154,7 +154,7 @@ def test_check_reports_an_open_mesh():
     mesh = mesh_part(Part("block", Box(20, 10, 5)))
     opened = trimesh.Trimesh(mesh.body.vertices, mesh.body.faces[1:])
 
-    results = check_part(PartMesh(mesh.part, opened, {}, mesh.painted[1:]), PRINTER)
+    results = part_results(PartMesh(mesh.part, opened, {}, mesh.painted[1:]), PRINTER)
 
     assert [result.level for result in results] == [Level.PROBLEM]
 
@@ -251,7 +251,7 @@ def test_check_rejects_neither_or_both_of_a_name_and_all_and_checks_nothing(
 ):
     add_demo(BLOCK)
     checked = []
-    monkeypatch.setattr(workshop.build, "check_project", lambda *arguments: checked.append(arguments))
+    monkeypatch.setattr(workshop.build, "project_results", lambda *arguments: checked.append(arguments))
 
     result = run("check", *arguments)
 
@@ -265,7 +265,7 @@ def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo, m
     (folder / "examples").mkdir()
     (folder / "examples/fits.toml").write_text("width = 30\n")
     checked = []
-    monkeypatch.setattr(workshop.build, "check_project", lambda *arguments: checked.append(arguments))
+    monkeypatch.setattr(workshop.build, "project_results", lambda *arguments: checked.append(arguments))
 
     result = run("check", "--all", "--config", str(folder / "examples/fits.toml"))
 

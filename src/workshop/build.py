@@ -8,10 +8,10 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from workshop.check import CheckResult, check_part
+from workshop.check import CheckResult, part_results
 from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
-from workshop.joint_check import check_joints
+from workshop.joint_check import joint_results
 from workshop.mesh import mesh_part
 from workshop.model import Model
 from workshop.printer import Printer, printer_for
@@ -108,19 +108,19 @@ def build_project(
     for part in model.parts:
         mesh = mesh_part(part)
         files += write_part(mesh, folder)
-        results += check_part(mesh, printer)
-    results += check_joints(model)
+        results += part_results(mesh, printer)
+    results += joint_results(model)
     return [*files, write_assembly(model, folder)], results
 
 
-def check_project(
+def project_results(
     repository: Path, project: Project, config_file: Path | None, printer_name: str | None = None
 ) -> list[CheckResult]:
     """The results of checking a model built in memory, so that they never depend on old files."""
     printer = printer_for(repository, project.folder, printer_name)
     model = build_model(project, config_file, printer)
-    results = [result for part in model.parts for result in check_part(mesh_part(part), printer)]
-    return results + check_joints(model)
+    results = [result for part in model.parts for result in part_results(mesh_part(part), printer)]
+    return results + joint_results(model)
 
 
 def describe_config(project: Project) -> str:

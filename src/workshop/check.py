@@ -28,7 +28,7 @@ class CheckResult:
         return f"{self.kind} {self.name}: {self.level}: {self.message}"
 
 
-def check_part(mesh: PartMesh, printer: Printer) -> list[CheckResult]:
+def part_results(mesh: PartMesh, printer: Printer) -> list[CheckResult]:
     part = mesh.part
     results = []
 
