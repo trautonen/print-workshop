@@ -124,15 +124,18 @@ def install_stand_ins(
     monkeypatch.setattr(process, "subprocess", SimpleNamespace(run=run))
 
 
-def import_render() -> ModuleType:
-    """The render module. Without the render extra, the calling test or module is skipped, but fails in CI.
+def import_render(name: str) -> ModuleType:
+    """The module of this name in workshop.render, after loading every module there.
 
-    Call it before the repository fixture replaces sys.modules with a copy.
+    Without the render extra, the calling test or module is skipped, but fails in CI. Call it before the repository
+    fixture replaces sys.modules with a copy.
     """
-    # CI installs the render extra, so the import below fails there when the extra is missing.
+    # CI installs the render extra, so the imports below fail there when the extra is missing.
     if not os.environ.get("CI"):
         pytest.importorskip("pyvista", reason="needs the render extra: uv sync --extra render")
-    return importlib.import_module("workshop.render")
+    # This module imports all the others.
+    importlib.import_module("workshop.render.run")
+    return importlib.import_module(f"workshop.render.{name}")
 
 
 def write_wide_printer(repository: Path) -> None:

@@ -24,7 +24,8 @@ if TYPE_CHECKING:
     from typer._click.core import Context
 
     from workshop.check import CheckResult
-    from workshop.render import PartPair, RunReport
+    from workshop.render.run import RunReport
+    from workshop.render.scene import PartPair
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
 OptionalProjectName = Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")]
@@ -271,7 +272,9 @@ def render(
         raise WorkshopError("option --pr: it publishes a comparison, and there is none. Add --against <git-ref>")
     requested_number = parse_pull_request_number(pull_request)
 
-    from workshop.render import markdown_table, parse_views, prepare_renderer, render_runs
+    from workshop.render.comparison import markdown_table
+    from workshop.render.drawing import parse_views, prepare_renderer
+    from workshop.render.run import render_runs
 
     view_names = parse_views(views)
     prepare_renderer()
@@ -311,7 +314,7 @@ def parse_pull_request_number(text: str | None) -> int | None:
 
 def compared_run(repository: Path, run_report: "RunReport", heading: str | None, views: Sequence[str]) -> ComparedRun:
     """The run as the Renders section shows it: what differs from the base, with the images that this run wrote."""
-    from workshop.render import Status, markdown_table
+    from workshop.render.comparison import Status, markdown_table
 
     files = {file.name: file.relative_to(repository) for file in run_report.files}
     comparisons = run_report.renders.comparisons

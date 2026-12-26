@@ -35,7 +35,7 @@ def compared_run(*images: str) -> ComparedRun:
 
 @pytest.fixture
 def rendered_projects(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """The names of the projects that the render command renders, with a stand-in for the render module.
+    """The names of the projects that the render command renders, with stand-ins for the modules it imports.
 
     Request it before the repository fixture, which replaces sys.modules with a copy that imports do not read.
     """
@@ -47,13 +47,13 @@ def rendered_projects(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         names.extend(run.project.settings.name for run in runs)
         return []
 
-    stand_in = SimpleNamespace(
-        parse_views=lambda _text: ["iso"],
-        prepare_renderer=lambda: None,
-        markdown_table=lambda _comparisons, _views: TABLE,
-        render_runs=render_runs,
-    )
-    monkeypatch.setitem(sys.modules, "workshop.render", stand_in)
+    stand_ins = {
+        "comparison": SimpleNamespace(markdown_table=lambda _comparisons, _views: TABLE),
+        "drawing": SimpleNamespace(parse_views=lambda _text: ["iso"], prepare_renderer=lambda: None),
+        "run": SimpleNamespace(render_runs=render_runs),
+    }
+    for name, stand_in in stand_ins.items():
+        monkeypatch.setitem(sys.modules, f"workshop.render.{name}", stand_in)
     return names
 
 
@@ -206,8 +206,10 @@ def test_a_comparison_with_more_images_than_gh_attaches_leaves_the_pull_request_
 def test_a_pr_option_without_a_ref_or_with_a_wrong_number_is_refused_before_the_renderer_loads(
     monkeypatch: pytest.MonkeyPatch, arguments: list[str]
 ):
-    # Importing the module raises an ImportError then, which the command does not turn into a message.
-    monkeypatch.setitem(sys.modules, "workshop.render", None)
+    # Importing these modules raises an ImportError then, which the command does not turn into a message. Blocking only
+    # the package would not block a module that is already loaded.
+    for module in ("workshop.render", "workshop.render.comparison", "workshop.render.drawing", "workshop.render.run"):
+        monkeypatch.setitem(sys.modules, module, None)
 
     result = CliRunner().invoke(app, ["render", *arguments])
 
@@ -267,7 +269,7 @@ def test_an_edit_of_the_description_during_the_render_is_kept(add_demo: AddDemo,
         gh.body = gh.body.replace("Text", "Edited text")
         return []
 
-    monkeypatch.setattr(sys.modules["workshop.render"], "render_runs", edit_description)
+    monkeypatch.setattr(sys.modules["workshop.render.run"], "render_runs", edit_description)
 
     result = CliRunner().invoke(app, ["render", "demo", "--against", "main", "--pr"])
 

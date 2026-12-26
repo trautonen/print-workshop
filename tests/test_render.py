@@ -41,12 +41,18 @@ if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
 
-    from workshop.render import RunRenders, Status
+    from workshop.render.comparison import Status
+    from workshop.render.run import RunRenders
 
-render = import_render()
+base_module = import_render("base")
+comparison_module = import_render("comparison")
+drawing_module = import_render("drawing")
+match_module = import_render("match")
+run_module = import_render("run")
+scene_module = import_render("scene")
 
 # CI installs EGL, so a missing one there is an error: the tests run and prepare_renderer stops them with a message.
-NO_EGL_REASON = render.egl_problem()
+NO_EGL_REASON = drawing_module.egl_problem()
 pytestmark = pytest.mark.skipif(NO_EGL_REASON is not None and not os.environ.get("CI"), reason=str(NO_EGL_REASON))
 
 BLOCK = """\
@@ -76,7 +82,7 @@ def load_vtk_modules(tmp_path_factory: pytest.TempPathFactory) -> None:
     """
     folder = tmp_path_factory.mktemp("warm_up") / "model"
     write_model(block_model(5), folder)
-    render.render_run(folder, ["iso"])
+    run_module.render_run(folder, ["iso"])
 
 
 def run(*arguments: str):
@@ -85,7 +91,7 @@ def run(*arguments: str):
 
 def write_model(model: Model, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    render.write_model_steps(model, folder)
+    run_module.write_model_steps(model, folder)
 
 
 def block_model(height: float) -> Model:
@@ -122,9 +128,12 @@ def prose_lines(body: str) -> list[str]:
 
 def comparison_columns(image: bytes) -> "list[NDArray[np.uint8]]":
     """The pixels of each column of a comparison image, below the header row."""
-    pixels = render.decode_png(image)[render.COMPARISON_HEADER_HEIGHT :]
-    cell_width = round(render.IMAGE_SIZE[0] * render.COMPARISON_SCALE)
-    lefts = [render.COMPARISON_VIEW_NAME_WIDTH + index * cell_width for index in range(len(render.COMPARISON_COLUMNS))]
+    pixels = drawing_module.decode_png(image)[comparison_module.COMPARISON_HEADER_HEIGHT :]
+    cell_width = round(drawing_module.IMAGE_SIZE[0] * comparison_module.COMPARISON_SCALE)
+    lefts = [
+        comparison_module.COMPARISON_VIEW_NAME_WIDTH + index * cell_width
+        for index in range(len(comparison_module.COMPARISON_COLUMNS))
+    ]
     return [pixels[:, left : left + cell_width] for left in lefts]
 
 
@@ -249,8 +258,8 @@ def copy_demo_to_base(repository: Path, tmp_path_factory: pytest.TempPathFactory
 
 
 def use_base_folder(monkeypatch: pytest.MonkeyPatch, base: Path) -> None:
-    """Makes `render.base_checkout` yield the base folder."""
-    monkeypatch.setattr(render, "base_checkout", lambda repository, ref: nullcontext(base))
+    """Makes the comparison of render_runs use the base folder instead of a checkout."""
+    monkeypatch.setattr(run_module, "base_checkout", lambda repository, ref: nullcontext(base))
 
 
 @pytest.fixture
@@ -316,7 +325,7 @@ def test_render_without_views_writes_a_different_image_for_each_default_view(rep
 
     assert result.exit_code == 0, result.output
     images = {file.name: file.read_bytes() for file in (repository / "build/demo/renders").glob("block.*.png")}
-    assert images.keys() == {f"block.{view}.png" for view in render.DEFAULT_VIEWS}
+    assert images.keys() == {f"block.{view}.png" for view in drawing_module.DEFAULT_VIEWS}
     assert len(set(images.values())) == len(images)
 
 
@@ -337,7 +346,7 @@ def test_rendering_with_a_printer_name_draws_the_model_for_that_printer(reposito
 def test_a_part_without_sharp_edges_is_rendered(tmp_path: Path):
     write_model(Model(parts=[Part("ring", Torus(10, 3))]), tmp_path / "model")
 
-    renders = render.render_run(tmp_path / "model", ["iso"])
+    renders = run_module.render_run(tmp_path / "model", ["iso"])
 
     assert renders.images.keys() == {"ring.iso.png", "assembly.iso.png"}
 
@@ -345,10 +354,10 @@ def test_a_part_without_sharp_edges_is_rendered(tmp_path: Path):
 def test_a_part_with_sharp_edges_is_rendered_with_edge_lines(tmp_path: Path):
     write_model(Model(parts=[Part("block", Box(20, 10, 5))]), tmp_path / "model")
 
-    renders = render.render_run(tmp_path / "model", ["iso"])
+    renders = run_module.render_run(tmp_path / "model", ["iso"])
 
-    edge_colour = render.pv.Color(render.EDGE_COLOUR).int_rgb
-    assert (render.decode_png(renders.images["block.iso.png"]) == edge_colour).all(axis=2).any()
+    edge_colour = drawing_module.pv.Color(drawing_module.EDGE_COLOUR).int_rgb
+    assert (drawing_module.decode_png(renders.images["block.iso.png"]) == edge_colour).all(axis=2).any()
 
 
 def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged(tmp_path: Path):
@@ -356,12 +365,15 @@ def test_comparison_reports_changed_geometry_and_leaves_the_same_model_unchanged
     write_model(block_model(8), tmp_path / "taller")
     write_model(block_model(5), tmp_path / "same")
 
-    taller = render.render_run(tmp_path / "taller", VIEWS, tmp_path / "base")
-    same = render.render_run(tmp_path / "same", VIEWS, tmp_path / "base")
+    taller = run_module.render_run(tmp_path / "taller", VIEWS, tmp_path / "base")
+    same = run_module.render_run(tmp_path / "same", VIEWS, tmp_path / "base")
 
-    assert statuses(taller) == {"block": render.Status.CHANGED, "assembly": render.Status.CHANGED}
+    assert statuses(taller) == {"block": comparison_module.Status.CHANGED, "assembly": comparison_module.Status.CHANGED}
     assert all(item.image in taller.images for item in taller.comparisons)
-    assert statuses(same) == {"block": render.Status.UNCHANGED, "assembly": render.Status.UNCHANGED}
+    assert statuses(same) == {
+        "block": comparison_module.Status.UNCHANGED,
+        "assembly": comparison_module.Status.UNCHANGED,
+    }
     assert not any(name.endswith(".compare.png") for name in same.images)
 
 
@@ -374,21 +386,22 @@ def test_comparison_of_an_unchanged_model_checks_the_space_of_each_body_once(
     model = Model(parts=[block, other], hardware=[Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))])
     write_model(model, tmp_path / "base")
     write_model(model, tmp_path / "head")
-    body_count = len(render.load_scenes(tmp_path / "head").assembly.bodies)
-    shared_volume = Mock(wraps=render.shared_volume)
-    monkeypatch.setattr(render, "shared_volume", shared_volume)
+    body_count = len(scene_module.load_scenes(tmp_path / "head").assembly.bodies)
+    shared_volume = Mock(wraps=match_module.shared_volume)
+    monkeypatch.setattr(scene_module, "shared_volume", shared_volume)
+    monkeypatch.setattr(match_module, "shared_volume", shared_volume)
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert statuses(renders) == dict.fromkeys(["block", "other", "assembly"], render.Status.UNCHANGED)
+    assert statuses(renders) == dict.fromkeys(["block", "other", "assembly"], comparison_module.Status.UNCHANGED)
     assert shared_volume.call_count == body_count
 
 
 @pytest.mark.parametrize(
     ("inlays", "hardware", "block_status"),
     [
-        ({"label": Pos(0, 0, 2.5) * Box(8, 4, 1)}, [], render.Status.CHANGED),
-        ({}, [Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))], render.Status.UNCHANGED),
+        ({"label": Pos(0, 0, 2.5) * Box(8, 4, 1)}, [], comparison_module.Status.CHANGED),
+        ({}, [Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))], comparison_module.Status.UNCHANGED),
     ],
     ids=["inlay", "hardware"],
 )
@@ -399,9 +412,9 @@ def test_comparison_reports_an_added_body_as_changed_when_the_other_bodies_are_t
     write_model(Model(parts=[Part("block", block)]), tmp_path / "base")
     write_model(Model(parts=[Part("block", block, inlays=inlays)], hardware=hardware), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert statuses(renders) == {"block": block_status, "assembly": render.Status.CHANGED}
+    assert statuses(renders) == {"block": block_status, "assembly": comparison_module.Status.CHANGED}
 
 
 @pytest.mark.parametrize(("base_size", "head_size"), [(10, 12), (12, 10)])
@@ -409,9 +422,9 @@ def test_comparison_reports_a_part_that_is_scaled_evenly_as_changed(tmp_path: Pa
     write_model(Model(parts=[Part("cube", Box(base_size, base_size, base_size))]), tmp_path / "base")
     write_model(Model(parts=[Part("cube", Box(head_size, head_size, head_size))]), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert statuses(renders)["cube"] == render.Status.CHANGED
+    assert statuses(renders)["cube"] == comparison_module.Status.CHANGED
 
 
 def test_comparison_reports_a_plate_whose_holes_move_to_the_other_diagonal_as_changed(tmp_path: Path):
@@ -422,9 +435,9 @@ def test_comparison_reports_a_plate_whose_holes_move_to_the_other_diagonal_as_ch
     write_model(Model(parts=[Part("plate", base)]), tmp_path / "base")
     write_model(Model(parts=[Part("plate", head)]), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert statuses(renders) == dict.fromkeys(["plate", "assembly"], render.Status.CHANGED)
+    assert statuses(renders) == dict.fromkeys(["plate", "assembly"], comparison_module.Status.CHANGED)
 
 
 def test_comparison_reports_a_crown_that_is_turned_by_one_tooth_as_changed(tmp_path: Path):
@@ -438,9 +451,9 @@ def test_comparison_reports_a_crown_that_is_turned_by_one_tooth_as_changed(tmp_p
     write_model(Model(parts=[Part("crown", crown)]), tmp_path / "base")
     write_model(Model(parts=[Part("crown", Rot(0, 0, 45) * crown)]), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert statuses(renders) == dict.fromkeys(["crown", "assembly"], render.Status.CHANGED)
+    assert statuses(renders) == dict.fromkeys(["crown", "assembly"], comparison_module.Status.CHANGED)
     assert all(item.image in renders.images for item in renders.comparisons)
 
 
@@ -454,9 +467,9 @@ def test_comparison_reports_a_small_pocket_that_is_added_or_removed_as_changed(
     write_model(Model(parts=[Part("block", block)]), tmp_path / plain_side)
     write_model(Model(parts=[Part("block", block - pocket)]), tmp_path / pocket_side)
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert statuses(renders) == dict.fromkeys(["block", "assembly"], render.Status.CHANGED)
+    assert statuses(renders) == dict.fromkeys(["block", "assembly"], comparison_module.Status.CHANGED)
 
 
 def test_the_assembly_is_changed_when_a_part_becomes_hardware_with_the_same_geometry(tmp_path: Path):
@@ -465,12 +478,12 @@ def test_the_assembly_is_changed_when_a_part_becomes_hardware_with_the_same_geom
     write_model(Model(parts=[block, Part("pin", pin)]), tmp_path / "base")
     write_model(Model(parts=[block], hardware=[Hardware("pin", pin)]), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
     assert statuses(renders) == {
-        "a": render.Status.UNCHANGED,
-        "pin": render.Status.REMOVED,
-        "assembly": render.Status.CHANGED,
+        "a": comparison_module.Status.UNCHANGED,
+        "pin": comparison_module.Status.REMOVED,
+        "assembly": comparison_module.Status.CHANGED,
     }
     assert "assembly.compare.png" in renders.images
 
@@ -480,10 +493,10 @@ def test_assemblies_with_the_same_parts_in_another_order_have_equal_bodies(tmp_p
     write_model(Model(parts=parts), tmp_path / "base")
     write_model(Model(parts=parts[::-1]), tmp_path / "head")
 
-    base = render.load_scenes(tmp_path / "base").assembly
-    head = render.load_scenes(tmp_path / "head").assembly
+    base = scene_module.load_scenes(tmp_path / "base").assembly
+    head = scene_module.load_scenes(tmp_path / "head").assembly
 
-    assert render.have_equal_bodies(base, head, render.fill_same_space)
+    assert match_module.have_equal_bodies(base.bodies, head.bodies, match_module.fill_same_space)
 
 
 def test_reordering_the_parts_leaves_every_status_unchanged(tmp_path: Path):
@@ -493,9 +506,9 @@ def test_reordering_the_parts_leaves_every_status_unchanged(tmp_path: Path):
     write_model(Model(parts=[plate, post]), tmp_path / "base")
     write_model(Model(parts=[post, plate]), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert statuses(renders) == dict.fromkeys(["plate", "post", "assembly"], render.Status.UNCHANGED)
+    assert statuses(renders) == dict.fromkeys(["plate", "post", "assembly"], comparison_module.Status.UNCHANGED)
 
 
 def test_the_assembly_is_changed_when_one_of_two_pieces_of_hardware_at_one_place_moves_away(tmp_path: Path):
@@ -505,9 +518,9 @@ def test_the_assembly_is_changed_when_one_of_two_pieces_of_hardware_at_one_place
     write_model(Model(parts=[block], hardware=[Hardware("pin", pin), Hardware("pin", pin)]), tmp_path / "base")
     write_model(Model(parts=[block], hardware=[Hardware("pin", pin), Hardware("pin", moved_pin)]), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert statuses(renders)["assembly"] == render.Status.CHANGED
+    assert statuses(renders)["assembly"] == comparison_module.Status.CHANGED
 
 
 def test_a_change_that_no_rendered_view_shows_is_reported_as_unchanged(tmp_path: Path):
@@ -516,9 +529,9 @@ def test_a_change_that_no_rendered_view_shows_is_reported_as_unchanged(tmp_path:
     write_model(Model(parts=[Part("block", block)]), tmp_path / "base")
     write_model(Model(parts=[Part("block", block - pocket)]), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", ["top"], tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", ["top"], tmp_path / "base")
 
-    assert statuses(renders) == dict.fromkeys(["block", "assembly"], render.Status.UNCHANGED)
+    assert statuses(renders) == dict.fromkeys(["block", "assembly"], comparison_module.Status.UNCHANGED)
     assert not any(name.endswith(".compare.png") for name in renders.images)
 
 
@@ -527,7 +540,7 @@ def test_a_comparison_image_replaces_no_render_when_parts_are_named_compare_and_
     write_model(Model(parts=[compare, Part("iso", Pos(20, 0, 0) * Box(10, 10, 10))]), tmp_path / "base")
     write_model(Model(parts=[compare, Part("iso", Pos(20, 0, 0) * Box(10, 10, 15))]), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", ["iso"], tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", ["iso"], tmp_path / "base")
 
     assert {"compare.iso.png", "iso.iso.png", "iso.compare.png"} <= renders.images.keys()
 
@@ -536,10 +549,10 @@ def test_the_comparison_image_marks_changed_pixels_only_in_its_third_column(tmp_
     write_model(block_model(5), tmp_path / "base")
     write_model(block_model(8), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", ["front"], tmp_path / "base")
 
     columns = comparison_columns(renders.images["block.compare.png"])
-    has_marks = [bool((column == render.COMPARISON_MARK_COLOUR).all(axis=2).any()) for column in columns]
+    has_marks = [bool((column == comparison_module.COMPARISON_MARK_COLOUR).all(axis=2).any()) for column in columns]
     assert has_marks == [False, False, True]
 
 
@@ -547,11 +560,11 @@ def test_the_comparison_image_shows_the_base_before_the_head(tmp_path: Path):
     write_model(block_model(5), tmp_path / "base")
     write_model(block_model(8), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", ["front"], tmp_path / "base")
 
     # Both sides share one frame, so the taller block covers more pixels.
     base, head, _changed = comparison_columns(renders.images["block.compare.png"])
-    background = render.pv.Color(render.BACKGROUND_COLOUR).int_rgb
+    background = drawing_module.pv.Color(drawing_module.BACKGROUND_COLOUR).int_rgb
     assert 0 < (base != background).any(axis=2).sum() < (head != background).any(axis=2).sum()
 
 
@@ -559,10 +572,10 @@ def test_the_comparison_image_shows_the_whole_base_when_the_part_got_shorter(tmp
     write_model(block_model(18), tmp_path / "base")
     write_model(block_model(5), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", ["front"], tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", ["front"], tmp_path / "base")
 
     base, _head, _changed = comparison_columns(renders.images["block.compare.png"])
-    background = render.pv.Color(render.BACKGROUND_COLOUR).int_rgb
+    background = drawing_module.pv.Color(drawing_module.BACKGROUND_COLOUR).int_rgb
     assert (base != background).any()
     assert (base[[0, -1]] == background).all()
 
@@ -572,7 +585,7 @@ def test_the_assembly_shows_a_part_and_its_two_inlays_in_their_own_colours_and_t
     block = Part("block", Box(20, 10, 5), inlays=inlays)
     write_model(Model(parts=[block], hardware=[Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))]), tmp_path / "model")
 
-    scenes = render.load_scenes(tmp_path / "model")
+    scenes = scene_module.load_scenes(tmp_path / "model")
 
     part_colours = [body.colour for body in scenes.parts["block"].bodies]
     *assembly_part_colours, screw_colour = [body.colour for body in scenes.assembly.bodies]
@@ -587,7 +600,7 @@ def test_the_assembly_shows_bodies_made_from_one_shape_object_in_their_own_colou
     second = Part("second", Pos(20, 0, 0) * box)
     write_model(Model(parts=[first, second], hardware=[Hardware("card", Pos(40, 0, 0) * box)]), tmp_path / "model")
 
-    scenes = render.load_scenes(tmp_path / "model")
+    scenes = scene_module.load_scenes(tmp_path / "model")
 
     part_colours = [body.colour for name in ("first", "second") for body in scenes.parts[name].bodies]
     *assembly_part_colours, card_colour = [body.colour for body in scenes.assembly.bodies]
@@ -602,11 +615,11 @@ def test_the_assembly_shows_interlocking_parts_with_the_same_bounds_in_their_own
     left = Part("left", Rot(0, 0, 180) * wedge)
     write_model(Model(parts=[right, left]), tmp_path / "model")
 
-    scenes = render.load_scenes(tmp_path / "model")
+    scenes = scene_module.load_scenes(tmp_path / "model")
 
     part_colours = [body.colour for name in ("right", "left") for body in scenes.parts[name].bodies]
     assert [body.colour for body in scenes.assembly.bodies] == part_colours
-    assert render.HARDWARE_COLOUR not in part_colours
+    assert scene_module.HARDWARE_COLOUR not in part_colours
     assert scenes.overlaps() == []
 
 
@@ -614,7 +627,7 @@ def test_the_assembly_recognises_parts_that_differ_only_in_the_space_they_fill(t
     # The part without an inlay is first in the order of the file names, and second in the assembly.
     write_model(Model(parts=interlocking_parts()), tmp_path / "model")
 
-    scenes = render.load_scenes(tmp_path / "model")
+    scenes = scene_module.load_scenes(tmp_path / "model")
 
     part_bodies = [body for name in ("upright", "sideways") for body in scenes.parts[name].bodies]
     assert [body.colour for body in scenes.assembly.bodies] == [body.colour for body in part_bodies]
@@ -632,12 +645,12 @@ def test_an_unchanged_model_is_unchanged_when_bodies_that_share_a_shape_have_one
         patch.setattr(export, "labelled", label_shallow_copy)
         write_model(model, tmp_path / "base")
     write_model(model, tmp_path / "head")
-    base_labels = [shape.label for shape in render.import_children(tmp_path / "base/assembly.step")]
+    base_labels = [shape.label for shape in scene_module.import_children(tmp_path / "base/assembly.step")]
     assert base_labels == ["plain", "label", "plain"]
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
-    assert statuses(renders) == dict.fromkeys(["labelled", "plain", "assembly"], render.Status.UNCHANGED)
+    assert statuses(renders) == dict.fromkeys(["labelled", "plain", "assembly"], comparison_module.Status.UNCHANGED)
 
 
 @pytest.mark.parametrize("is_hardware", [False, True], ids=["two parts", "part and hardware"])
@@ -658,11 +671,11 @@ def test_rotated_curved_bodies_that_share_a_shape_in_the_base_are_changed_only_w
     write_model(curved_model(20), tmp_path / "same")
     write_model(curved_model(21), tmp_path / "turned")
 
-    same = render.render_run(tmp_path / "same", VIEWS, tmp_path / "base")
-    turned = render.render_run(tmp_path / "turned", VIEWS, tmp_path / "base")
+    same = run_module.render_run(tmp_path / "same", VIEWS, tmp_path / "base")
+    turned = run_module.render_run(tmp_path / "turned", VIEWS, tmp_path / "base")
 
-    assert set(statuses(same).values()) == {render.Status.UNCHANGED}
-    assert statuses(turned)["assembly"] == render.Status.CHANGED
+    assert set(statuses(same).values()) == {comparison_module.Status.UNCHANGED}
+    assert statuses(turned)["assembly"] == comparison_module.Status.CHANGED
 
 
 def test_the_assembly_shows_hardware_named_like_a_part_in_the_colour_of_hardware(tmp_path: Path):
@@ -670,7 +683,7 @@ def test_the_assembly_shows_hardware_named_like_a_part_in_the_colour_of_hardware
     hardware = [Hardware("hinge", Pos(20, 0, 0) * Box(5, 5, 5)), Hardware("screw", Pos(40, 0, 0) * Cylinder(1, 8))]
     write_model(Model(parts=[hinge], hardware=hardware), tmp_path / "model")
 
-    scenes = render.load_scenes(tmp_path / "model")
+    scenes = scene_module.load_scenes(tmp_path / "model")
 
     part_colours = [body.colour for body in scenes.parts["hinge"].bodies]
     *assembly_part_colours, hinge_colour, screw_colour = [body.colour for body in scenes.assembly.bodies]
@@ -739,7 +752,7 @@ def test_the_comparison_table_names_the_views_that_its_statuses_cover(
     result = run("render", "demo", "--views", "top", "--against", "main")
 
     assert result.exit_code == 0, result.output
-    assert set(re.findall(r"\w+", result.stdout)) & render.VIEWS.keys() == {"top"}
+    assert set(re.findall(r"\w+", result.stdout)) & drawing_module.VIEWS.keys() == {"top"}
 
 
 def test_each_comparison_table_of_several_runs_has_a_heading_that_names_its_example(
@@ -755,9 +768,9 @@ def test_each_comparison_table_of_several_runs_has_a_heading_that_names_its_exam
     assert result.exit_code == 0, result.output
     large, small = re.split(r"^#+ ", result.stdout, flags=re.MULTILINE)[1:]
     assert "large" in large.splitlines()[0]
-    assert table_statuses(large)["block"] == render.Status.CHANGED
+    assert table_statuses(large)["block"] == comparison_module.Status.CHANGED
     assert "small" in small.splitlines()[0]
-    assert table_statuses(small)["block"] == render.Status.UNCHANGED
+    assert table_statuses(small)["block"] == comparison_module.Status.UNCHANGED
 
 
 def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and_attaches_their_images(
@@ -809,7 +822,11 @@ def test_the_renders_section_of_an_unchanged_run_has_only_the_count_of_unchanged
 @pytest.mark.parametrize(
     ("base_model", "differing", "unchanged_count"),
     [
-        (named_blocks("first", "second", "third", "fourth", distance=2), {"fourth": render.Status.REMOVED}, 3),
+        (
+            named_blocks("first", "second", "third", "fourth", distance=2),
+            {"fourth": comparison_module.Status.REMOVED},
+            3,
+        ),
         (
             Model(
                 parts=[
@@ -817,7 +834,7 @@ def test_the_renders_section_of_an_unchanged_run_has_only_the_count_of_unchanged
                     Part("third", Pos(4, 0, 0) * Box(10, 10, 12)),
                 ]
             ),
-            {"third": render.Status.CHANGED},
+            {"third": comparison_module.Status.CHANGED},
             2,
         ),
     ],
@@ -838,7 +855,7 @@ def test_the_renders_section_lists_only_the_parts_that_differ_and_counts_the_res
     assert gh.attached == [
         f"build/demo/renders/{part}.compare.png"
         for part, status in differing.items()
-        if status != render.Status.REMOVED
+        if status != comparison_module.Status.REMOVED
     ]
 
 
@@ -860,13 +877,13 @@ def test_the_head_assembly_is_rendered_when_only_the_base_parts_share_volume(tmp
     write_model(named_blocks("first", "second", distance=5), tmp_path / "base")
     write_model(named_blocks("first", "second", distance=20), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
     assert renders.overlaps == []
     assert renders.base_overlaps == [("first", "second")]
     assert {"assembly.iso.png", "assembly.top.png"} <= renders.images.keys()
     assembly = next(item for item in renders.comparisons if item.part == "assembly")
-    assert assembly.status == render.Status.ADDED
+    assert assembly.status == comparison_module.Status.ADDED
     assert assembly.image in renders.images
 
 
@@ -875,7 +892,7 @@ def test_the_assembly_is_rendered_when_a_part_sits_inside_the_cavity_of_another(
     parts = [Part("body", Box(20, 20, 20) - cavity), Part("insert", Box(10, 10, 10))]
     write_model(Model(parts=parts), tmp_path / "model")
 
-    renders = render.render_run(tmp_path / "model", ["iso"])
+    renders = run_module.render_run(tmp_path / "model", ["iso"])
 
     assert renders.overlaps == []
     assert "assembly.iso.png" in renders.images
@@ -886,7 +903,7 @@ def test_the_assembly_is_not_rendered_when_only_an_inlay_of_a_part_shares_volume
     second = Part("second", Pos(11, 0, 0) * Box(10, 10, 10))
     write_model(Model(parts=[first, second]), tmp_path / "model")
 
-    renders = render.render_run(tmp_path / "model", ["iso"])
+    renders = run_module.render_run(tmp_path / "model", ["iso"])
 
     assert renders.overlaps == [("first", "second")]
     assert renders.images.keys() == {"first.iso.png", "second.iso.png"}
@@ -896,7 +913,7 @@ def test_the_base_assembly_is_not_compared_when_only_the_head_parts_share_volume
     write_model(named_blocks("first", "second", distance=20), tmp_path / "base")
     write_model(named_blocks("first", "second", distance=5), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
     assert statuses(renders).keys() == {"first", "second"}
 
@@ -905,13 +922,13 @@ def test_comparison_reports_parts_that_only_one_side_has(tmp_path: Path):
     write_model(named_blocks("kept", "gone"), tmp_path / "base")
     write_model(named_blocks("kept", "new"), tmp_path / "head")
 
-    renders = render.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
+    renders = run_module.render_run(tmp_path / "head", VIEWS, tmp_path / "base")
 
     by_part = {item.part: item for item in renders.comparisons}
-    assert by_part["kept"].status == render.Status.UNCHANGED
-    assert by_part["new"].status == render.Status.ADDED
+    assert by_part["kept"].status == comparison_module.Status.UNCHANGED
+    assert by_part["new"].status == comparison_module.Status.ADDED
     assert by_part["new"].image in renders.images
-    assert by_part["gone"].status == render.Status.REMOVED
+    assert by_part["gone"].status == comparison_module.Status.REMOVED
     assert by_part["gone"].image is None
 
 
@@ -933,7 +950,7 @@ def test_base_checkout_holds_the_ref_and_is_removed_with_its_untracked_files(rep
     (repository / "tracked.txt").write_text("head")
     git(repository, "commit", "--quiet", "--all", "--message", "head")
 
-    with render.base_checkout(repository, "base") as folder:
+    with base_module.base_checkout(repository, "base") as folder:
         assert (folder / "tracked.txt").read_text() == "base"
         (folder / "build").mkdir()
         (folder / "build/assembly.step").write_text("")
@@ -947,7 +964,7 @@ def test_base_checkout_holds_the_ref_and_is_removed_with_its_untracked_files(rep
 def test_base_checkout_is_removed_when_the_comparison_fails(repository: Path):
     commit_repository(repository)
 
-    with pytest.raises(WorkshopError, match="the build failed"), render.base_checkout(repository, "HEAD"):
+    with pytest.raises(WorkshopError, match="the build failed"), base_module.base_checkout(repository, "HEAD"):
         raise WorkshopError("the build failed")
 
     assert worktrees(repository) == [str(repository.resolve())]
@@ -956,7 +973,10 @@ def test_base_checkout_is_removed_when_the_comparison_fails(repository: Path):
 def test_a_failed_removal_of_the_base_checkout_keeps_the_error_of_the_comparison(repository: Path):
     commit_repository(repository)
 
-    with pytest.raises(WorkshopError, match="the build failed"), render.base_checkout(repository, "HEAD") as folder:
+    with (
+        pytest.raises(WorkshopError, match="the build failed"),
+        base_module.base_checkout(repository, "HEAD") as folder,
+    ):
         # git refuses to remove a locked worktree with one --force.
         git(repository, "worktree", "lock", str(folder))
         raise WorkshopError("the build failed")
@@ -968,7 +988,7 @@ def test_base_checkout_keeps_the_record_of_a_worktree_whose_folder_is_moved_away
     git(root, "worktree", "add", "--quiet", "--detach", str(root / "other"))
     (root / "other").rename(root / "moved")
 
-    with render.base_checkout(root, "HEAD"):
+    with base_module.base_checkout(root, "HEAD"):
         pass
 
     assert str(root / "other") in worktrees(root)
@@ -1001,7 +1021,7 @@ def test_a_comparison_in_a_folder_without_git_fails_without_blaming_the_ref(repo
 def test_a_missing_git_is_reported(repository: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("PATH", str(repository))
 
-    with pytest.raises(WorkshopError), render.base_checkout(repository, "main"):
+    with pytest.raises(WorkshopError), base_module.base_checkout(repository, "main"):
         pass
 
 
@@ -1011,7 +1031,7 @@ def test_a_missing_uv_is_reported(demo_with_base: tuple[Path, Project, Path], mo
     monkeypatch.setenv("PATH", str(root))
 
     with pytest.raises(WorkshopError):
-        list(render.render_runs(root, [Run(project)], ["iso"], "main"))
+        list(run_module.render_runs(root, [Run(project)], ["iso"], "main"))
 
 
 def test_a_project_that_the_base_does_not_have_is_reported_as_added(
@@ -1024,7 +1044,7 @@ def test_a_project_that_the_base_does_not_have_is_reported_as_added(
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
-    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], comparison_module.Status.ADDED)
     renders = {file.name for file in (repository / "build/demo/renders").iterdir()}
     assert {"block.compare.png", "assembly.compare.png"} <= renders
     [notice] = notices(result.stderr)
@@ -1044,7 +1064,7 @@ def test_a_project_with_another_name_in_the_base_is_reported_as_added_with_a_not
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
-    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], comparison_module.Status.ADDED)
     [notice] = notices(result.stderr)
     assert "earlier-demo" in notice
     assert recorder.commands == []
@@ -1063,7 +1083,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_adde
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
-    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], comparison_module.Status.ADDED)
     assert len(notices(result.stderr)) == 1
     assert recorder.commands == []
 
@@ -1088,7 +1108,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
     result = run("render", "demo", "--config", str(config_file), "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
-    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], comparison_module.Status.ADDED)
     [notice] = notices(result.stderr)
     assert "new.toml" not in notice
     assert recorder.commands == []
@@ -1162,7 +1182,7 @@ def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_noti
     result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
-    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
+    assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], comparison_module.Status.ADDED)
     [notice] = notices(result.stderr)
     assert config_file in notice
     assert recorder.commands == []
@@ -1182,7 +1202,7 @@ def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_
 
     assert result.exit_code == 0, result.output
     assert (root / "build/demo/small/renders/block.iso.png").is_file()
-    assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
+    assert table_statuses(result.stdout)["block"] == comparison_module.Status.UNCHANGED
     [command] = recorder.commands
     assert command[command.index("--config") + 1] == str(base / config_file)
 
@@ -1203,7 +1223,7 @@ def test_both_sides_of_a_comparison_are_built_with_the_same_config_file_from_out
     result = run("render", "demo", "--config", str(config_file), "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
-    assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
+    assert table_statuses(result.stdout)["block"] == comparison_module.Status.UNCHANGED
     [command] = recorder.commands
     assert command[command.index("--config") + 1] == str(config_file)
 
@@ -1216,7 +1236,7 @@ def test_base_build_fails_when_it_writes_no_assembly(
     install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError):
-        render.build_base(root, render.ComparisonBase(base, "main"), Run(project))
+        base_module.build_base(root, base_module.ComparisonBase(base, "main"), Run(project))
 
 
 @pytest.mark.parametrize("names_config_file", [True, False])
@@ -1234,7 +1254,7 @@ def test_a_base_build_that_rejects_a_config_file_from_outside_the_repository_is_
     install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, render.ComparisonBase(base, "main"), Run(project, config_file))
+        base_module.build_base(root, base_module.ComparisonBase(base, "main"), Run(project, config_file))
 
     first_line = str(raised.value).splitlines()[0]
     assert (str(config_file) in first_line) == names_config_file
@@ -1251,7 +1271,7 @@ def test_a_base_build_that_rejects_a_config_file_of_the_repository_is_reported_a
     install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, render.ComparisonBase(base, "main"), Run(project, root / config_file))
+        base_module.build_base(root, base_module.ComparisonBase(base, "main"), Run(project, root / config_file))
 
     first_line = str(raised.value).splitlines()[0]
     assert str(base / config_file) not in first_line
@@ -1265,7 +1285,7 @@ def test_base_build_that_exits_1_but_wrote_its_files_is_used(
     fake = fake_build_process(project, unsuccessful_build=UnsuccessfulBuild(["block.step", "assembly.step"]))
     install_stand_ins(monkeypatch, uv=fake)
 
-    folder = render.build_base(root, render.ComparisonBase(base, "main"), Run(project))
+    folder = base_module.build_base(root, base_module.ComparisonBase(base, "main"), Run(project))
 
     assert folder == output_folder(base, Run(project))
 
@@ -1283,7 +1303,7 @@ def test_a_comparison_with_a_named_printer_draws_the_head_for_that_printer(
     result = run("render", "demo", "--views", "iso", "--against", "main", "--printer", "wide")
 
     assert result.exit_code == 0, result.output
-    assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
+    assert table_statuses(result.stdout)["block"] == comparison_module.Status.UNCHANGED
 
 
 def test_commands_in_the_base_do_not_get_the_python_environment_of_the_working_tree(
@@ -1298,7 +1318,7 @@ def test_commands_in_the_base_do_not_get_the_python_environment_of_the_working_t
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake)
 
-    list(render.render_runs(root, [Run(project)], ["iso"], "main"))
+    list(run_module.render_runs(root, [Run(project)], ["iso"], "main"))
 
     [environment] = recorder.environments
     assert environment["UNRELATED"] == "kept"
@@ -1315,7 +1335,7 @@ def test_the_base_build_gets_the_printer_of_the_untracked_local_settings(
     recorder = BuildRecorder(printers=[])
     install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5), recorder=recorder))
 
-    render.build_base(root, render.ComparisonBase(base, "main"), Run(project))
+    base_module.build_base(root, base_module.ComparisonBase(base, "main"), Run(project))
 
     assert [printer.plate.width for printer in recorder.printers or []] == [300]
 
@@ -1345,6 +1365,6 @@ def test_a_printer_that_the_base_has_keeps_its_own_values(
     (base / "printers/wide.toml").write_text(PRINTER.replace("200", "250"))
     install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5)))
 
-    render.build_base(root, render.ComparisonBase(base, "main"), Run(project))
+    base_module.build_base(root, base_module.ComparisonBase(base, "main"), Run(project))
 
     assert printer_for(base, base / "projects/demo", "wide").plate.width == 250
