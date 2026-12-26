@@ -5,7 +5,7 @@ underside at z = 0, because the config does not say where a box stands. In assem
 therefore overlap. The pieces of a split frame lie where they sit in the frame.
 """
 
-from workshop.model import Model, Part
+from workshop.model import BrimEars, Model, Part
 from workshop.printer import Printer
 
 from .box import build_box
@@ -23,14 +23,14 @@ def build(config: StorageGridConfig, printer: Printer) -> Model:
     check_max_piece_cells(config.frame.max_piece_cells, frame)
     pieces = frame_pieces(frame, config.frame.max_piece_cells, printer)
     boxes = [box_part(number, box, frame) for number, box in enumerate(config.box, start=1)]
-    return Model(parts=[*frame_parts(frame, pieces), *boxes])
+    return Model(parts=[*frame_parts(frame, pieces, config.frame.brim_ears), *boxes])
 
 
-def frame_parts(frame: Frame, pieces: list[Piece]) -> list[Part]:
+def frame_parts(frame: Frame, pieces: list[Piece], brim_ears: BrimEars | None) -> list[Part]:
     """The part of a frame in one piece, or one part for each piece with its column and row in its object name."""
     whole_frame = build_frame(frame)
     if len(pieces) == 1:
-        return [Part("frame", whole_frame)]
+        return [Part("frame", whole_frame, brim_ears=brim_ears)]
     column_starts = sorted({piece.columns.start for piece in pieces})
     row_starts = sorted({piece.rows.start for piece in pieces})
     return [
@@ -41,6 +41,7 @@ def frame_parts(frame: Frame, pieces: list[Piece]) -> list[Part]:
                 f"frame {number} column {column_starts.index(piece.columns.start) + 1} "
                 f"row {row_starts.index(piece.rows.start) + 1}"
             ),
+            brim_ears=brim_ears,
         )
         for number, piece in enumerate(pieces, start=1)
     ]
@@ -55,4 +56,9 @@ def box_part(number: int, box: BoxConfig, frame: Frame) -> Part:
         object_name += f" widened {box.widened}"
     if box.half_pitch_grooves:
         object_name += " half pitch grooves"
-    return Part(f"box_{number}_{box.floor}_{wall.replace('.', '_')}", build_box(box, frame), object_name=object_name)
+    return Part(
+        f"box_{number}_{box.floor}_{wall.replace('.', '_')}",
+        build_box(box, frame),
+        object_name=object_name,
+        brim_ears=box.brim_ears,
+    )

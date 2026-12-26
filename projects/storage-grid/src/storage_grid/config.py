@@ -5,6 +5,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, PositiveFloat, PositiveInt, model_validator
 
+from workshop.model import BrimEars
+
 from .parameters import (
     BOX_CELLS_STEP,
     CELL_SIZE,
@@ -35,10 +37,34 @@ class WallThickness(float, ReprEnum):
     THICK = THICK_WALL_THICKNESS
 
 
-class FrameConfig(BaseModel):
-    """The open frame that only positions the boxes, sized either as an area in mm or as a grid in cells."""
+class BrimEarOptions(BaseModel):
+    """The options that paint brim ears on the exported parts of a frame or a box."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    brim_ear_diameter: float | None = None
+    """Diameter of each brim ear in mm. Without it, there are no brim ears."""
+    brim_ear_gap: float | None = None
+    """Distance between each brim ear and the object in mm. Without it, the process preset decides."""
+
+    @model_validator(mode="after")
+    def check_brim_ear_gap_used(self) -> Self:
+        if self.brim_ear_gap is not None and self.brim_ear_diameter is None:
+            raise ValueError(
+                "brim_ear_gap has no effect because there are no brim ears. "
+                "Remove brim_ear_gap or add brim_ear_diameter"
+            )
+        return self
+
+    @property
+    def brim_ears(self) -> BrimEars | None:
+        if self.brim_ear_diameter is None:
+            return None
+        return BrimEars(diameter=self.brim_ear_diameter, gap=self.brim_ear_gap)
+
+
+class FrameConfig(BrimEarOptions):
+    """The open frame that only positions the boxes, sized either as an area in mm or as a grid in cells."""
 
     area: tuple[PositiveFloat, PositiveFloat] | None = None
     """Width in X and length in Y of the space for the frame, in mm."""
@@ -94,10 +120,8 @@ class FrameConfig(BaseModel):
         return self
 
 
-class BoxConfig(BaseModel):
+class BoxConfig(BrimEarOptions):
     """A stackable box, sized in cells and height units, with its floor design and wall thickness."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     size: tuple[BoxCells, BoxCells, PositiveInt]
     """Cells in X, cells in Y, and height in units."""

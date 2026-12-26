@@ -19,6 +19,8 @@ A frame either fills a rectangular area or has a given number of 50 mm cells. A 
 | `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty. A side that you set in a direction without leftover space is refused. The key is refused with `grid` |
 | `clearance` | `0.5` | Total amount in mm by which the frame is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
 | `max_piece_cells` | none | Most cells that a piece of the frame has in X and in Y, as a whole number of at least 1. Without it, only the size of the printer splits the frame. The key is refused when it would split nothing, which is when it is at least the number of columns and at least the number of rows |
+| `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the frame. Without it, the frame has no ears. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
+| `brim_ear_gap` | none | Distance in mm between each ear and the outline of the first layer of the frame. The key is refused without `brim_ear_diameter`. Without a gap, the process preset of Bambu Studio decides. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
 
 Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
@@ -29,6 +31,8 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 | `floor` | `"flat"` | `"flat"` or `"ribbed"`. A ribbed floor has a hollow in each foot, with ribs between the hollows. Both floors have the same 45 degree chamfer. On a flat floor it rises to the walls. In each hollow of a ribbed floor it rises to the walls at the outer sides and to the rib tops at the grooves |
 | `wall` | `1.2` | Thickness of the walls in mm: `1.2` or `0.8` |
 | `half_pitch_grooves` | `false` | `true` adds grooves at half cell pitch to the feet in a direction with a whole number of cells. The key is refused when neither direction has a whole number of cells. See [Stacking](#stacking) for when a box needs it |
+| `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the box. Without it, the box has no ears. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
+| `brim_ear_gap` | none | Distance in mm between each ear and the outline of the first layer of the box. The key is refused without `brim_ear_diameter`. Without a gap, the process preset of Bambu Studio decides. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
 
 ## Print settings
 
@@ -37,6 +41,10 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 - A 4x4 frame with `grid` is 200 mm wide. The largest frame with `grid` that the X2D prints in one piece is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
 - A frame with `area` in one piece can be up to 256 mm wide and long on the X2D. It fits only its Direct Drive nozzle when both its width and its length are above 235.5 mm. When at least one of them is 235.5 mm or less, the frame also fits the Bowden nozzle, if needed turned by 90 degrees on the plate.
 - A larger frame is split along the cell lines, through the middle of a ridge, into the fewest pieces that fit the nozzle with the largest reach, which is Direct Drive on the X2D. The pieces are exported as `frame_1`, `frame_2` and so on, numbered from left to right and then from front to back. A frame in one piece is exported as `frame`.
+
+Brim ears hold the corners of a part on the plate. They are only in the `.3mf` file, so open that file in Bambu Studio as a project. A smaller gap makes an ear hold better and makes it harder to remove. Each piece of a split frame gets its own ears.
+
+The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs about 259 mm, which is more than the 256 mm of the X2D. Set `max_piece_cells` to split the frame and make room.
 
 Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check these in the preview:
 
@@ -49,11 +57,14 @@ Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check
 
 A split frame is glued together first. Its guidance pins are on the right and back joint faces, and their slots are in the left and front faces. The pins only line up the pieces, and the glue holds them.
 
-1. Put glue on the joint faces.
-2. On a flat surface, push the pieces of each row together.
-3. Push the finished rows together.
+1. If the pieces have brim ears, remove them, so that leftover plastic does not keep the joint faces apart.
+2. Put glue on the joint faces.
+3. On a flat surface, push the pieces of each row together.
+4. Push the finished rows together.
 
 Keep this order. A piece with slots on two sides cannot slide onto both sets of pins one after the other.
+
+Remove the brim ears before use.
 
 Lay the frame on a flat surface and stand the boxes in its openings. A box goes through the frame and stands on the surface, except in some half cell positions, see [Stacking](#stacking). A frame in one piece and the boxes need no glue or screws, and the boxes also stand and stack without the frame.
 
@@ -111,6 +122,8 @@ Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes 
 
 [examples/joint_test.toml](examples/joint_test.toml) is a test print for the guidance pins. Print it before a large frame. It makes two frame pieces of one cell with one joint. Check that the pins go into the slots by hand, that the joint faces close, that both pieces lie flat and that there is room for glue.
 
+[examples/brim_ears.toml](examples/brim_ears.toml) is a test print for brim ears. It has a 2x2 frame, a ribbed 2x2 box and a 1x1 box, all with 12 mm ears and a gap of 0.05 mm, and a 1x1 box without ears to compare. Before printing, open the `.3mf` files in Bambu Studio and check that an ear sits at each of the four corners of the frame and of each box with ears. After printing, check that the corners stayed on the plate and that the ears come off cleanly.
+
 The exported meshes of the 2x3 boxes of 1 unit have these volumes:
 
 | Floor and wall | Volume |
@@ -138,6 +151,7 @@ No print has confirmed the following:
 - The fit of the guidance pins in their slots, and the bridge over each slot.
 - The seat of a box on the rim chamfer of the box below.
 - Possible sag of the groove ceilings. Where grooves cross, a ceiling has room for a 5.2 mm circle. Where a groove meets the outside, the edge of its ceiling is 10.4 mm long.
+- How well the brim ears hold these parts and how cleanly they come off.
 
 ## Credits
 
