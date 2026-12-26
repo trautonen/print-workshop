@@ -24,12 +24,15 @@ class ComparedRun:
     """What the Renders section shows of one project with its config."""
 
     heading: str | None
-    """The Markdown heading above the table, or None when the section has only one run."""
-    table: str
+    """The Markdown heading of the run, or None when the section has only one run."""
+    table: str | None
+    """The table of the comparisons that are not unchanged, or None when every comparison is unchanged."""
     images: Mapping[str, Path]
     """The comparison images by part, as paths relative to the repository."""
-    is_unchanged: bool
-    """Whether every comparison is unchanged. A run that only removed parts has no images but is not unchanged."""
+    unchanged_count: int
+    """The number of unchanged comparisons, which the table leaves out."""
+    views: Sequence[str]
+    """The names of the views that the statuses cover."""
 
 
 @dataclass(frozen=True)
@@ -75,9 +78,10 @@ def renders_section(runs: Sequence[ComparedRun]) -> str:
     for run in runs:
         if run.heading is not None:
             paragraphs.append(run.heading)
-        paragraphs.append(run.table)
-        if run.is_unchanged:
-            paragraphs.append("No part changed.")
+        if run.table is not None:
+            paragraphs.append(run.table)
+        if run.unchanged_count:
+            paragraphs.append(f"Unchanged in {', '.join(run.views)}: {run.unchanged_count}")
         # A Markdown path cannot hold spaces or unbalanced parentheses, which the name of a config file can have.
         paragraphs += [f"![compare {part}]({quote(image.as_posix())})" for part, image in run.images.items()]
     return "\n\n".join(paragraphs)

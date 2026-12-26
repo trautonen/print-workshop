@@ -115,6 +115,11 @@ def table_images(text: str) -> dict[str, str]:
     return {part: image for part, _, image in table_rows(text)}
 
 
+def prose_lines(body: str) -> list[str]:
+    """The lines of a description that are no heading, table row or image."""
+    return [line for line in body.splitlines() if line and not line.startswith(("#", "|", "!["))]
+
+
 def comparison_columns(image: bytes) -> "list[NDArray[np.uint8]]":
     """The pixels of each column of a comparison image, below the header row."""
     pixels = render.decode_png(image)[render.COMPARISON_HEADER_HEIGHT :]
@@ -267,6 +272,25 @@ def sized_demo_with_base(
     (folder / "examples/small.toml").write_text("width = 30\n")
     (folder / "examples/large.toml").write_text("width = 40\n")
     return copy_demo_to_base(repository, tmp_path_factory)
+
+
+def publish_comparison_of_overlapping_blocks(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, base_model: Model
+) -> FakeGh:
+    """Compares the demo, built as OVERLAPPING_BLOCKS, with `base_model` and returns gh with the written description.
+
+    The parts overlap on both sides, so there is no assembly whose image would show that a part differs.
+    """
+    _, project, base = demo_with_base
+    (project.folder / "src/demo.py").write_text(OVERLAPPING_BLOCKS)
+    gh = FakeGh()
+    use_base_folder(monkeypatch, base)
+    install_stand_ins(monkeypatch, gh=gh, uv=fake_build_process(project, model=base_model))
+
+    result = run("render", "demo", "--views", "iso", "--against", "main", "--pr")
+
+    assert result.exit_code == 0, result.output
+    return gh
 
 
 def test_rendering_twice_gives_identical_files_and_keeps_other_files(repository: Path, add_demo: AddDemo):
@@ -767,34 +791,55 @@ def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and
     assert all((root / path).is_file() for path in gh.attached)
 
 
+def test_the_renders_section_of_an_unchanged_run_has_only_the_count_of_unchanged_parts(
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
+):
+    base_model = named_blocks("first", "second", "third", distance=2)
+
+    gh = publish_comparison_of_overlapping_blocks(demo_with_base, monkeypatch, base_model)
+
+    assert "|" not in gh.body
+    assert "![" not in gh.body
+    [count_line] = prose_lines(gh.body)
+    assert "iso" in count_line
+    assert re.findall(r"\d+", count_line) == ["3"]
+    assert gh.attached == []
+
+
 @pytest.mark.parametrize(
-    ("removed_parts", "has_remark"), [([], True), (["fourth"], False)], ids=["unchanged", "one part removed"]
+    ("base_model", "differing", "unchanged_count"),
+    [
+        (named_blocks("first", "second", "third", "fourth", distance=2), {"fourth": render.Status.REMOVED}, 3),
+        (
+            Model(
+                parts=[
+                    *named_blocks("first", "second", distance=2).parts,
+                    Part("third", Pos(4, 0, 0) * Box(10, 10, 12)),
+                ]
+            ),
+            {"third": render.Status.CHANGED},
+            2,
+        ),
+    ],
+    ids=["a removed part", "a changed part"],
 )
-def test_the_renders_section_has_a_remark_below_the_table_only_when_every_part_is_unchanged(
+def test_the_renders_section_lists_only_the_parts_that_differ_and_counts_the_rest(
     demo_with_base: tuple[Path, Project, Path],
     monkeypatch: pytest.MonkeyPatch,
-    removed_parts: list[str],
-    has_remark: bool,
+    base_model: Model,
+    differing: "dict[str, Status]",
+    unchanged_count: int,
 ):
-    _, project, base = demo_with_base
-    # The parts overlap on both sides, so there is no assembly whose image would show that a part is gone.
-    (project.folder / "src/demo.py").write_text(OVERLAPPING_BLOCKS)
-    kept_parts = ["first", "second", "third"]
-    base_model = named_blocks(*kept_parts, *removed_parts, distance=2)
-    gh = FakeGh()
-    use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, gh=gh, uv=fake_build_process(project, model=base_model))
+    gh = publish_comparison_of_overlapping_blocks(demo_with_base, monkeypatch, base_model)
 
-    result = run("render", "demo", "--views", "iso", "--against", "main", "--pr")
-
-    assert result.exit_code == 0, result.output
-    assert table_statuses(gh.body) == {
-        **dict.fromkeys(kept_parts, render.Status.UNCHANGED),
-        **dict.fromkeys(removed_parts, render.Status.REMOVED),
-    }
-    assert gh.attached == []
-    is_table_last = gh.body.splitlines()[-1].startswith("|")
-    assert is_table_last != has_remark
+    assert table_statuses(gh.body) == differing
+    [count_line] = prose_lines(gh.body)
+    assert re.findall(r"\d+", count_line) == [str(unchanged_count)]
+    assert gh.attached == [
+        f"build/demo/renders/{part}.compare.png"
+        for part, status in differing.items()
+        if status != render.Status.REMOVED
+    ]
 
 
 def test_a_private_project_cannot_be_compared_and_writes_nothing(

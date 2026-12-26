@@ -1,7 +1,7 @@
 """The command line: listing, creating, building, checking and rendering projects, and the hardware catalogue."""
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from itertools import pairwise
@@ -288,7 +288,7 @@ def render(
             if heading is not None:
                 typer.echo(f"\n{heading}\n")
             typer.echo(table)
-            compared_runs.append(compared_run(repository, run_report, heading, table))
+            compared_runs.append(compared_run(repository, run_report, heading, view_names))
     if number is not None:
         write_renders_section(repository, number, compared_runs)
         typer.echo(f"Updated the Renders section of pull request {number}", err=True)
@@ -306,17 +306,19 @@ def parse_pull_request_number(text: str | None) -> int | None:
     return int(text)
 
 
-def compared_run(repository: Path, run_report: "RunReport", heading: str | None, table: str) -> ComparedRun:
-    """The run as the Renders section shows it, with the comparison images that this run wrote."""
-    from workshop.render import Status
+def compared_run(repository: Path, run_report: "RunReport", heading: str | None, views: Sequence[str]) -> ComparedRun:
+    """The run as the Renders section shows it: what differs from the base, with the images that this run wrote."""
+    from workshop.render import Status, markdown_table
 
     files = {file.name: file.relative_to(repository) for file in run_report.files}
     comparisons = run_report.renders.comparisons
+    differing = [item for item in comparisons if item.status != Status.UNCHANGED]
     return ComparedRun(
         heading,
-        table,
-        images={item.part: files[item.image] for item in comparisons if item.image is not None},
-        is_unchanged=all(item.status == Status.UNCHANGED for item in comparisons),
+        markdown_table(differing, views) if differing else None,
+        images={item.part: files[item.image] for item in differing if item.image is not None},
+        unchanged_count=len(comparisons) - len(differing),
+        views=views,
     )
 
 

@@ -30,7 +30,7 @@ TABLE = "| Part | Status | Comparison |"
 
 def compared_run(*images: str) -> ComparedRun:
     images_by_part = {Path(image).name.removesuffix(".compare.png"): Path(image) for image in images}
-    return ComparedRun(None, TABLE, images_by_part, is_unchanged=False)
+    return ComparedRun(None, TABLE, images_by_part, unchanged_count=0, views=["iso"])
 
 
 @pytest.fixture

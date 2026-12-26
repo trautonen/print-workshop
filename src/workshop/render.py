@@ -576,7 +576,7 @@ def changed_pixels(base: NDArray[np.uint8], head: NDArray[np.uint8]) -> NDArray[
 
 
 def markdown_table(comparisons: Sequence[Comparison], views: Sequence[str]) -> str:
-    """The table for the Renders section of a pull request. It names the views that the statuses cover."""
+    """The Markdown table of the comparisons. It names the views that the statuses cover."""
     lines = [f"| Part | Status in {', '.join(views)} | Comparison |", "| --- | --- | --- |"]
     lines += [f"| {item.part} | {item.status} | {item.image or '-'} |" for item in comparisons]
     return "\n".join(lines)
