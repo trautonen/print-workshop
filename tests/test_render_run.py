@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -9,6 +10,7 @@ from conftest import (
     AddDemo,
     DemoWithBase,
     FakeGh,
+    RunWorkshop,
     import_render,
     install_stand_ins,
 )
@@ -18,7 +20,6 @@ from render_helper import (
     block_model,
     fake_build_process,
     named_blocks,
-    run,
     table_statuses,
     use_base_folder,
     write_model,
@@ -44,33 +45,41 @@ def build() -> Model:
     return Model(parts=[Part(name, Pos(2 * index, 0, 0) * Box(10, 10, 10)) for index, name in enumerate(names)])
 """
 
+PublishComparison = Callable[[Model], FakeGh]
+
 
 def prose_lines(body: str) -> list[str]:
     """The lines of a description that are no heading, table row or image."""
     return [line for line in body.splitlines() if line and not line.startswith(("#", "|", "!["))]
 
 
+@pytest.fixture
 def publish_comparison_of_overlapping_blocks(
-    demo_with_base: DemoWithBase, monkeypatch: pytest.MonkeyPatch, base_model: Model
-) -> FakeGh:
-    """Compares the demo, built as OVERLAPPING_BLOCKS, with `base_model` and returns gh with the written description.
+    demo_with_base: DemoWithBase, monkeypatch: pytest.MonkeyPatch, run: RunWorkshop
+) -> PublishComparison:
+    """A function that compares the demo, built as OVERLAPPING_BLOCKS, with a base model and returns gh.
 
-    The parts overlap on both sides, so there is no assembly whose image would show that a part differs.
+    gh holds the written description. The parts overlap on both sides, so there is no assembly whose image would show
+    that a part differs.
     """
-    _, project, base = demo_with_base
-    (project.folder / "src/demo.py").write_text(OVERLAPPING_BLOCKS)
-    gh = FakeGh()
-    use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, gh=gh, uv=fake_build_process(project, model=base_model))
 
-    result = run("render", "demo", "--views", "iso", "--against", "main", "--pr")
+    def publish(base_model: Model) -> FakeGh:
+        _, project, base = demo_with_base
+        (project.folder / "src/demo.py").write_text(OVERLAPPING_BLOCKS)
+        gh = FakeGh()
+        use_base_folder(monkeypatch, base)
+        install_stand_ins(monkeypatch, gh=gh, uv=fake_build_process(project, model=base_model))
 
-    assert result.exit_code == 0, result.output
-    return gh
+        result = run("render", "demo", "--views", "iso", "--against", "main", "--pr")
+
+        assert result.exit_code == 0, result.output
+        return gh
+
+    return publish
 
 
 def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and_attaches_their_images(
-    sized_demo_with_base: DemoWithBase, monkeypatch: pytest.MonkeyPatch
+    sized_demo_with_base: DemoWithBase, monkeypatch: pytest.MonkeyPatch, run: RunWorkshop
 ):
     root, project, base = sized_demo_with_base
     gh = FakeGh("Text\n\n## Renders\n\nAn earlier table\n\n## Proof\n")
@@ -101,11 +110,11 @@ def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and
 
 
 def test_the_renders_section_of_an_unchanged_run_has_only_the_count_of_unchanged_parts(
-    demo_with_base: DemoWithBase, monkeypatch: pytest.MonkeyPatch
+    publish_comparison_of_overlapping_blocks: PublishComparison,
 ):
     base_model = named_blocks("first", "second", "third", distance=2)
 
-    gh = publish_comparison_of_overlapping_blocks(demo_with_base, monkeypatch, base_model)
+    gh = publish_comparison_of_overlapping_blocks(base_model)
 
     assert "|" not in gh.body
     assert "![" not in gh.body
@@ -137,13 +146,12 @@ def test_the_renders_section_of_an_unchanged_run_has_only_the_count_of_unchanged
     ids=["a removed part", "a changed part"],
 )
 def test_the_renders_section_lists_only_the_parts_that_differ_and_counts_the_rest(
-    demo_with_base: DemoWithBase,
-    monkeypatch: pytest.MonkeyPatch,
+    publish_comparison_of_overlapping_blocks: PublishComparison,
     base_model: Model,
     differing: "dict[str, Status]",
     unchanged_count: int,
 ):
-    gh = publish_comparison_of_overlapping_blocks(demo_with_base, monkeypatch, base_model)
+    gh = publish_comparison_of_overlapping_blocks(base_model)
 
     assert table_statuses(gh.body) == differing
     [count_line] = prose_lines(gh.body)
@@ -156,7 +164,11 @@ def test_the_renders_section_lists_only_the_parts_that_differ_and_counts_the_res
 
 
 def test_a_private_project_cannot_be_compared_and_writes_nothing(
-    repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+    repository: Path,
+    add_demo: AddDemo,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    run: RunWorkshop,
 ):
     add_demo(LABELLED_BLOCK, private=True)
     base = tmp_path_factory.mktemp("base")

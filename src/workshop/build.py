@@ -15,7 +15,7 @@ from workshop.joint_check import joint_results
 from workshop.mesh import mesh_part
 from workshop.model import Model
 from workshop.printer import Printer, printer_for
-from workshop.project import Project, Run
+from workshop.project import Project, Run, example_config_files
 from workshop.toml_file import read_file
 
 BUILD_FOLDER = "build"
@@ -51,11 +51,6 @@ def config_model(project: Project) -> type[BaseModel] | None:
             "Set config in project.toml to a Pydantic model"
         )
     return model
-
-
-def example_config_files(project: Project) -> list[Path]:
-    """The config files in the project's examples/ folder, sorted."""
-    return sorted((project.folder / "examples").glob("*.toml"))
 
 
 def load_config(run: Run) -> BaseModel | None:

@@ -2,9 +2,8 @@ import json
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
+from conftest import RunWorkshop
 
-from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.filament import Filament
 from workshop.hardware import catalogue_for, load_catalogue
@@ -65,10 +64,6 @@ def hardware(repository: Path) -> Path:
     return folder
 
 
-def run(*arguments: str):
-    return CliRunner().invoke(app, list(arguments))
-
-
 def test_the_clearance_is_added_on_both_sides(repository: Path, hardware: Path):
     assert load_catalogue(repository, Filament.PLA).fitted(5, "loose") == pytest.approx(5.8)
 
@@ -115,7 +110,7 @@ def test_an_owned_length_of_an_unknown_screw_is_an_error(repository: Path, hardw
         load_catalogue(repository, Filament.PLA)
 
 
-def test_a_wrong_file_is_reported_with_the_entry(repository: Path, hardware: Path):
+def test_a_wrong_file_is_reported_with_the_entry(repository: Path, hardware: Path, run: RunWorkshop):
     (hardware / "sizes.toml").write_text(SIZES.replace("head_angle = 90.0\n", ""))
     (hardware / "fits.toml").write_text("[loose]\nclearance_per_side = 0.4\n")
     result = run("hardware", "check")
@@ -138,7 +133,7 @@ def test_two_sizes_for_one_screw_are_an_error(repository: Path, hardware: Path):
         load_catalogue(repository, Filament.PLA)
 
 
-def test_fits_as_json_say_when_to_use_them(hardware: Path):
+def test_fits_as_json_say_when_to_use_them(hardware: Path, run: RunWorkshop):
     fits = json.loads(run("hardware", "fits", "--json").output)
     assert [(fit["name"], fit["use_for"]) for fit in fits] == [
         ("tight", "Parts that stay together."),

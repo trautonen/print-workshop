@@ -3,9 +3,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
+from conftest import RunWorkshop
 
-from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.project import find_projects, find_repository
 
@@ -27,10 +26,6 @@ def add_project(repository: Path) -> AddProject:
         return path
 
     return add
-
-
-def run(*arguments: str):
-    return CliRunner().invoke(app, list(arguments))
 
 
 def test_finds_the_repository_from_a_subfolder(repository: Path):
@@ -60,7 +55,7 @@ def test_stops_outside_the_repository(tmp_path: Path):
         find_repository(tmp_path)
 
 
-def test_lists_public_and_private_projects(add_project: AddProject):
+def test_lists_public_and_private_projects(add_project: AddProject, run: RunWorkshop):
     add_project("projects/box")
     add_project("private/tray")
 
@@ -74,7 +69,7 @@ def test_lists_public_and_private_projects(add_project: AddProject):
     assert "private" in tray
 
 
-def test_lists_the_other_projects_when_one_is_broken(add_project: AddProject):
+def test_lists_the_other_projects_when_one_is_broken(add_project: AddProject, run: RunWorkshop):
     add_project("projects/box")
     broken = add_project("projects/broken") / "project.toml"
     broken.write_text(broken.read_text() + "colour = 1\n")
@@ -100,7 +95,7 @@ def test_stops_on_a_name_used_twice(repository: Path, add_project: AddProject):
     assert "private/b" in str(error.value)
 
 
-def test_new_project_is_listed(repository: Path):
+def test_new_project_is_listed(repository: Path, run: RunWorkshop):
     created = run("new", "cable-clip", "--private")
 
     assert created.exit_code == 0
@@ -108,7 +103,7 @@ def test_new_project_is_listed(repository: Path):
     assert "cable-clip" in run("list").stdout
 
 
-def test_new_does_not_touch_an_existing_folder(repository: Path):
+def test_new_does_not_touch_an_existing_folder(repository: Path, run: RunWorkshop):
     run("new", "cable-clip")
     readme = repository / "projects/cable-clip/README.md"
     readme.write_text("edited")
@@ -119,7 +114,9 @@ def test_new_does_not_touch_an_existing_folder(repository: Path):
     assert readme.read_text() == "edited"
 
 
-def test_new_rejects_a_name_used_by_the_other_kind_of_project(repository: Path, add_project: AddProject):
+def test_new_rejects_a_name_used_by_the_other_kind_of_project(
+    repository: Path, add_project: AddProject, run: RunWorkshop
+):
     add_project("private/box")
 
     result = run("new", "box")
@@ -129,14 +126,14 @@ def test_new_rejects_a_name_used_by_the_other_kind_of_project(repository: Path, 
 
 
 @pytest.mark.parametrize("name", ["Cable_Clip", "../x", "class"])
-def test_new_rejects_a_bad_name(repository: Path, name: str):
+def test_new_rejects_a_bad_name(repository: Path, name: str, run: RunWorkshop):
     before = sorted(repository.rglob("*"))
 
     assert run("new", name).exit_code == 1
     assert sorted(repository.rglob("*")) == before
 
 
-def test_new_private_needs_the_private_folder(repository: Path):
+def test_new_private_needs_the_private_folder(repository: Path, run: RunWorkshop):
     (repository / "private").rmdir()
 
     result = run("new", "cable-clip", "--private")

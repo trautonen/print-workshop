@@ -16,7 +16,9 @@ from workshop.gh import check_gh, run_gh
 SECTION_TITLE = "Renders"
 MIN_GH_VERSION = (2, 99, 0)  # The first version with `gh pr edit --attach`.
 MAX_ATTACHMENTS = 50  # The most files that one gh command attaches.
-OPEN_PULL_REQUEST_ADVICE = "Open a pull request for the current branch, or give the number of an open one to --pr"
+OPEN_PULL_REQUEST_ADVICE = (
+    "Open a pull request for the current branch, or give the number of an open one to --pr-number"
+)
 
 
 @dataclass(frozen=True)
