@@ -14,10 +14,11 @@ from numpy.typing import NDArray
 
 from workshop.error import WorkshopError
 from workshop.mesh import PartMesh
-from workshop.model import ASSEMBLY_NAME, Model, Part, inlay_file_name
+from workshop.model import ASSEMBLY_NAME, BrimEars, Model, Part, inlay_file_name
 
 XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n'
 SEAM_ENFORCER = "4"  # Bambu Studio's paint code for a whole triangle marked "enforce seam".
+EAR_DEPTH_BELOW_PLATE = 0.0001  # In mm. Bambu Studio skips an ear point above the plate.
 CONTENT_TYPES = (
     f"{XML_HEADER}"
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -92,8 +93,9 @@ def write_stl(mesh: trimesh.Trimesh, path: Path) -> None:
 def write_3mf(mesh: PartMesh, path: Path) -> None:
     """Writes one object whose bodies can each get their own filament.
 
-    Holds geometry, names and seam painting only. Bambu Studio reads the names of the bodies from
-    Metadata/model_settings.config and otherwise names them after the object.
+    Besides geometry, names and seam painting, the file holds the painted brim ears and the object settings listed in
+    docs/modeling-rules.md. Bambu Studio reads the names of the bodies from Metadata/model_settings.config and otherwise
+    names them after the object.
     """
     part = mesh.part
     object_name = attribute(part.object_name or part.name)
@@ -115,15 +117,38 @@ def write_3mf(mesh: PartMesh, path: Path) -> None:
         f'<part id="{number}" subtype="normal_part"><metadata key="name" value="{attribute(name)}"/></part>'
         for number, (name, _, _) in enumerate(bodies, start=1)
     )
-    settings = (
-        f"{XML_HEADER}"
-        f'<config><object id="{assembly_id}"><metadata key="name" value="{object_name}"/>{names}</object></config>'
+    metadata = f'<metadata key="name" value="{object_name}"/>' + "".join(
+        f'<metadata key="{key}" value="{value}"/>' for key, value in object_settings(part).items()
     )
+    settings = f'{XML_HEADER}<config><object id="{assembly_id}">{metadata}{names}</object></config>'
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", CONTENT_TYPES)
         archive.writestr("_rels/.rels", RELATIONSHIPS)
         archive.writestr("3D/3dmodel.model", model)
         archive.writestr("Metadata/model_settings.config", settings)
+        if part.brim_ears is not None:
+            archive.writestr("Metadata/brim_ear_points.txt", brim_ear_points(mesh, part.brim_ears))
+
+
+def object_settings(part: Part) -> dict[str, str]:
+    """The slicer settings of the part's object, by the key that Bambu Studio reads."""
+    if part.brim_ears is None:
+        return {}
+    settings = {"brim_type": "brim_ears"}
+    if part.brim_ears.gap is not None:
+        settings["brim_object_gap"] = f"{part.brim_ears.gap:g}"
+    return settings
+
+
+def brim_ear_points(mesh: PartMesh, brim_ears: BrimEars) -> str:
+    """The text of Bambu Studio's brim ear file for the one object of a part."""
+    # Bambu Studio centres each volume on its bounding box when it loads the file and does not move the ear points.
+    # They are therefore relative to the centre of the body, which is volume 0.
+    centre_x, centre_y, centre_z = mesh.body.bounds.mean(axis=0)
+    z = -centre_z - EAR_DEPTH_BELOW_PLATE
+    radius = brim_ears.diameter / 2
+    points = " ".join(f"{x - centre_x:.6f} {y - centre_y:.6f} {z:.6f} {radius:.6f} 0" for x, y in mesh.ear_centres)
+    return f"brim_points_format_version=1\nobject_id=1|{points}\n"
 
 
 def object_xml(number: int, name: str, body: trimesh.Trimesh, painted: NDArray[np.bool_]) -> str:

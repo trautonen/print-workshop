@@ -16,10 +16,29 @@ if TYPE_CHECKING:
     from workshop.joint import Joint
 
 ASSEMBLY_NAME = "assembly"
+# The limits of the "Head diameter" slider of Bambu Studio's brim ears tool.
+MIN_EAR_DIAMETER = 5.0
+MAX_EAR_DIAMETER = 20.0
+# The limits of Bambu Studio's brim_object_gap option.
+MIN_EAR_GAP = 0.0
+MAX_EAR_GAP = 2.0
 
 type SeamPainter = Callable[[NDArray[np.float64], NDArray[np.int64]], NDArray[np.bool_]]
 """Gets the vertices (n, 3) and triangles (m, 3) of a part's body as it stands on the plate, before scaling.
 Returns which triangles to paint as the seam."""
+
+
+@dataclass(frozen=True)
+class BrimEars:
+    """Painted brim ears (mouse ears) on the outermost corners of a part that touch the plate."""
+
+    diameter: float
+    """The "Head diameter" of Bambu Studio's brim ears tool, in mm."""
+    gap: float | None = None
+    """Distance from the outline of the first layer to the innermost brim line, in mm.
+
+    None leaves it to the process preset.
+    """
 
 
 @dataclass(frozen=True)
@@ -38,6 +57,7 @@ class Part:
     """Name of the main body in the slicer. Default: the part's name."""
     xy_scale: float = 1.0
     seam: SeamPainter | None = None
+    brim_ears: BrimEars | None = None
     bodies: int = 1
     """Separate bodies expected in the mesh."""
 
@@ -47,6 +67,18 @@ class Part:
                 f'part "{self.name}": the name is not valid. '
                 f'Use lower-case letters, digits, _ and -, other than "{ASSEMBLY_NAME}"'
             )
+        if self.brim_ears is not None:
+            diameter, gap = self.brim_ears.diameter, self.brim_ears.gap
+            if not MIN_EAR_DIAMETER <= diameter <= MAX_EAR_DIAMETER:
+                raise WorkshopError(
+                    f"part {self.name}: brim ear diameter {diameter} mm is outside "
+                    f"{MIN_EAR_DIAMETER:g} to {MAX_EAR_DIAMETER:g} mm. Change diameter"
+                )
+            if gap is not None and not MIN_EAR_GAP <= gap <= MAX_EAR_GAP:
+                raise WorkshopError(
+                    f"part {self.name}: brim ear gap {gap} mm is outside "
+                    f"{MIN_EAR_GAP:g} to {MAX_EAR_GAP:g} mm. Change gap or leave it out"
+                )
         file_names = Counter(inlay_file_name(self.name, inlay_name) for inlay_name in self.inlays)
         for file_name, count in file_names.items():
             if count > 1:

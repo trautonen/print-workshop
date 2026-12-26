@@ -1,7 +1,7 @@
 """Turns parts into the meshes that are printed."""
 
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 from OCP.BRepMesh import BRepMesh_IncrementalMesh  # pyright: ignore[reportAttributeAccessIssue]
 from OCP.StlAPI import StlAPI_Writer  # pyright: ignore[reportAttributeAccessIssue]
 
+from workshop.brim_ear import find_ear_centres
 from workshop.error import WorkshopError
 from workshop.model import Part
 
@@ -29,6 +30,8 @@ class PartMesh:
     body: trimesh.Trimesh
     inlays: dict[str, trimesh.Trimesh]
     painted: NDArray[np.bool_]
+    ear_centres: NDArray[np.float64] = field(default_factory=lambda: np.empty((0, 2)))
+    """X and Y of each brim ear on the plate."""
 
 
 def mesh_part(part: Part) -> PartMesh:
@@ -42,7 +45,15 @@ def mesh_part(part: Part) -> PartMesh:
     painted = part.seam(body.vertices, body.faces) if part.seam else np.zeros(len(body.faces), dtype=bool)
     for mesh in meshes:
         mesh.vertices = mesh.vertices * (part.xy_scale, part.xy_scale, 1.0)
-    return PartMesh(part, body, inlays, painted)
+    if part.brim_ears is None:
+        return PartMesh(part, body, inlays, painted)
+    ear_centres = find_ear_centres(meshes, TOLERANCE)
+    if not len(ear_centres):
+        raise WorkshopError(
+            f"part {part.name}: the part touches the plate only along an edge or at a point. "
+            "Turn it with print_rotation or remove brim_ears"
+        )
+    return PartMesh(part, body, inlays, painted, ear_centres)
 
 
 def turn(shape: Shape, rotation: tuple[float, float, float]) -> Shape:
