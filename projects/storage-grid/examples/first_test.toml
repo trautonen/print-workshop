@@ -1,0 +1,51 @@
+# First test print. Check that the boxes drop into the frame freely, stand flat and keep their corners down. Compare the
+# two floor designs and wall thicknesses, and stack 1+1 units against 2 and 1+2 against 3.
+[frame]
+size = [4, 4]
+
+[[box]]
+size = [1, 1, 1]
+floor = "flat"
+wall = 1.2
+
+[[box]]
+size = [1, 1, 1]
+floor = "ribbed"
+wall = 1.2
+
+[[box]]
+size = [1, 1, 1]
+floor = "flat"
+wall = 0.8
+
+[[box]]
+size = [1, 1, 1]
+floor = "ribbed"
+wall = 0.8
+
+[[box]]
+size = [1, 1, 2]
+wall = 1.2
+half_pitch_grooves = true
+
+[[box]]
+size = [1, 1, 3]
+wall = 1.2
+
+[[box]]
+size = [2, 3, 1]
+floor = "flat"
+wall = 1.2
+
+[[box]]
+size = [2, 3, 1]
+floor = "ribbed"
+wall = 1.2
+
+[[box]]
+size = [2, 3, 1]
+floor = "ribbed"
+wall = 0.8
+
+[[box]]
+size = [0.5, 1, 1]

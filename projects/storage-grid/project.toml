@@ -1,0 +1,4 @@
+name = "storage-grid"
+description = "A storage system on a shared grid, with a positioning frame and stackable boxes"
+entry = "storage_grid.assembly:build"
+config = "storage_grid.config:StorageGridConfig"
