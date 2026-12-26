@@ -30,17 +30,23 @@ type Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 
 
 class Magnets(StrEnum):
+    """Which magnet holes the boxes get. Unless the value is none, the baseplate has all four in every cell."""
+
     NONE = "none"
     CORNERS = "corners"
     ALL = "all"
 
 
 class NozzleDiameter(float, ReprEnum):
+    """The nozzle diameters in mm that a wall can be a whole multiple of."""
+
     FINE = FINE_NOZZLE_DIAMETER
     STANDARD = STANDARD_NOZZLE_DIAMETER
 
 
 class BaseplateConfig(BaseModel):
+    """A baseplate, whose size is given either as an area in mm or as a grid in cells."""
+
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     area: tuple[PositiveFloat, PositiveFloat] | None = None
@@ -94,6 +100,8 @@ class BaseplateConfig(BaseModel):
 
 
 class BoxConfig(BaseModel):
+    """A box, sized in cells and height units, which may have a label."""
+
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     size: tuple[PositiveInt, PositiveInt, PositiveInt]
@@ -146,6 +154,8 @@ class BoxConfig(BaseModel):
 
 
 class GridfinityConfig(BaseModel):
+    """One baseplate, its boxes and the diameter of the nozzle that the boxes are printed with."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     nozzle_diameter: NozzleDiameter = NozzleDiameter(DEFAULT_NOZZLE_DIAMETER)

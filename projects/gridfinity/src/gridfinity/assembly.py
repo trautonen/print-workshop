@@ -24,6 +24,7 @@ from .seam import seam_mask
 
 
 def build(config: GridfinityConfig, printer: Printer) -> Model:
+    """The tiles for the printer, every box, and a label insert for each box that holds one and has a label."""
     baseplate = Baseplate.from_config(config.baseplate)
     check_baseplate(baseplate)
     check_widened(config, baseplate)
@@ -43,6 +44,7 @@ def build(config: GridfinityConfig, printer: Printer) -> Model:
 
 
 def box_part(shape: BoxShape, magnets: Magnets) -> Part:
+    """The part of a box, with its shelf text as an inlay, slicer names, shrinkage scale and painted seam."""
     filament = shape.filament
     tag = filament_tag(filament)
     body, text = build_box(shape, magnets)

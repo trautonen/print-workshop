@@ -185,4 +185,5 @@ class BoxShape:
 
 
 def whole_lines(size: float) -> float:
+    """The size in mm, rounded to the nearest whole number of label lines."""
     return round(size / LABEL_LINE_WIDTH) * LABEL_LINE_WIDTH

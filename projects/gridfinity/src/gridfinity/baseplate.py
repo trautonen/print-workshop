@@ -113,6 +113,10 @@ def split_evenly(sizes: list[float], limit: float) -> list[range]:
 
 
 def build_tile(baseplate: Baseplate, tile: Tile) -> Shape:
+    """The tile where it lies in the plate, with a socket per cell.
+
+    Where another tile meets it, it has connectors on the right and back and slots on the left and front.
+    """
     has_magnets = baseplate.magnets != Magnets.NONE
     base_height = baseplate.base_height
     body = tile_slab(baseplate.grid, tile, base_height + SOCKET_DEPTH)
@@ -156,43 +160,48 @@ def cell_opening(cell: Cell, base_height: float, *, has_magnets: bool) -> Shape:
 
 
 def magnet_holes(cell: Cell, base_height: float) -> list[Shape]:
+    """The four magnet holes of one cell, which open upwards at `base_height`."""
     hole = Cylinder(MAGNET_HOLE_DIAMETER / 2, MAGNET_HOLE_DEPTH, align=(Align.CENTER, Align.CENTER, Align.MAX))
     return [Pos(x, y, base_height) * hole for x, y in cell.magnet_centres]
 
 
 def connectors(grid: Grid, tile: Tile) -> list[Shape]:
     """Dovetails on the right and back, which reach into the next tiles."""
+    connector = extrude(connector_outline(), CONNECTOR_HEIGHT)
     shapes = []
     if tile.columns.stop < len(grid.column_widths):
-        shapes += connector_row(grid, tile, tile.columns.stop, RIGHT, connector_outline(), CONNECTOR_HEIGHT)
+        shapes += connector_row(grid, tile, tile.columns.stop, RIGHT, connector)
     if tile.rows.stop < len(grid.row_lengths):
-        shapes += connector_row(grid, tile, tile.rows.stop, BACK, connector_outline(), CONNECTOR_HEIGHT)
+        shapes += connector_row(grid, tile, tile.rows.stop, BACK, connector)
     return shapes
 
 
 def connector_slots(grid: Grid, tile: Tile) -> list[Shape]:
     """The space on the left and front for the dovetails of the tiles before this one."""
-    outline = connector_outline(CONNECTOR_CLEARANCE_PER_SIDE)
+    slot = extrude(connector_outline(CONNECTOR_CLEARANCE_PER_SIDE), CONNECTOR_SLOT_HEIGHT)
     shapes = []
     if tile.columns.start > 0:
-        shapes += connector_row(grid, tile, tile.columns.start, RIGHT, outline, CONNECTOR_SLOT_HEIGHT)
+        shapes += connector_row(grid, tile, tile.columns.start, RIGHT, slot)
     if tile.rows.start > 0:
-        shapes += connector_row(grid, tile, tile.rows.start, BACK, outline, CONNECTOR_SLOT_HEIGHT)
+        shapes += connector_row(grid, tile, tile.rows.start, BACK, slot)
     return shapes
 
 
-def connector_row(grid: Grid, tile: Tile, edge: int, direction: Rot, outline: Sketch, height: float) -> list[Shape]:
-    """One connector per cell along the edge between two columns or rows."""
-    connector = direction * extrude(outline, height)
+def connector_row(grid: Grid, tile: Tile, edge: int, direction: Rot, connector: Shape) -> list[Shape]:
+    """One connector per cell along the edge between two columns or rows.
+
+    `connector` is given pointing right from an edge at x = 0.
+    """
+    turned = direction * connector
     if direction is RIGHT:
         x = grid.column_edges[edge]
-        return [Pos(x, grid.cell(tile.columns.start, row).centre_y) * connector for row in tile.rows]
+        return [Pos(x, grid.cell(tile.columns.start, row).centre_y) * turned for row in tile.rows]
     y = grid.row_edges[edge]
-    return [Pos(grid.cell(column, tile.rows.start).centre_x, y) * connector for column in tile.columns]
+    return [Pos(grid.cell(column, tile.rows.start).centre_x, y) * turned for column in tile.columns]
 
 
 def connector_outline(clearance_per_side: float = 0.0) -> Sketch:
-    """A dovetail that points right, from an edge at X = 0."""
+    """A dovetail that points right, from an edge at x = 0."""
     head_x = CONNECTOR_NECK_DEPTH
     tip_x = CONNECTOR_NECK_DEPTH + CONNECTOR_HEAD_DEPTH
     neck_y, head_y = CONNECTOR_NECK_WIDTH / 2, CONNECTOR_HEAD_WIDTH / 2

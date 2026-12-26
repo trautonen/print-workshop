@@ -94,6 +94,7 @@ def label_text(shape: BoxShape, label: str) -> Shape:
 
 
 def shelf_text_area(shape: BoxShape) -> TextArea:
+    """The shelf from its front to the lip's ledge, or to the back wall without a lip, with its text centred."""
     return TextArea(
         name="shelf",
         front_y=shape.shelf_front_y,
@@ -103,6 +104,7 @@ def shelf_text_area(shape: BoxShape) -> TextArea:
 
 
 def insert_text_area(shape: BoxShape) -> TextArea:
+    """The face of the label insert, with the text at a fixed margin from the front."""
     return TextArea(
         name="label insert",
         front_y=shape.label_front_y,
@@ -186,4 +188,5 @@ def text_line(label: str, text_height: float) -> TextLine:
 
 
 def text_outline(text: str, text_height: float) -> Sketch:
+    """A flat outline in the label font that starts at x = 0 and whose capitals are `text_height` tall."""
     return Text(text, text_height / CAP_HEIGHT_RATIO, font_path=str(FONT_PATH), align=(Align.MIN, Align.NONE))
