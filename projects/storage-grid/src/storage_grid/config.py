@@ -18,16 +18,22 @@ type BoxCells = Annotated[float, Field(ge=MIN_BOX_CELLS)]
 
 
 class Floor(StrEnum):
+    """The floor designs of a box, where a ribbed floor has a hollow in each foot and ribs between the hollows."""
+
     FLAT = "flat"
     RIBBED = "ribbed"
 
 
 class WallThickness(float, ReprEnum):
+    """The wall thicknesses in mm that a box can have."""
+
     THIN = THIN_WALL_THICKNESS
     THICK = THICK_WALL_THICKNESS
 
 
 class FrameConfig(BaseModel):
+    """The open frame that only positions the boxes, sized in cells."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     size: tuple[PositiveInt, PositiveInt]
@@ -35,6 +41,8 @@ class FrameConfig(BaseModel):
 
 
 class BoxConfig(BaseModel):
+    """A stackable box, sized in cells and height units, with its floor design and wall thickness."""
+
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     size: tuple[BoxCells, BoxCells, PositiveInt]
@@ -65,6 +73,8 @@ class BoxConfig(BaseModel):
 
 
 class StorageGridConfig(BaseModel):
+    """One frame and its boxes, of which there may be none."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     frame: FrameConfig
