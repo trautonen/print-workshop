@@ -2,7 +2,6 @@
 
 import io
 import re
-import tomllib
 import zipfile
 import zlib
 from collections.abc import Iterator
@@ -11,8 +10,11 @@ from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
 from PIL import ExifTags, Image, UnidentifiedImageError
+from pydantic import BaseModel, Field
 
 from workshop.git import repository_top, tracked_files
+from workshop.project import PYPROJECT_FILE
+from workshop.toml_file import TomlTable, read_file
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
 READABLE_PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
@@ -58,6 +60,23 @@ class Finding:
         return f"{location}: {self.rule}: {self.message}"
 
 
+class PublishCheckSettings(TomlTable):
+    allowed_emails: tuple[str, ...] = ()
+
+
+# The tables around publish-check are not TomlTable classes, because pyproject.toml holds keys that other tools read.
+class WorkshopToolSettings(BaseModel):
+    publish_check: PublishCheckSettings = Field(default_factory=PublishCheckSettings, alias="publish-check")
+
+
+class ToolSettings(BaseModel):
+    workshop: WorkshopToolSettings = Field(default_factory=WorkshopToolSettings)
+
+
+class PyprojectFile(BaseModel):
+    tool: ToolSettings = Field(default_factory=ToolSettings)
+
+
 def check_repository(root: Path) -> list[Finding]:
     """The findings in every tracked file of the repository that contains `root`."""
     top = repository_top(root)
@@ -66,11 +85,10 @@ def check_repository(root: Path) -> list[Finding]:
 
 
 def read_allowed_emails(top: Path) -> frozenset[str]:
-    pyproject = top / "pyproject.toml"
-    if not pyproject.is_file():
+    if not (top / PYPROJECT_FILE).is_file():
         return frozenset()
-    settings = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    return frozenset(settings.get("tool", {}).get("workshop", {}).get("publish-check", {}).get("allowed_emails", []))
+    pyproject = read_file(top, PYPROJECT_FILE, PyprojectFile)
+    return frozenset(pyproject.tool.workshop.publish_check.allowed_emails)
 
 
 def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:

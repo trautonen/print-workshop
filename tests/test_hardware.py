@@ -126,6 +126,12 @@ def test_a_wrong_file_is_reported_with_the_entry(repository: Path, hardware: Pat
     assert "hardware/fits.toml: loose: use_for" in result.output
 
 
+def test_an_infinite_clearance_for_one_filament_is_refused(repository: Path, hardware: Path):
+    (hardware / "fits.toml").write_text(FITS.replace("petg = 0.2", "petg = inf"))
+    with pytest.raises(WorkshopError, match=r"hardware/fits\.toml: tight: filament: petg: "):
+        load_catalogue(repository, Filament.PLA)
+
+
 def test_two_sizes_for_one_screw_are_an_error(repository: Path, hardware: Path):
     (hardware / "sizes.toml").write_text(SIZES.replace("diameter = 5.0\nhead =", "diameter = 3.0\nhead ="))
     with pytest.raises(WorkshopError, match="machine 3 is listed twice"):

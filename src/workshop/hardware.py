@@ -6,20 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    NonNegativeFloat,
-    PositiveFloat,
-    StringConstraints,
-    model_validator,
-)
+from pydantic import Field, NonNegativeFloat, PositiveFloat, StringConstraints, model_validator
 
 from workshop.error import WorkshopError
 from workshop.filament import Filament
 from workshop.project import find_repository
-from workshop.toml_file import read_file
+from workshop.toml_file import TomlTable, read_file
 
 SIZES_FILE = "hardware/sizes.toml"
 FITS_FILE = "hardware/fits.toml"
@@ -56,11 +48,7 @@ class Fit:
     """Clearances of the filaments that differ."""
 
 
-class Entry(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class ScrewSize(Entry):
+class ScrewSize(TomlTable):
     type: Text
     diameter: PositiveFloat
     standard: Text | None = None
@@ -92,7 +80,7 @@ class ScrewSize(Entry):
         return (self.head_diameter - self.diameter) / 2 / math.tan(math.radians(self.head_angle / 2))
 
 
-class Nut(Entry):
+class Nut(TomlTable):
     diameter: PositiveFloat
     standard: Text | None = None
     across_flats: PositiveFloat
@@ -100,7 +88,7 @@ class Nut(Entry):
     dimensions_from: Literal["standard", "measured"]
 
 
-class Washer(Entry):
+class Washer(TomlTable):
     diameter: PositiveFloat
     standard: Text | None = None
     inner_diameter: PositiveFloat
@@ -109,26 +97,26 @@ class Washer(Entry):
     dimensions_from: Literal["standard", "measured"]
 
 
-class SizesFile(Entry):
+class SizesFile(TomlTable):
     screw: tuple[ScrewSize, ...] = ()
     nut: tuple[Nut, ...] = ()
     washer: tuple[Washer, ...] = ()
 
 
-class FitEntry(Entry):
+class FitEntry(TomlTable):
     clearance_per_side: NonNegativeFloat
     use_for: Text
     not_for: Text | None = None
-    filament: dict[Filament, NonNegativeFloat] = {}
+    filament: dict[Filament, NonNegativeFloat] = Field(default_factory=dict)
 
 
-class OwnedLengths(Entry):
+class OwnedLengths(TomlTable):
     type: Text
     diameter: PositiveFloat
     lengths: Annotated[tuple[PositiveFloat, ...], Field(min_length=1)]
 
 
-class StockEntries(Entry):
+class StockEntries(TomlTable):
     screw: tuple[OwnedLengths, ...] = ()
 
 
@@ -197,7 +185,7 @@ class Catalogue:
 
 
 def load_catalogue(repository: Path, filament: Filament) -> Catalogue:
-    sizes = read_file(repository, repository / SIZES_FILE, SizesFile)
+    sizes = read_file(repository, SIZES_FILE, SizesFile)
     screws = index_screws(SIZES_FILE, sizes.screw)
     return Catalogue(
         filament=filament,
@@ -215,7 +203,7 @@ def catalogue_for(module_file: str, filament: Filament) -> Catalogue:
 
 
 def load_fits(repository: Path) -> dict[str, Fit]:
-    entries = read_file(repository, repository / FITS_FILE, dict[FitName, FitEntry])
+    entries = read_file(repository, FITS_FILE, dict[FitName, FitEntry])
     return {
         name: Fit(name, entry.clearance_per_side, entry.use_for, entry.not_for, entry.filament)
         for name, entry in entries.items()
@@ -225,10 +213,9 @@ def load_fits(repository: Path) -> dict[str, Fit]:
 def load_owned_lengths(
     repository: Path, screws: Mapping[ScrewKey, ScrewSize]
 ) -> dict[ScrewKey, tuple[float, ...]] | None:
-    file = repository / STOCK_FILE
-    if not file.exists():
+    if not (repository / STOCK_FILE).exists():
         return None
-    entries = index_screws(STOCK_FILE, read_file(repository, file, StockEntries).screw)
+    entries = index_screws(STOCK_FILE, read_file(repository, STOCK_FILE, StockEntries).screw)
     for screw_type, diameter in entries:
         if (screw_type, diameter) not in screws:
             raise WorkshopError(

@@ -14,7 +14,6 @@ import os
 import shutil
 import sys
 import tempfile
-import tomllib
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
@@ -39,6 +38,7 @@ from workshop.mesh import mesh_shape
 from workshop.model import ASSEMBLY_NAME, Model
 from workshop.printer import LOCAL_SETTINGS_FILE, PRINTERS_FOLDER, printer_for, printer_names
 from workshop.project import SETTINGS_FILE, Project
+from workshop.toml_file import read_file
 from workshop.uv import run_uv
 
 try:
@@ -606,8 +606,8 @@ def readable_base_settings(settings_file: Path) -> dict[str, object] | None:
     Only the base's own build can judge the settings, so they are not validated here.
     """
     try:
-        settings = tomllib.loads(settings_file.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        settings = read_file(settings_file.parent, settings_file.name, dict[str, object])
+    except WorkshopError:
         return None
     return settings if isinstance(settings.get("name"), str) else None
 

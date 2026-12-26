@@ -4,10 +4,9 @@ import importlib
 import inspect
 import json
 import sys
-import tomllib
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from workshop.check import CheckResult, check_part
 from workshop.error import WorkshopError
@@ -16,7 +15,8 @@ from workshop.joint_check import check_joints
 from workshop.mesh import mesh_part
 from workshop.model import Model
 from workshop.printer import Printer, printer_for
-from workshop.project import Project, describe_validation_error
+from workshop.project import Project
+from workshop.toml_file import read_file
 
 BUILD_FOLDER = "build"
 
@@ -68,12 +68,7 @@ def load_config(project: Project, config_file: Path | None) -> BaseModel | None:
         raise WorkshopError(
             f"project {name}: the project needs a config file. Pass one with --config. Examples: {examples}"
         )
-    try:
-        return model.model_validate(tomllib.loads(config_file.read_text(encoding="utf-8")))
-    except ValidationError as error:
-        raise WorkshopError("\n".join(f"{config_file}: {line}" for line in describe_validation_error(error))) from error
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
-        raise WorkshopError(f"{config_file}: {error}") from error
+    return read_file(Path.cwd(), config_file, model)
 
 
 def build_model(project: Project, config_file: Path | None, printer: Printer) -> Model:

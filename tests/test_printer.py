@@ -124,6 +124,16 @@ def test_rejects_a_reach_that_is_not_on_the_plate(repository: Path, reach: str):
         load_printer(repository, "test")
 
 
+def test_reports_an_infinite_height_as_the_only_error(repository: Path):
+    (repository / "printers/test.toml").write_text(SMALL_PRINTER.replace("max_height = 50", "max_height = inf"))
+
+    with pytest.raises(WorkshopError) as error:
+        load_printer(repository, "test")
+
+    [line] = str(error.value).splitlines()
+    assert line.startswith("printers/test.toml: nozzle 1: max_height: ")
+
+
 def test_the_printers_in_the_repository_are_valid():
     files = list((REPOSITORY / "printers").glob("*.toml"))
 

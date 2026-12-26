@@ -203,6 +203,16 @@ def test_a_wrong_config_value_is_named(add_demo: AddDemo):
     assert "width" in result.stderr
 
 
+def test_a_config_file_that_does_not_exist_is_named(add_demo: AddDemo):
+    add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
+
+    result = run("build", "demo", "--config", "projects/demo/nope.toml")
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "nope.toml" in result.stderr
+
+
 def test_a_project_can_size_its_parts_for_the_chosen_printer(repository: Path, add_demo: AddDemo):
     add_demo(PRINTER_SIZED_BLOCK)
     write_wide_printer(repository)

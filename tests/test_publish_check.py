@@ -87,7 +87,13 @@ def test_email_is_reported(root: Path, add: AddFile):
 
 
 def test_email_listed_in_pyproject_is_allowed(root: Path, add: AddFile):
-    add("pyproject.toml", f'[tool.workshop.publish-check]\nallowed_emails = ["{EMAIL}"]\n')
+    add(
+        "pyproject.toml",
+        '[project]\nname = "part"\n'
+        "[tool.ruff]\nline-length = 120\n"
+        "[tool.workshop]\nother = true\n"
+        f'[tool.workshop.publish-check]\nallowed_emails = ["{EMAIL}"]\n',
+    )
     add("FONT-LICENSE.txt", EMAIL)
     assert check_repository(root) == []
 
@@ -193,6 +199,33 @@ def test_command_exits_with_1_and_names_the_file(root: Path, add: AddFile):
     result = CliRunner().invoke(app, ["publish-check", str(root)])
     assert result.exit_code == 1
     assert "notes.txt:1" in result.output
+
+
+def test_command_names_a_pyproject_that_is_not_valid_toml(root: Path, add: AddFile):
+    add("pyproject.toml", "allowed_emails = ")
+    result = CliRunner().invoke(app, ["publish-check", str(root)])
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "pyproject.toml: " in result.output
+
+
+@pytest.mark.parametrize(
+    ("setting", "key"),
+    [
+        ("publish-check.allowed_emails = 5", "allowed_emails"),
+        (f'publish-check.allowed_emails = "{EMAIL}"', "allowed_emails"),
+        ("publish-check = true", "publish-check"),
+        (f'publish-check.alowed_emails = ["{EMAIL}"]', "alowed_emails"),
+    ],
+    ids=["number", "one address as text", "not a table", "misspelled key"],
+)
+def test_command_names_a_wrong_publish_check_setting(root: Path, add: AddFile, setting: str, key: str):
+    add("pyproject.toml", f"[tool.workshop]\n{setting}\n")
+    result = CliRunner().invoke(app, ["publish-check", str(root)])
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "pyproject.toml: " in result.output
+    assert key in result.output
 
 
 @pytest.mark.skipif(sys.platform == "darwin", reason="the file system of macOS can refuse such a name")

@@ -16,7 +16,7 @@ from workshop.filament import Filament
 from workshop.git import repository_top, tracked_files
 from workshop.hardware import join_sizes, load_catalogue, load_fits
 from workshop.new_project import create_project
-from workshop.project import Project, describe_broken_project, find_projects, find_repository, get_project
+from workshop.project import Project, find_projects, find_repository, get_project
 from workshop.publish_check import check_repository
 from workshop.pull_request import ComparedRun, find_pull_request_number, write_renders_section
 
@@ -71,7 +71,7 @@ def list_projects() -> None:
         kind = "private" if project.is_private else ""
         typer.echo(f"{project.settings.name:{width}}  {kind:7}  {project.settings.description}")
     for project in broken:
-        typer.echo(describe_broken_project(repository, project), err=True)
+        typer.echo(project.reason, err=True)
     if broken:
         raise typer.Exit(1)
 
@@ -214,7 +214,7 @@ def select_runs(repository: Path, name: str | None, config_file: Path | None, se
         return [(get_project(repository, name), config_file)]
     projects, broken = find_projects(repository)
     for project in broken:
-        raise WorkshopError(describe_broken_project(repository, project))
+        raise WorkshopError(project.reason)
     runs: list[Run] = []
     for project in projects:
         if not project.is_private:
