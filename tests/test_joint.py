@@ -5,10 +5,8 @@ from pathlib import Path
 import pytest
 from build123d import Box, Location, Pos, import_step
 from build123d.topology import Shape
-from conftest import AddDemo
-from typer.testing import CliRunner
+from conftest import AddDemo, RunWorkshop
 
-from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.filament import Filament
 from workshop.hardware import Catalogue, load_catalogue
@@ -244,9 +242,11 @@ def test_a_joint_names_existing_parts(joint: Joint):
         Model([Part("lid", LID)], joints=[joint])
 
 
-def test_screws_are_in_the_assembly_but_not_printed(repository: Path, add_demo: AddDemo, hardware: Catalogue):
+def test_screws_are_in_the_assembly_but_not_printed(
+    repository: Path, add_demo: AddDemo, hardware: Catalogue, run: RunWorkshop
+):
     add_demo(PROJECT.format(length=16))
-    result = CliRunner().invoke(app, ["build", "demo"])
+    result = run("build", "demo")
     assert result.exit_code == 0, result.output
     folder = repository / "build/demo"
     assert sorted(file.name for file in folder.glob("*.stl")) == ["body.stl", "lid.stl"]
@@ -256,8 +256,8 @@ def test_screws_are_in_the_assembly_but_not_printed(repository: Path, add_demo: 
 
 
 @pytest.mark.parametrize("command", ["build", "check"])
-def test_the_commands_check_the_joints(add_demo: AddDemo, hardware: Catalogue, command: str):
+def test_the_commands_check_the_joints(add_demo: AddDemo, hardware: Catalogue, command: str, run: RunWorkshop):
     add_demo(PROJECT.format(length=30))
-    result = CliRunner().invoke(app, [command, "demo"])
+    result = run(command, "demo")
     assert result.exit_code == 1
     assert re.search(r"corner.*tip.*body", result.output)

@@ -6,12 +6,10 @@ import numpy as np
 import pytest
 import trimesh
 from build123d import Box, Compound, Pos, import_step
-from conftest import PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, write_wide_printer
-from typer.testing import CliRunner
+from conftest import PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, RunWorkshop, write_wide_printer
 
 import workshop.build
 from workshop.check import CheckResult, Level, part_results
-from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
 from workshop.mesh import PartMesh, mesh_part
@@ -33,10 +31,6 @@ def build() -> Model:
 """
 
 
-def run(*arguments: str):
-    return CliRunner().invoke(app, list(arguments))
-
-
 def model_file(path: Path) -> ElementTree.Element:
     with zipfile.ZipFile(path) as archive:
         return ElementTree.fromstring(archive.read("3D/3dmodel.model"))
@@ -52,7 +46,7 @@ def problems(part: Part) -> list[CheckResult]:
     return [result for result in part_results(mesh_part(part), PRINTER) if result.level == Level.PROBLEM]
 
 
-def test_build_writes_step_stl_and_3mf(repository: Path, add_demo: AddDemo):
+def test_build_writes_step_stl_and_3mf(repository: Path, add_demo: AddDemo, run: RunWorkshop):
     add_demo(BLOCK)
 
     result = run("build", "demo")
@@ -63,7 +57,7 @@ def test_build_writes_step_stl_and_3mf(repository: Path, add_demo: AddDemo):
     assert len(import_step(repository / "build/demo/assembly.step").solids()) == 2
 
 
-def test_build_keeps_other_files(repository: Path, add_demo: AddDemo):
+def test_build_keeps_other_files(repository: Path, add_demo: AddDemo, run: RunWorkshop):
     add_demo(BLOCK)
     mine = repository / "build/demo/mine.3mf"
     mine.parent.mkdir(parents=True)
@@ -208,7 +202,7 @@ def test_check_reports_an_unexpected_number_of_bodies():
     assert not problems(Part("pair", two, bodies=2))
 
 
-def test_build_prints_problems_and_exits_1(repository: Path, add_demo: AddDemo):
+def test_build_prints_problems_and_exits_1(repository: Path, add_demo: AddDemo, run: RunWorkshop):
     add_demo(BLOCK.replace("Box(20,", "Box(300,"))
 
     result = run("build", "demo")
@@ -219,7 +213,7 @@ def test_build_prints_problems_and_exits_1(repository: Path, add_demo: AddDemo):
     assert run("check", "demo").exit_code == 1
 
 
-def test_parametric_project_uses_its_config(repository: Path, add_demo: AddDemo):
+def test_parametric_project_uses_its_config(repository: Path, add_demo: AddDemo, run: RunWorkshop):
     folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "examples").mkdir()
     (folder / "examples/small.toml").write_text("width = 30\n")
@@ -234,7 +228,7 @@ def test_parametric_project_uses_its_config(repository: Path, add_demo: AddDemo)
     assert "width" in run("describe", "demo").stdout
 
 
-def test_a_wrong_config_value_is_named(add_demo: AddDemo):
+def test_a_wrong_config_value_is_named(add_demo: AddDemo, run: RunWorkshop):
     folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "wide.toml").write_text('width = "wide"\n')
 
@@ -245,7 +239,7 @@ def test_a_wrong_config_value_is_named(add_demo: AddDemo):
     assert "width" in result.stderr
 
 
-def test_a_config_file_that_does_not_exist_is_named(add_demo: AddDemo):
+def test_a_config_file_that_does_not_exist_is_named(add_demo: AddDemo, run: RunWorkshop):
     add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
 
     result = run("build", "demo", "--config", "projects/demo/nope.toml")
@@ -255,7 +249,7 @@ def test_a_config_file_that_does_not_exist_is_named(add_demo: AddDemo):
     assert "nope.toml" in result.stderr
 
 
-def test_a_project_can_size_its_parts_for_the_chosen_printer(repository: Path, add_demo: AddDemo):
+def test_a_project_can_size_its_parts_for_the_chosen_printer(repository: Path, add_demo: AddDemo, run: RunWorkshop):
     add_demo(PRINTER_SIZED_BLOCK)
     write_wide_printer(repository)
     (repository / "settings.local.toml").write_text('printer = "wide"\n')
@@ -265,7 +259,7 @@ def test_a_project_can_size_its_parts_for_the_chosen_printer(repository: Path, a
     assert trimesh.load_mesh(repository / "build/demo/block.stl").extents[0] == pytest.approx(300)
 
 
-def test_check_all_covers_every_example(add_demo: AddDemo):
+def test_check_all_covers_every_example(add_demo: AddDemo, run: RunWorkshop):
     folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "examples").mkdir()
     (folder / "examples/fits.toml").write_text("width = 30\n")
@@ -278,7 +272,7 @@ def test_check_all_covers_every_example(add_demo: AddDemo):
     assert "too_wide" in result.stdout
 
 
-def test_check_all_leaves_out_a_private_project(add_demo: AddDemo):
+def test_check_all_leaves_out_a_private_project(add_demo: AddDemo, run: RunWorkshop):
     add_demo(BLOCK.replace("Box(20,", "Box(300,"), private=True)
 
     result = run("check", "--all")
@@ -289,7 +283,7 @@ def test_check_all_leaves_out_a_private_project(add_demo: AddDemo):
 
 @pytest.mark.parametrize("arguments", [[], ["demo", "--all"]])
 def test_check_rejects_neither_or_both_of_a_name_and_all_and_checks_nothing(
-    add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch, arguments: list[str]
+    add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch, arguments: list[str], run: RunWorkshop
 ):
     add_demo(BLOCK)
     checked = []
@@ -302,7 +296,9 @@ def test_check_rejects_neither_or_both_of_a_name_and_all_and_checks_nothing(
     assert checked == []
 
 
-def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch):
+def test_check_all_rejects_a_config_file_and_checks_nothing(
+    add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch, run: RunWorkshop
+):
     folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "examples").mkdir()
     (folder / "examples/fits.toml").write_text("width = 30\n")
@@ -316,7 +312,7 @@ def test_check_all_rejects_a_config_file_and_checks_nothing(add_demo: AddDemo, m
     assert checked == []
 
 
-def test_new_project_builds_and_passes_its_checks(repository: Path):
+def test_new_project_builds_and_passes_its_checks(repository: Path, run: RunWorkshop):
     assert run("new", "cable-clip").exit_code == 0
     assert run("build", "cable-clip").exit_code == 0
     assert run("check", "cable-clip").exit_code == 0

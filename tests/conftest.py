@@ -11,8 +11,10 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+from typer.testing import CliRunner, Result
 
 from workshop import process
+from workshop.cli import app
 from workshop.project import Project, get_project
 
 PRINTER = """\
@@ -68,6 +70,7 @@ def build() -> Model:
 """
 
 AddDemo = Callable[..., Path]
+RunWorkshop = Callable[..., Result]
 DemoWithBase = tuple[Path, Project, Path]
 """The repository, its demo project and the base folder: the first path is the repository, the last the base folder."""
 
@@ -164,6 +167,16 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.setattr(sys, "modules", dict(sys.modules))
     return tmp_path
+
+
+@pytest.fixture
+def run() -> RunWorkshop:
+    """A function that runs a workshop command with the given arguments and returns its result."""
+
+    def invoke(*arguments: str) -> Result:
+        return CliRunner().invoke(app, list(arguments))
+
+    return invoke
 
 
 @pytest.fixture

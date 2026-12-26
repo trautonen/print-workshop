@@ -2,8 +2,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from conftest import LABELLED_BLOCK, AddDemo, import_render
-from render_helper import RENDER_MARKS, notices, run, table_statuses, use_base_folder
+from conftest import LABELLED_BLOCK, AddDemo, RunWorkshop, import_render
+from render_helper import RENDER_MARKS, notices, table_statuses, use_base_folder
 
 comparison_module = import_render("comparison")
 
@@ -22,7 +22,9 @@ def commit_repository(repository: Path) -> None:
     git(repository, "commit", "--quiet", "--message", "base")
 
 
-def test_a_comparison_with_a_ref_that_does_not_exist_fails_and_writes_nothing(repository: Path, add_demo: AddDemo):
+def test_a_comparison_with_a_ref_that_does_not_exist_fails_and_writes_nothing(
+    repository: Path, add_demo: AddDemo, run: RunWorkshop
+):
     add_demo(LABELLED_BLOCK)
     commit_repository(repository)
 
@@ -35,7 +37,11 @@ def test_a_comparison_with_a_ref_that_does_not_exist_fails_and_writes_nothing(re
 
 
 def test_a_project_that_the_base_does_not_have_is_reported_as_added(
-    repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+    repository: Path,
+    add_demo: AddDemo,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    run: RunWorkshop,
 ):
     add_demo(LABELLED_BLOCK)
     base = tmp_path_factory.mktemp("base")

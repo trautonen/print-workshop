@@ -2,10 +2,9 @@ from pathlib import Path
 
 import pytest
 from build123d import Box
-from typer.testing import CliRunner
+from conftest import RunWorkshop
 
 from workshop.check import Level, part_results
-from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.mesh import mesh_part
 from workshop.model import Part
@@ -25,10 +24,6 @@ reach_x = [0, 50]
 reach_y = [0, 50]
 max_height = 50
 """
-
-
-def run(*arguments: str):
-    return CliRunner().invoke(app, list(arguments))
 
 
 @pytest.mark.parametrize(
@@ -67,7 +62,7 @@ def test_a_project_overrides_the_printer(repository: Path):
 
 
 @pytest.mark.parametrize("command", ["build", "check"])
-def test_stops_when_no_printer_is_set(repository: Path, command: str):
+def test_stops_when_no_printer_is_set(repository: Path, command: str, run: RunWorkshop):
     run("new", "cable-clip")
     (repository / "settings.local.toml").unlink()
 
@@ -81,7 +76,7 @@ def test_stops_when_no_printer_is_set(repository: Path, command: str):
 @pytest.mark.parametrize("command", ["build", "check"])
 @pytest.mark.parametrize("settings_folder", ["repository", "project", None])
 def test_the_printer_option_overrides_every_local_settings_file(
-    repository: Path, command: str, settings_folder: str | None
+    repository: Path, command: str, settings_folder: str | None, run: RunWorkshop
 ):
     # The template's bracket is 40 mm wide, so it does not fit the tiny printer and does fit the test printer.
     (repository / "printers/tiny.toml").write_text(SMALL_PRINTER.replace("50", "10"))

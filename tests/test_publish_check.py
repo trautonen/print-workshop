@@ -7,10 +7,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from conftest import RunWorkshop
 from PIL import ExifTags, Image
-from typer.testing import CliRunner
 
-from workshop.cli import app
 from workshop.publish_check import Rule, repository_findings
 
 HOME_PATH = "/".join(["", "Users", "someone", "file.txt"])
@@ -194,16 +193,16 @@ def test_subfolder_checks_the_whole_repository(root: Path, add: AddFile):
     assert rules(root / "docs") == {("notes.txt", Rule.HOME_PATH)}
 
 
-def test_command_exits_with_1_and_names_the_file(root: Path, add: AddFile):
+def test_command_exits_with_1_and_names_the_file(root: Path, add: AddFile, run: RunWorkshop):
     add("notes.txt", HOME_PATH)
-    result = CliRunner().invoke(app, ["publish-check", str(root)])
+    result = run("publish-check", str(root))
     assert result.exit_code == 1
     assert "notes.txt:1" in result.output
 
 
-def test_command_names_a_pyproject_that_is_not_valid_toml(root: Path, add: AddFile):
+def test_command_names_a_pyproject_that_is_not_valid_toml(root: Path, add: AddFile, run: RunWorkshop):
     add("pyproject.toml", "allowed_emails = ")
-    result = CliRunner().invoke(app, ["publish-check", str(root)])
+    result = run("publish-check", str(root))
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
     assert "pyproject.toml: " in result.output
@@ -219,9 +218,11 @@ def test_command_names_a_pyproject_that_is_not_valid_toml(root: Path, add: AddFi
     ],
     ids=["number", "one address as text", "not a table", "misspelled key"],
 )
-def test_command_names_a_wrong_publish_check_setting(root: Path, add: AddFile, setting: str, key: str):
+def test_command_names_a_wrong_publish_check_setting(
+    root: Path, add: AddFile, setting: str, key: str, run: RunWorkshop
+):
     add("pyproject.toml", f"[tool.workshop]\n{setting}\n")
-    result = CliRunner().invoke(app, ["publish-check", str(root)])
+    result = run("publish-check", str(root))
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
     assert "pyproject.toml: " in result.output
@@ -229,31 +230,31 @@ def test_command_names_a_wrong_publish_check_setting(root: Path, add: AddFile, s
 
 
 @pytest.mark.skipif(sys.platform == "darwin", reason="the file system of macOS can refuse such a name")
-def test_command_names_a_file_whose_name_is_not_utf_8(root: Path, add: AddFile):
+def test_command_names_a_file_whose_name_is_not_utf_8(root: Path, add: AddFile, run: RunWorkshop):
     add(os.fsdecode(b"caf\xe9.txt"), HOME_PATH)
-    result = CliRunner().invoke(app, ["publish-check", str(root)])
+    result = run("publish-check", str(root))
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
     assert r"caf\xe9.txt:1" in result.output
 
 
-def test_command_exits_with_0_when_clean(root: Path, add: AddFile):
+def test_command_exits_with_0_when_clean(root: Path, add: AddFile, run: RunWorkshop):
     add("README.md", "Hello")
-    result = CliRunner().invoke(app, ["publish-check", str(root)])
+    result = run("publish-check", str(root))
     assert result.exit_code == 0
 
 
-def test_command_outside_a_repository_exits_with_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_command_outside_a_repository_exits_with_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, run: RunWorkshop):
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
-    result = CliRunner().invoke(app, ["publish-check", str(tmp_path)])
+    result = run("publish-check", str(tmp_path))
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
 
 
 @pytest.mark.parametrize("name", ["missing", "notes.txt"], ids=["missing folder", "file"])
-def test_command_refuses_a_path_that_is_not_a_folder(tmp_path: Path, name: str):
+def test_command_refuses_a_path_that_is_not_a_folder(tmp_path: Path, name: str, run: RunWorkshop):
     (tmp_path / "notes.txt").write_text("Hello")
-    result = CliRunner().invoke(app, ["publish-check", str(tmp_path / name)])
+    result = run("publish-check", str(tmp_path / name))
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
     assert str(tmp_path / name) in result.output

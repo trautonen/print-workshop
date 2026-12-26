@@ -11,10 +11,8 @@ from typing import TYPE_CHECKING
 import pytest
 from build123d import Box, Cylinder, Pos
 from conftest import import_render
-from typer.testing import CliRunner
 
 from workshop.build import output_folder
-from workshop.cli import app
 from workshop.model import Hardware, Model, Part
 from workshop.project import Project, Run
 
@@ -34,10 +32,6 @@ RENDER_MARKS = [
 
 
 COMPARED_VIEWS = ["iso", "top"]
-
-
-def run(*arguments: str):
-    return CliRunner().invoke(app, list(arguments))
 
 
 def write_model(model: Model, folder: Path) -> None:
