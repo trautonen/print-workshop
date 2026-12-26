@@ -1,4 +1,3 @@
-import importlib
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -21,8 +20,6 @@ def rendered_projects(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     Request it before the repository fixture, which replaces sys.modules with a copy that imports do not read.
     """
-    # The command imports this module, and numpy in it cannot load a second time from the copy.
-    importlib.import_module("workshop.build")
     names: list[str] = []
 
     def render_runs(_repository: Path, runs: Sequence[Run], *_: object) -> list[object]:
@@ -32,7 +29,7 @@ def rendered_projects(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     stand_ins = {
         "comparison": SimpleNamespace(markdown_table=lambda _comparisons, _views: ""),
         "drawing": SimpleNamespace(parse_views=lambda _text: ["iso"], prepare_renderer=lambda: None),
-        "run": SimpleNamespace(render_runs=render_runs),
+        "run": SimpleNamespace(compared_run=None, render_runs=render_runs),
     }
     for name, stand_in in stand_ins.items():
         monkeypatch.setitem(sys.modules, f"workshop.render.{name}", stand_in)

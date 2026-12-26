@@ -1,4 +1,4 @@
-"""The projects of the repository, their settings, and a run of a project with its config file and printer."""
+"""The projects of the repository, their settings and example configs, and the selection and description of runs."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -109,3 +109,40 @@ def get_project(repository: Path, name: str) -> Project:
             raise WorkshopError(project.reason)
     names = ", ".join(project.settings.name for project in projects) or "none"
     raise WorkshopError(f'project "{name}": there is no such project. Projects: {names}')
+
+
+def select_runs(
+    repository: Path, name: str | None, config_file: Path | None, printer_name: str | None, *, select_all: bool
+) -> list[Run]:
+    """The runs that the arguments select. `--all` means every public project with each example."""
+    if select_all == (name is not None):
+        raise WorkshopError(
+            "arguments: a project name and --all are both given or both missing. Pass exactly one of them"
+        )
+    if select_all and config_file is not None:
+        raise WorkshopError(
+            "option --config: it cannot be combined with --all, which uses the example configs of each project. "
+            "Remove one of them"
+        )
+    if name is not None:
+        return [Run(get_project(repository, name), config_file, printer_name)]
+    projects, broken = find_projects(repository)
+    for project in broken:
+        raise WorkshopError(project.reason)
+    runs: list[Run] = []
+    for project in projects:
+        if not project.is_private:
+            config_files = example_config_files(project) if project.settings.config else [None]
+            runs += [Run(project, file, printer_name) for file in config_files]
+    return runs
+
+
+def example_config_files(project: Project) -> list[Path]:
+    """The config files in the project's examples/ folder, sorted."""
+    return sorted((project.folder / "examples").glob("*.toml"))
+
+
+def describe_run(run: Run) -> str:
+    """The name of the project, followed by the stem of the config file when there is one."""
+    name = run.project.settings.name
+    return f"{name} {run.config_file.stem}" if run.config_file else name

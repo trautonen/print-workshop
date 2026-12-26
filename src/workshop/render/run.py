@@ -1,4 +1,8 @@
-"""Renders each run, compares it with the base when a ref is given, and writes the files."""
+"""Renders each run and writes the files.
+
+When a ref is given, it also compares the run with the base. It also prepares what the Renders section of a pull request
+shows of the run.
+"""
 
 import functools
 import hashlib
@@ -13,9 +17,10 @@ from workshop.error import WorkshopError
 from workshop.export import part_shapes, write_assembly, write_step
 from workshop.model import Model
 from workshop.printer import printer_for
-from workshop.project import Run
+from workshop.project import Run, describe_run
+from workshop.pull_request import ComparedRun
 from workshop.render.base import ComparisonBase, base_checkout, build_base, empty_base_reason
-from workshop.render.comparison import Comparison, compare_scene
+from workshop.render.comparison import Comparison, Status, compare_scene, markdown_table
 from workshop.render.drawing import RenderedScene, render_scene
 from workshop.render.match import fill_same_space
 from workshop.render.scene import PartPair, load_scenes
@@ -46,6 +51,20 @@ class RunReport:
     renders: RunRenders
     empty_base_reason: str | None
     """Why the comparison treats the base as empty and what to change, or None when it does not."""
+
+
+def compared_run(repository: Path, run_report: RunReport, views: Sequence[str], *, has_heading: bool) -> ComparedRun:
+    """The run as the Renders section shows it: what differs from the base, with the images that this run wrote."""
+    files = {file.name: file.relative_to(repository) for file in run_report.files}
+    comparisons = run_report.renders.comparisons
+    differing = [item for item in comparisons if item.status != Status.UNCHANGED]
+    return ComparedRun(
+        f"### {describe_run(run_report.run)}" if has_heading else None,
+        markdown_table(differing, views) if differing else None,
+        images={item.part: files[item.image] for item in differing if item.image is not None},
+        unchanged_count=len(comparisons) - len(differing),
+        views=views,
+    )
 
 
 def write_head_steps(repository: Path, run: Run, folder: Path) -> None:
