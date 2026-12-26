@@ -13,10 +13,11 @@ from typer.core import TyperCommand
 
 from workshop.error import WorkshopError
 from workshop.filament import Filament
+from workshop.git import repository_top, tracked_files
 from workshop.hardware import join_sizes, load_catalogue, load_fits
 from workshop.new_project import create_project
 from workshop.project import Project, describe_broken_project, find_projects, find_repository, get_project
-from workshop.publish_check import NotARepositoryError, check_repository, repository_top, tracked_files
+from workshop.publish_check import check_repository
 from workshop.pull_request import ComparedRun, find_pull_request_number, write_renders_section
 
 if TYPE_CHECKING:
@@ -358,15 +359,12 @@ def count(number: int, noun: str) -> str:
 
 
 @app.command("publish-check")
+@error_messages()
 def publish_check(
-    root: Annotated[Path, typer.Argument(help="A folder in the repository to check.")] = Path(),
+    root: Annotated[Path, typer.Argument(readable=False, help="A folder in the repository to check.")] = Path(),
 ) -> None:
     """Look for private data in every file git would publish."""
-    try:
-        findings = check_repository(root)
-    except NotARepositoryError as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(2) from error
+    findings = check_repository(root)
     for finding in findings:
         typer.echo(str(finding))
     if findings:

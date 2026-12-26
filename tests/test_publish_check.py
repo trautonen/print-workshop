@@ -1,6 +1,7 @@
 import io
 import os
 import subprocess
+import sys
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -150,6 +151,12 @@ def test_file_name_with_spaces_and_accents_is_scanned(root: Path, add: AddFile):
     assert rules(root) == {("Difusor 45º V.txt", Rule.HOME_PATH)}
 
 
+@pytest.mark.parametrize("name", [" notes.txt", "notes\r.txt"], ids=["leading space", "carriage return"])
+def test_a_file_whose_name_text_handling_could_change_is_scanned(root: Path, add: AddFile, name: str):
+    add(name, HOME_PATH)
+    assert rules(root) == {(name, Rule.HOME_PATH)}
+
+
 def test_ignored_private_folder_is_not_scanned(root: Path, add: AddFile):
     add(".gitignore", "/private/\n")
     (root / "private").mkdir()
@@ -188,13 +195,32 @@ def test_command_exits_with_1_and_names_the_file(root: Path, add: AddFile):
     assert "notes.txt:1" in result.output
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="the file system of macOS can refuse such a name")
+def test_command_names_a_file_whose_name_is_not_utf_8(root: Path, add: AddFile):
+    add(os.fsdecode(b"caf\xe9.txt"), HOME_PATH)
+    result = CliRunner().invoke(app, ["publish-check", str(root)])
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert r"caf\xe9.txt:1" in result.output
+
+
 def test_command_exits_with_0_when_clean(root: Path, add: AddFile):
     add("README.md", "Hello")
     result = CliRunner().invoke(app, ["publish-check", str(root)])
     assert result.exit_code == 0
 
 
-def test_command_outside_a_repository_exits_with_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_command_outside_a_repository_exits_with_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     result = CliRunner().invoke(app, ["publish-check", str(tmp_path)])
-    assert result.exit_code == 2
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+
+
+@pytest.mark.parametrize("name", ["missing", "notes.txt"], ids=["missing folder", "file"])
+def test_command_refuses_a_path_that_is_not_a_folder(tmp_path: Path, name: str):
+    (tmp_path / "notes.txt").write_text("Hello")
+    result = CliRunner().invoke(app, ["publish-check", str(tmp_path / name)])
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert str(tmp_path / name) in result.output

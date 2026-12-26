@@ -2,7 +2,6 @@
 
 import io
 import re
-import subprocess
 import tomllib
 import zipfile
 import zlib
@@ -13,7 +12,7 @@ from pathlib import Path, PurePosixPath
 
 from PIL import ExifTags, Image, UnidentifiedImageError
 
-from workshop.error import WorkshopError
+from workshop.git import repository_top, tracked_files
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
 READABLE_PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
@@ -53,12 +52,10 @@ class Finding:
     message: str
 
     def __str__(self) -> str:
-        location = self.path if self.line is None else f"{self.path}:{self.line}"
+        # A name that is not UTF-8 holds surrogates, which cannot be printed.
+        path = self.path.encode(errors="surrogateescape").decode(errors="backslashreplace")
+        location = path if self.line is None else f"{path}:{self.line}"
         return f"{location}: {self.rule}: {self.message}"
-
-
-class NotARepositoryError(WorkshopError):
-    pass
 
 
 def check_repository(root: Path) -> list[Finding]:
@@ -66,19 +63,6 @@ def check_repository(root: Path) -> list[Finding]:
     top = repository_top(root)
     allowed_emails = read_allowed_emails(top)
     return [finding for name in tracked_files(top) for finding in check_tracked_file(top, name, allowed_emails)]
-
-
-def repository_top(root: Path) -> Path:
-    command = ["git", "-C", str(root), "rev-parse", "--show-toplevel"]
-    process = subprocess.run(command, capture_output=True, text=True, check=False)
-    if process.returncode != 0:
-        raise NotARepositoryError(f"{root} is not in a git repository. Pass a folder inside the repository to check")
-    return Path(process.stdout.removesuffix("\n"))
-
-
-def tracked_files(top: Path) -> list[str]:
-    process = subprocess.run(["git", "-C", str(top), "ls-files", "-z", "--cached"], capture_output=True, check=True)
-    return sorted({name.decode() for name in process.stdout.split(b"\0") if name})
 
 
 def read_allowed_emails(top: Path) -> frozenset[str]:

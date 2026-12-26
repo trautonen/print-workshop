@@ -12,12 +12,11 @@ import itertools
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import tomllib
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from io import BytesIO
@@ -34,11 +33,13 @@ from workshop.build import build_model, output_folder
 from workshop.error import FIX_CAUSE_ADVICE, WorkshopError
 from workshop.export import part_shapes, write_assembly, write_step
 from workshop.font import FONT_PATH
+from workshop.git import repository_top, run_git
 from workshop.joint_check import MAX_SHARED_VOLUME, shared_volume
 from workshop.mesh import mesh_shape
 from workshop.model import ASSEMBLY_NAME, Model
 from workshop.printer import LOCAL_SETTINGS_FILE, PRINTERS_FOLDER, printer_for, printer_names
 from workshop.project import SETTINGS_FILE, Project
+from workshop.uv import run_uv
 
 try:
     # The render extra is optional, so a plain `uv sync` has no pyvista to resolve. The handler below reports it.
@@ -559,27 +560,11 @@ def write_model_steps(model: Model, folder: Path) -> None:
     write_assembly(model, folder)
 
 
-def run_git(repository: Path, *arguments: str, advice: str) -> str:
-    """Runs git in the repository and returns its standard output.
-
-    The error for a failure gives the `advice`, followed by what git wrote to its standard error.
-    """
-    try:
-        process = subprocess.run(
-            ["git", "-C", str(repository), *arguments], capture_output=True, text=True, check=False
-        )
-    except FileNotFoundError as error:
-        raise WorkshopError("command git: it is not installed. Install git") from error
-    if process.returncode:
-        raise WorkshopError(f"command git {arguments[0]}: it failed. {advice}:\n{process.stderr.strip()}")
-    return process.stdout.strip()
-
-
 @contextmanager
 def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
     """Checks out the commit that `ref` names in a temporary worktree, and removes the worktree afterwards."""
     # This fails outside a git repository, where the next command would blame the ref.
-    run_git(repository, "rev-parse", "--show-toplevel", advice="Run the comparison in a git clone of the repository")
+    repository_top(repository)
     commit = run_git(
         repository,
         "rev-parse",
@@ -587,7 +572,7 @@ def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
         "--end-of-options",
         f"{ref}^{{commit}}",
         advice="Check that the ref given to --against exists",
-    )
+    ).strip()
     with tempfile.TemporaryDirectory() as temporary:
         folder = Path(temporary) / "base"
         run_git(
@@ -602,40 +587,17 @@ def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
         try:
             yield folder
         finally:
-            # The build leaves an untracked .venv and build/ behind, so removing it needs --force.
-            subprocess.run(
-                ["git", "-C", str(repository), "worktree", "remove", "--force", str(folder)],
-                capture_output=True,
-                check=False,
-            )
-
-
-def base_environment() -> dict[str, str]:
-    """The environment for commands in the base checkout, which must use its own environment, not the working tree's."""
-    return {key: value for key, value in os.environ.items() if key not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")}
-
-
-def run_uv(
-    base: Path, *arguments: str, extra_environment: dict[str, str] | None = None
-) -> subprocess.CompletedProcess[str]:
-    """Runs uv in the base checkout and returns the finished process, whatever its exit code.
-
-    The process gets the environment for commands in the base checkout, with `extra_environment` added to it.
-    """
-    environment = base_environment() | (extra_environment or {})
-    try:
-        return subprocess.run(
-            ["uv", *arguments], cwd=base, env=environment, capture_output=True, text=True, check=False
-        )
-    except FileNotFoundError as error:
-        raise WorkshopError("command uv: it is not installed. Install it from docs.astral.sh/uv") from error
+            # An error raised here would hide the error of the comparison.
+            with suppress(WorkshopError):
+                # The build leaves an untracked .venv and build/ behind, so removing it needs --force.
+                run_git(repository, "worktree", "remove", "--force", str(folder), advice=FIX_CAUSE_ADVICE)
 
 
 def base_takes_printer(base: Path) -> bool:
     """Whether the `build` command of the base checkout has the `--printer` option, which refs from before it lack."""
     # A forced colour setting puts escape codes inside the option names, except on a dumb terminal.
-    process = run_uv(base, "run", "--no-dev", "workshop", "build", "--help", extra_environment={"TERM": "dumb"})
-    return process.returncode == 0 and "--printer" in process.stdout
+    help_command = run_uv(base, "run", "--no-dev", "workshop", "build", "--help", extra_environment={"TERM": "dumb"})
+    return help_command.exit_code == 0 and "--printer" in help_command.standard_output
 
 
 def readable_base_settings(settings_file: Path) -> dict[str, object] | None:
@@ -721,22 +683,22 @@ def build_base(
     base_printers.mkdir(exist_ok=True)
     for name in set(printer_names(repository)) - set(printer_names(base)):
         shutil.copyfile(repository / PRINTERS_FOLDER / f"{name}.toml", base_printers / f"{name}.toml")
-    process = run_uv(base, *arguments)
+    build = run_uv(base, *arguments)
     folder = output_folder(base, project, base_config_file)
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
     if not (folder / f"{ASSEMBLY_NAME}.step").is_file():
         is_outside_config_file = base_config_file is not None and not base_config_file.is_relative_to(base)
         # The build starts an error about a config file with the path of the file.
-        if is_outside_config_file and str(base_config_file) in process.stderr:
+        if is_outside_config_file and str(base_config_file) in build.standard_error:
             raise WorkshopError(
                 f"config file {base_config_file}: the build of project {project.settings.name} at {ref} does not "
                 "accept it. Compare with a newer ref, or use a config file that is in the repository both at that ref "
-                f"and in the working tree:\n{process.stderr.strip()}"
+                f"and in the working tree:\n{build.standard_error.strip()}"
             )
         raise WorkshopError(
             f"project {project.settings.name}: the build at {ref} failed. "
-            f"Fix the build at that ref or give another ref to --against:\n{process.stderr.strip()}"
+            f"Fix the build at that ref or give another ref to --against:\n{build.standard_error.strip()}"
         )
     return folder
 

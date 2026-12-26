@@ -16,10 +16,19 @@ from unittest.mock import Mock
 import pytest
 from build123d import Box, Cylinder, Polygon, Pos, Rot, Torus, extrude
 from build123d.topology import Shape
-from conftest import PRINTER, PRINTER_SIZED_BLOCK, SIZED_BLOCK, AddDemo, FakeGh, import_render, write_wide_printer
+from conftest import (
+    PRINTER,
+    PRINTER_SIZED_BLOCK,
+    SIZED_BLOCK,
+    AddDemo,
+    FakeGh,
+    import_render,
+    install_stand_ins,
+    write_wide_printer,
+)
 from typer.testing import CliRunner
 
-from workshop import export, pull_request
+from workshop import export
 from workshop.build import output_folder
 from workshop.cli import app
 from workshop.error import WorkshopError
@@ -173,7 +182,7 @@ def fake_build_process(
     environments: list[dict[str, str]] | None = None,
     printers: list[Printer] | None = None,
 ) -> SimpleNamespace:
-    """A stand-in for the subprocess module that writes files instead of building.
+    """A stand-in for uv that writes files instead of building.
 
     A build writes empty files with the given names, or the steps of `model` when it is given. They go into the output
     folder of the config file after `--config`, or into the folder without a config when the command names none. The
@@ -183,13 +192,16 @@ def fake_build_process(
     appends it to the list. A real base build would sync a uv environment in the checkout.
     """
 
-    def run(command: list[str], *, cwd: Path, env: dict[str, str], **_: object) -> "subprocess.CompletedProcess[str]":
+    def run(
+        command: Sequence[str], *, cwd: Path, env: dict[str, str], **_: object
+    ) -> "subprocess.CompletedProcess[bytes]":
         if commands is not None:
-            commands.append(command)
+            commands.append(list(command))
         if environments is not None:
             environments.append(env)
         if command[-1] == "--help":
-            return subprocess.CompletedProcess(command, 0, stdout="--printer\n" if takes_printer else "--config\n")
+            help_text = b"--printer\n" if takes_printer else b"--config\n"
+            return subprocess.CompletedProcess(command, 0, stdout=help_text, stderr=b"")
         if printers is not None:
             printer_name = command[command.index("--printer") + 1] if "--printer" in command else None
             printers.append(printer_for(cwd, get_project(cwd, project.settings.name).folder, printer_name))
@@ -200,7 +212,7 @@ def fake_build_process(
             write_model(model, folder)
         for name in files:
             (folder / name).write_text("")
-        return subprocess.CompletedProcess(command, exit_code, stdout="", stderr=stderr)
+        return subprocess.CompletedProcess(command, exit_code, stdout=b"", stderr=stderr.encode())
 
     return SimpleNamespace(run=run)
 
@@ -637,7 +649,7 @@ def test_render_prints_one_overlap_notice_for_the_head_and_one_for_the_base(
     base_pairs = list(combinations(base_parts, 2))
     fake = fake_build_process(project, model=named_blocks(*base_parts, distance=2))
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake)
+    install_stand_ins(monkeypatch, uv=fake)
 
     def overlap_notices(stderr: str) -> list[list[tuple[str, ...]]]:
         """The pairs of parts on each line that names several parts. A line with a file path names only one."""
@@ -662,7 +674,7 @@ def test_a_comparison_prints_only_the_table_to_stdout_and_the_file_names_to_stde
 ):
     root, project, base = demo_with_base
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(8)))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(8)))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
@@ -681,7 +693,7 @@ def test_the_comparison_table_names_the_views_that_its_statuses_cover(
 ):
     _, project, base = demo_with_base
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5)))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5)))
 
     result = run("render", "demo", "--views", "top", "--against", "main")
 
@@ -695,7 +707,7 @@ def test_each_comparison_table_of_several_runs_has_a_heading_that_names_its_exam
     _, project, base = sized_demo_with_base
     small_block = Model(parts=[Part("block", Box(30, 10, 5))])
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=small_block))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=small_block))
 
     result = run("render", "--all", "--views", "iso", "--against", "main")
 
@@ -713,8 +725,7 @@ def test_a_comparison_of_two_examples_replaces_the_renders_section_with_both_and
     root, project, base = sized_demo_with_base
     gh = FakeGh("Text\n\n## Renders\n\nAn earlier table\n\n## Proof\n")
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(8)))
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh, uv=fake_build_process(project, model=block_model(8)))
     # The renders folder keeps the images of earlier runs, which are not part of this comparison.
     earlier_image = root / "build/demo/small/renders/earlier.compare.png"
     earlier_image.parent.mkdir(parents=True)
@@ -755,8 +766,7 @@ def test_the_renders_section_has_a_remark_below_the_table_only_when_every_part_i
     base_model = named_blocks(*kept_parts, *removed_parts, distance=2)
     gh = FakeGh()
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=base_model))
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh, uv=fake_build_process(project, model=base_model))
 
     result = run("render", "demo", "--views", "iso", "--against", "main", "--pr")
 
@@ -881,6 +891,15 @@ def test_base_checkout_is_removed_when_the_comparison_fails(repository: Path):
     assert worktrees(repository) == [str(repository.resolve())]
 
 
+def test_a_failed_removal_of_the_base_checkout_keeps_the_error_of_the_comparison(repository: Path):
+    commit_repository(repository)
+
+    with pytest.raises(WorkshopError, match="the build failed"), render.base_checkout(repository, "HEAD") as folder:
+        # git refuses to remove a locked worktree with one --force.
+        git(repository, "worktree", "lock", str(folder))
+        raise WorkshopError("the build failed")
+
+
 def test_base_checkout_keeps_the_record_of_a_worktree_whose_folder_is_moved_away(repository: Path):
     root = repository.resolve()
     commit_repository(root)
@@ -962,7 +981,7 @@ def test_a_project_with_another_name_in_the_base_is_reported_as_added_with_a_not
     settings_file.write_text(settings_file.read_text().replace('name = "demo"', 'name = "earlier-demo"'))
     commands: list[list[str]] = []
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, commands=commands))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
@@ -982,7 +1001,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_adde
     settings_file.write_text(settings_file.read_text() + f'{base_key} = "demo:Size"\n')
     commands: list[list[str]] = []
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, commands=commands))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
@@ -1007,7 +1026,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
     config_file.write_text("width = 30\n")
     commands: list[list[str]] = []
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, commands=commands))
 
     result = run("render", "demo", "--config", str(config_file), "--views", "iso", "--against", "main")
 
@@ -1035,7 +1054,7 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
     (base / "projects/demo/project.toml").write_text(settings)
     commands: list[list[str]] = []
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, exit_code=1, commands=commands))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
@@ -1053,7 +1072,7 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build_
     (base / "projects/demo/project.toml").write_text(settings)
     commands: list[list[str]] = []
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, exit_code=1, commands=commands))
 
     result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
 
@@ -1072,7 +1091,7 @@ def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_noti
     (root / config_file).write_text("width = 30\n")
     commands: list[list[str]] = []
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, commands=commands))
 
     result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
 
@@ -1094,7 +1113,7 @@ def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_
     commands: list[list[str]] = []
     fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake)
+    install_stand_ins(monkeypatch, uv=fake)
 
     result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
 
@@ -1116,7 +1135,7 @@ def test_both_sides_of_a_comparison_are_built_with_the_same_config_file_from_out
     commands: list[list[str]] = []
     fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake)
+    install_stand_ins(monkeypatch, uv=fake)
 
     result = run("render", "demo", "--config", str(config_file), "--views", "iso", "--against", "main")
 
@@ -1130,7 +1149,7 @@ def test_base_build_fails_when_it_writes_no_assembly(
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = demo_with_base
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, ["block.step"], exit_code=1))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, ["block.step"], exit_code=1))
 
     with pytest.raises(WorkshopError):
         render.build_base(root, base, project, None, "main")
@@ -1147,7 +1166,7 @@ def test_a_base_build_that_rejects_a_config_file_from_outside_the_repository_is_
     config_file = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
     config_file.write_text("width = 30\n")
     stderr = f"{config_file}: width: it is unknown" if names_config_file else "the build failed"
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, stderr=stderr))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, exit_code=1, stderr=stderr))
 
     with pytest.raises(WorkshopError) as raised:
         render.build_base(root, base, project, config_file, "main")
@@ -1163,7 +1182,7 @@ def test_a_base_build_that_rejects_a_config_file_of_the_repository_is_reported_a
     root, project, base = sized_demo_with_base
     config_file = "projects/demo/examples/small.toml"
     stderr = f"{base / config_file}: width: it is unknown"
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, exit_code=1, stderr=stderr))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, exit_code=1, stderr=stderr))
 
     with pytest.raises(WorkshopError) as raised:
         render.build_base(root, base, project, root / config_file, "main")
@@ -1177,7 +1196,7 @@ def test_base_build_that_exits_1_but_wrote_its_files_is_used(
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = demo_with_base
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, ["block.step", "assembly.step"], exit_code=1))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, ["block.step", "assembly.step"], exit_code=1))
 
     folder = render.build_base(root, base, project, None, "main")
 
@@ -1193,7 +1212,7 @@ def test_the_printer_goes_to_the_base_build_only_when_it_takes_the_option(
     commands: list[list[str]] = []
     fake = fake_build_process(project, model=block_model(5), takes_printer=takes_printer, commands=commands)
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake)
+    install_stand_ins(monkeypatch, uv=fake)
 
     list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
 
@@ -1212,7 +1231,7 @@ def test_a_comparison_with_a_named_printer_draws_the_head_for_that_printer(
     write_wide_printer(root)
     wide_block = Model(parts=[Part("block", Box(300, 10, 5))])
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=wide_block, takes_printer=True))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=wide_block, takes_printer=True))
 
     result = run("render", "demo", "--views", "iso", "--against", "main", "--printer", "wide")
 
@@ -1234,7 +1253,7 @@ def test_commands_in_the_base_do_not_get_the_python_environment_of_the_working_t
         project, model=block_model(5), takes_printer=True, commands=commands, environments=environments
     )
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake)
+    install_stand_ins(monkeypatch, uv=fake)
 
     list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
 
@@ -1248,14 +1267,14 @@ def test_commands_in_the_base_do_not_get_the_python_environment_of_the_working_t
 def test_the_printer_option_of_the_base_is_found_when_colour_is_forced(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str
 ):
-    def run_help(command: list[str], **options: Any) -> "subprocess.CompletedProcess[str]":
+    def run_help(command: Sequence[str], **options: Any) -> "subprocess.CompletedProcess[bytes]":
         """Runs the command line of the test environment, because uv would sync an environment in the base."""
         arguments = command[command.index("workshop") + 1 :]
         return subprocess.run([sys.executable, "-c", "from workshop.cli import app; app()", *arguments], **options)
 
     monkeypatch.setenv("TERM", "xterm-256color")
     monkeypatch.setenv(variable, "1")
-    monkeypatch.setattr(render, "subprocess", SimpleNamespace(run=run_help))
+    install_stand_ins(monkeypatch, uv=SimpleNamespace(run=run_help))
 
     assert render.base_takes_printer(tmp_path) is True
 
@@ -1268,7 +1287,7 @@ def test_the_base_build_gets_the_printer_of_the_untracked_local_settings(
     write_wide_printer(root)
     (root / settings_folder / "settings.local.toml").write_text('printer = "wide"\n')
     printers: list[Printer] = []
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5), printers=printers))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5), printers=printers))
 
     render.build_base(root, base, project, None, "main")
 
@@ -1283,7 +1302,7 @@ def test_the_base_build_finds_a_printer_that_only_the_working_tree_has(
     printers: list[Printer] = []
     fake = fake_build_process(project, model=block_model(5), takes_printer=True, printers=printers)
     use_base_folder(monkeypatch, base)
-    monkeypatch.setattr(render, "subprocess", fake)
+    install_stand_ins(monkeypatch, uv=fake)
 
     result = run("render", "demo", "--views", "iso", "--against", "main", "--printer", "wide")
 
@@ -1298,7 +1317,7 @@ def test_a_printer_that_the_base_has_keeps_its_own_values(
     write_wide_printer(root)
     (base / "printers").mkdir()
     (base / "printers/wide.toml").write_text(PRINTER.replace("200", "250"))
-    monkeypatch.setattr(render, "subprocess", fake_build_process(project, model=block_model(5)))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5)))
 
     render.build_base(root, base, project, None, "main")
 
