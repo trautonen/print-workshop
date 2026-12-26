@@ -26,7 +26,7 @@ uv run workshop build <project> --config <file.toml>  # Build one parametric pro
 - Never add files of `private/` to this repository. It is a separate git repository, so commit them from inside it.
 - Never clear or delete an output folder. Overwrite generated files by name.
 - Never open, check or change the owner's presets in Bambu Studio's user folder.
-- Never write G-code, filament values or preset values into a Bambu project.
+- Never write G-code, filament values or preset values into a Bambu project, except the object settings listed in [docs/modeling-rules.md](docs/modeling-rules.md). Add to that list only with the owner's approval.
 - Never run `git clean` with `-x` or `-X`. It deletes ignored files that cannot be restored, such as `plans/`, `scratch/` and `*.local.toml`, and with a second `-f` also `private/`.
 
 ## Working files
