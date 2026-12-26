@@ -4,20 +4,20 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 from collections.abc import Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from itertools import batched, combinations
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
 import pytest
 from build123d import Box, Cylinder, Polygon, Pos, Rot, Torus, extrude
 from build123d.topology import Shape
 from conftest import (
+    DEMO_SETTINGS,
     PRINTER,
     PRINTER_SIZED_BLOCK,
     SIZED_BLOCK,
@@ -199,17 +199,16 @@ def fake_build_process(
     *,
     model: Model | None = None,
     unsuccessful_build: UnsuccessfulBuild | None = None,
-    takes_printer: bool = False,
     recorder: BuildRecorder | None = None,
 ) -> SimpleNamespace:
     """A stand-in for uv that writes files instead of building.
 
     A build writes the steps of `model` when it is given. They go into the output folder of the config file after
     `--config`, or into the folder without a config when the command names none. The build exits with 0, or as
-    `unsuccessful_build` says when it is given. The help command lists `--printer` when `takes_printer` is set. Every
-    command and its environment are appended to `recorder`. When the recorder has a list of printers, a build looks up
-    its printer in its working folder, by the name after `--printer` or else in the local settings, and appends it to
-    the list. A real base build would sync a uv environment in the checkout.
+    `unsuccessful_build` says when it is given. Every command and its environment are appended to `recorder`. When the
+    recorder has a list of printers, a build looks up its printer in its working folder, by the name after `--printer`
+    or else in the local settings, and appends it to the list. A real base build would sync a uv environment in the
+    checkout.
     """
     recorder = recorder or BuildRecorder()
 
@@ -218,9 +217,6 @@ def fake_build_process(
     ) -> "subprocess.CompletedProcess[bytes]":
         recorder.commands.append(list(command))
         recorder.environments.append(env)
-        if command[-1] == "--help":
-            help_text = b"--printer\n" if takes_printer else b"--config\n"
-            return subprocess.CompletedProcess(command, 0, stdout=help_text, stderr=b"")
         if recorder.printers is not None:
             printer_name = command[command.index("--printer") + 1] if "--printer" in command else None
             recorder.printers.append(printer_for(cwd, get_project(cwd, project.settings.name).folder, printer_name))
@@ -964,17 +960,13 @@ def test_a_missing_git_is_reported(repository: Path, monkeypatch: pytest.MonkeyP
         pass
 
 
-@pytest.mark.parametrize("printer_name", [None, "wide"])
-def test_a_missing_uv_is_reported(
-    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, printer_name: str | None
-):
+def test_a_missing_uv_is_reported(demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch):
     root, project, base = demo_with_base
-    write_wide_printer(root)
     use_base_folder(monkeypatch, base)
     monkeypatch.setenv("PATH", str(root))
 
     with pytest.raises(WorkshopError):
-        list(render.render_runs(root, [(project, None)], ["iso"], "main", printer_name))
+        list(render.render_runs(root, [(project, None)], ["iso"], "main", None))
 
 
 def test_a_project_that_the_base_does_not_have_is_reported_as_added(
@@ -1013,13 +1005,12 @@ def test_a_project_with_another_name_in_the_base_is_reported_as_added_with_a_not
     assert recorder.commands == []
 
 
-@pytest.mark.parametrize("base_key", ["config", "parameters"])
 def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_added_with_a_notice(
-    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, base_key: str
+    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     _, project, base = demo_with_base
     settings_file = base / "projects/demo/project.toml"
-    settings_file.write_text(settings_file.read_text() + f'{base_key} = "demo:Size"\n')
+    settings_file.write_text(settings_file.read_text() + 'config = "demo:Size"\n')
     recorder = BuildRecorder()
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake_build_process(project, recorder=recorder))
@@ -1061,11 +1052,10 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
 @pytest.mark.parametrize(
     "settings",
     [
-        'name = "demo"\nunknown_field = 1\n',
-        'name = "demo"\nconfig = 1\n',
         "name = \n",
-        "name = 1\n",
-        'name = 1\nconfig = "demo:Size"\n',
+        DEMO_SETTINGS.replace('name = "demo"', "name = 1"),
+        DEMO_SETTINGS + "config = 1\n",
+        DEMO_SETTINGS + 'config = "demo:Size"\nunknown_field = 1\n',
     ],
 )
 def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
@@ -1086,7 +1076,13 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
     assert len(recorder.commands) == 1
 
 
-@pytest.mark.parametrize("settings", ["name = \n", 'name = "demo"\nconfig = 1\n'])
+@pytest.mark.parametrize(
+    "settings",
+    [
+        "name = \n",
+        DEMO_SETTINGS + "unknown_field = 1\n",
+    ],
+)
 def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build_of_a_run_with_a_config_file(
     sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, settings: str
 ):
@@ -1127,13 +1123,10 @@ def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_noti
     assert recorder.commands == []
 
 
-@pytest.mark.parametrize("base_key", ["config", "parameters"])
 def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_file(
-    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, base_key: str
+    sized_demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = sized_demo_with_base
-    settings_file = base / "projects/demo/project.toml"
-    settings_file.write_text(settings_file.read_text().replace("config = ", f"{base_key} = "))
     config_file = "projects/demo/examples/small.toml"
     recorder = BuildRecorder()
     fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), recorder=recorder)
@@ -1178,7 +1171,7 @@ def test_base_build_fails_when_it_writes_no_assembly(
     install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError):
-        render.build_base(root, render.ComparisonBase(base, "main"), project, None)
+        render.build_base(root, render.ComparisonBase(base, "main"), project, None, None)
 
 
 @pytest.mark.parametrize("names_config_file", [True, False])
@@ -1196,7 +1189,7 @@ def test_a_base_build_that_rejects_a_config_file_from_outside_the_repository_is_
     install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, render.ComparisonBase(base, "main"), project, config_file)
+        render.build_base(root, render.ComparisonBase(base, "main"), project, config_file, None)
 
     first_line = str(raised.value).splitlines()[0]
     assert (str(config_file) in first_line) == names_config_file
@@ -1213,7 +1206,7 @@ def test_a_base_build_that_rejects_a_config_file_of_the_repository_is_reported_a
     install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, render.ComparisonBase(base, "main"), project, root / config_file)
+        render.build_base(root, render.ComparisonBase(base, "main"), project, root / config_file, None)
 
     first_line = str(raised.value).splitlines()[0]
     assert str(base / config_file) not in first_line
@@ -1227,29 +1220,9 @@ def test_base_build_that_exits_1_but_wrote_its_files_is_used(
     fake = fake_build_process(project, unsuccessful_build=UnsuccessfulBuild(["block.step", "assembly.step"]))
     install_stand_ins(monkeypatch, uv=fake)
 
-    folder = render.build_base(root, render.ComparisonBase(base, "main"), project, None)
+    folder = render.build_base(root, render.ComparisonBase(base, "main"), project, None, None)
 
     assert folder == output_folder(base, project, None)
-
-
-@pytest.mark.parametrize("takes_printer", [True, False])
-def test_the_printer_goes_to_the_base_build_only_when_it_takes_the_option(
-    demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch, takes_printer: bool
-):
-    root, project, base = demo_with_base
-    write_wide_printer(root)
-    recorder = BuildRecorder()
-    fake = fake_build_process(project, model=block_model(5), takes_printer=takes_printer, recorder=recorder)
-    use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, uv=fake)
-
-    list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
-
-    command = next(command for command in recorder.commands if command[-1] != "--help")
-    if takes_printer:
-        assert command[-2:] == ["--printer", "wide"]
-    else:
-        assert "--printer" not in command
 
 
 def test_a_comparison_with_a_named_printer_draws_the_head_for_that_printer(
@@ -1260,7 +1233,7 @@ def test_a_comparison_with_a_named_printer_draws_the_head_for_that_printer(
     write_wide_printer(root)
     wide_block = Model(parts=[Part("block", Box(300, 10, 5))])
     use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=wide_block, takes_printer=True))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=wide_block))
 
     result = run("render", "demo", "--views", "iso", "--against", "main", "--printer", "wide")
 
@@ -1272,37 +1245,19 @@ def test_commands_in_the_base_do_not_get_the_python_environment_of_the_working_t
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = demo_with_base
-    write_wide_printer(root)
     monkeypatch.setenv("VIRTUAL_ENV", "/working-tree/.venv")
     monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", "/working-tree/.venv")
     monkeypatch.setenv("UNRELATED", "kept")
     recorder = BuildRecorder()
-    fake = fake_build_process(project, model=block_model(5), takes_printer=True, recorder=recorder)
+    fake = fake_build_process(project, model=block_model(5), recorder=recorder)
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake)
 
-    list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
+    list(render.render_runs(root, [(project, None)], ["iso"], "main", None))
 
-    assert [command[-1] == "--help" for command in recorder.commands] == [True, False]
-    for environment in recorder.environments:
-        assert environment["UNRELATED"] == "kept"
-        assert not {"VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT"} & environment.keys()
-
-
-@pytest.mark.parametrize("variable", ["FORCE_COLOR", "PY_COLORS", "GITHUB_ACTIONS"])
-def test_the_printer_option_of_the_base_is_found_when_colour_is_forced(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str
-):
-    def run_help(command: Sequence[str], **options: Any) -> "subprocess.CompletedProcess[bytes]":
-        """Runs the command line of the test environment, because uv would sync an environment in the base."""
-        arguments = command[command.index("workshop") + 1 :]
-        return subprocess.run([sys.executable, "-c", "from workshop.cli import app; app()", *arguments], **options)
-
-    monkeypatch.setenv("TERM", "xterm-256color")
-    monkeypatch.setenv(variable, "1")
-    install_stand_ins(monkeypatch, uv=SimpleNamespace(run=run_help))
-
-    assert render.base_takes_printer(tmp_path) is True
+    [environment] = recorder.environments
+    assert environment["UNRELATED"] == "kept"
+    assert not {"VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT"} & environment.keys()
 
 
 @pytest.mark.parametrize("settings_folder", [".", "projects/demo"])
@@ -1315,7 +1270,7 @@ def test_the_base_build_gets_the_printer_of_the_untracked_local_settings(
     recorder = BuildRecorder(printers=[])
     install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5), recorder=recorder))
 
-    render.build_base(root, render.ComparisonBase(base, "main"), project, None)
+    render.build_base(root, render.ComparisonBase(base, "main"), project, None, None)
 
     assert [printer.plate.width for printer in recorder.printers or []] == [300]
 
@@ -1326,7 +1281,7 @@ def test_the_base_build_finds_a_printer_that_only_the_working_tree_has(
     root, project, base = demo_with_base
     write_wide_printer(root)
     recorder = BuildRecorder(printers=[])
-    fake = fake_build_process(project, model=block_model(5), takes_printer=True, recorder=recorder)
+    fake = fake_build_process(project, model=block_model(5), recorder=recorder)
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake)
 
@@ -1345,6 +1300,6 @@ def test_a_printer_that_the_base_has_keeps_its_own_values(
     (base / "printers/wide.toml").write_text(PRINTER.replace("200", "250"))
     install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5)))
 
-    render.build_base(root, render.ComparisonBase(base, "main"), project, None)
+    render.build_base(root, render.ComparisonBase(base, "main"), project, None, None)
 
     assert printer_for(base, base / "projects/demo", "wide").plate.width == 250

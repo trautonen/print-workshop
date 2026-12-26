@@ -37,7 +37,7 @@ from workshop.joint_check import MAX_SHARED_VOLUME, shared_volume
 from workshop.mesh import mesh_shape
 from workshop.model import ASSEMBLY_NAME, Model
 from workshop.printer import LOCAL_SETTINGS_FILE, PRINTERS_FOLDER, printer_for, printer_names
-from workshop.project import SETTINGS_FILE, Project
+from workshop.project import SETTINGS_FILE, Project, ProjectSettings
 from workshop.toml_file import read_file
 from workshop.uv import run_uv
 
@@ -214,8 +214,6 @@ class ComparisonBase:
     """The folder of its checkout."""
     ref: str
     """The ref that it was checked out from."""
-    printer_name: str | None = None
-    """The printer name that its build gets, or None when no printer is passed on."""
 
 
 @dataclass(frozen=True)
@@ -632,25 +630,16 @@ def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
                 run_git(repository, "worktree", "remove", "--force", str(folder), advice=FIX_CAUSE_ADVICE)
 
 
-def base_takes_printer(checkout_folder: Path) -> bool:
-    """Whether the `build` command of the base checkout has the `--printer` option, which refs from before it lack."""
-    # A forced colour setting puts escape codes inside the option names, except on a dumb terminal.
-    help_command = run_uv(
-        checkout_folder, "run", "--no-dev", "workshop", "build", "--help", extra_environment={"TERM": "dumb"}
-    )
-    return help_command.exit_code == 0 and "--printer" in help_command.standard_output
+def readable_base_settings(settings_file: Path) -> ProjectSettings | None:
+    """The settings of a project in the base, or None when the file cannot be used.
 
-
-def readable_base_settings(settings_file: Path) -> dict[str, object] | None:
-    """The settings of a project in the base, or None when the file cannot be parsed or has no readable name.
-
-    Only the base's own build can judge the settings, so they are not validated here.
+    The file cannot be used when it cannot be read, is not valid TOML or has values that do not validate. The base's own
+    build judges such a file.
     """
     try:
-        settings = read_file(settings_file.parent, settings_file.name, dict[str, object])
+        return read_file(settings_file.parent, settings_file.name, ProjectSettings)
     except WorkshopError:
         return None
-    return settings if isinstance(settings.get("name"), str) else None
 
 
 def config_file_for_base(repository: Path, checkout_folder: Path, config_file: Path) -> Path:
@@ -671,15 +660,13 @@ def empty_base_reason(repository: Path, base: ComparisonBase, project: Project, 
             "Compare with a ref that has the project"
         )
     settings = readable_base_settings(settings_file)
-    if settings is not None and settings["name"] != project.settings.name:
+    if settings is not None and settings.name != project.settings.name:
         return (
-            f"its name at {base.ref} is {settings['name']}, so every part is reported as added. "
+            f"its name at {base.ref} is {settings.name}, so every part is reported as added. "
             "Restore that name to compare the geometry"
         )
-    # Refs before the key was renamed to `config` name it `parameters`.
-    config_entry = None if settings is None else settings.get("config", settings.get("parameters"))
     if config_file is not None:
-        if settings is not None and config_entry is None:
+        if settings is not None and settings.config is None:
             return (
                 f"it takes no config file at {base.ref} and takes one in the working tree, "
                 "so every part is reported as added. Compare with a ref where the project takes a config file"
@@ -691,7 +678,7 @@ def empty_base_reason(repository: Path, base: ComparisonBase, project: Project, 
                 "so every part is reported as added. Compare with a ref that has the file, "
                 "or pass a copy of the file from outside the repository to --config"
             )
-    elif isinstance(config_entry, str):
+    elif settings is not None and settings.config is not None:
         return (
             f"it takes a config file at {base.ref} and none in the working tree, so every part is reported as added. "
             "Compare with a ref where the project takes no config file"
@@ -699,11 +686,13 @@ def empty_base_reason(repository: Path, base: ComparisonBase, project: Project, 
     return None
 
 
-def build_base(repository: Path, base: ComparisonBase, project: Project, config_file: Path | None) -> Path:
+def build_base(
+    repository: Path, base: ComparisonBase, project: Project, config_file: Path | None, printer_name: str | None
+) -> Path:
     """Builds the project in the base checkout with the base's own code and returns its output folder.
 
-    Copies the local settings into the base, and the printers of the working tree that the base lacks. Passes the
-    printer name of the base to the build when it has one.
+    Copies the local settings into the base, and the printers of the working tree that the base lacks. The build gets
+    `--printer` when a printer name is given.
     """
     project_folder = project.folder.relative_to(repository)
     arguments = ["run", "--no-dev", "workshop", "build", project.settings.name]
@@ -712,8 +701,8 @@ def build_base(repository: Path, base: ComparisonBase, project: Project, config_
     )
     if base_config_file is not None:
         arguments += ["--config", str(base_config_file)]
-    if base.printer_name is not None:
-        arguments += ["--printer", base.printer_name]
+    if printer_name is not None:
+        arguments += ["--printer", printer_name]
     for relative in (Path(LOCAL_SETTINGS_FILE), project_folder / LOCAL_SETTINGS_FILE):
         if (repository / relative).is_file():
             shutil.copyfile(repository / relative, base.checkout_folder / relative)
@@ -752,8 +741,7 @@ def render_runs(
 ) -> Iterator[RunReport]:
     """Renders each run into the `renders` folder of its output folder, and compares with `ref` when given.
 
-    The `printer_name` overrides the local settings in the working tree. The base build gets it too when its
-    `build` command has the option.
+    The `printer_name` overrides the local settings in the working tree and in the base.
     """
     if ref is None:
         yield from render_each(repository, runs, views, printer_name, None)
@@ -765,8 +753,7 @@ def render_runs(
                 "Render it without --against"
             )
     with base_checkout(repository, ref) as checkout_folder:
-        base_printer_name = printer_name if printer_name is not None and base_takes_printer(checkout_folder) else None
-        base = ComparisonBase(checkout_folder, ref, base_printer_name)
+        base = ComparisonBase(checkout_folder, ref)
         yield from render_each(repository, runs, views, printer_name, base)
 
 
@@ -791,7 +778,7 @@ def render_each(
             if base is not None:
                 reason = empty_base_reason(repository, base, project, config_file)
                 if reason is None:
-                    base_folder = build_base(repository, base, project, config_file)
+                    base_folder = build_base(repository, base, project, config_file, printer_name)
                 else:
                     base_folder = Path(temporary) / "empty"
                     base_folder.mkdir()

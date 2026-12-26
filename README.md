@@ -21,7 +21,7 @@ uv installs Python 3.13 if it is missing.
 printer = "x2d"
 ```
 
-A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check` or `workshop render` chooses a printer for that run and overrides `settings.local.toml`. [Renders](#renders) describes an exception for `--against`. To add a printer, add a file to `printers/`.
+A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check` or `workshop render` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`.
 
 ## Projects
 
@@ -90,7 +90,9 @@ Each run replaces the whole Renders section. To show several examples or project
 
 A status covers only what the rendered views show. A change that none of them shows is reported as unchanged, so choose views with `--views` that show it.
 
-`--printer` always applies to the head. It applies to the base only when `workshop build` at that ref has the option. Otherwise the base uses the printer from your `settings.local.toml`, and a difference can come from the printer alone. The command does not report this. A comparison with such a ref needs a `settings.local.toml` in the repository or in the project's folder, even when you give `--printer`. Without one, the base build fails and the command stops with an error. For a printer that the ref has in `printers/`, the base uses the file at the ref. For a printer that the ref lacks, it uses the file from the working tree.
+`--against` needs a ref whose `workshop build` has the current command options and whose `project.toml` has the current keys, such as `name`, `entry` and `config`. With an older ref, the base build can fail. The command then stops and shows the error of that build.
+
+`--printer` applies to both the head and the base. For a printer that the ref has in `printers/`, the base uses the file at the ref. For a printer that the ref lacks, it uses the file from the working tree.
 
 ## Screws and fits
 
