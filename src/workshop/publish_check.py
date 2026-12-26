@@ -33,6 +33,8 @@ FILLED_AUTHOR_FIELD = re.compile(
 
 
 class Rule(StrEnum):
+    """The kinds of problem that the publish check finds."""
+
     HOME_PATH = "home-path"
     EMAIL = "email"
     PHOTO_LOCATION = "photo-location"
@@ -61,19 +63,27 @@ class Finding:
 
 
 class PublishCheckSettings(TomlTable):
+    """The [tool.workshop.publish-check] table of pyproject.toml."""
+
     allowed_emails: tuple[str, ...] = ()
 
 
 # The tables around publish-check are not TomlTable classes, because pyproject.toml holds keys that other tools read.
 class WorkshopToolSettings(BaseModel):
+    """The [tool.workshop] table of pyproject.toml."""
+
     publish_check: PublishCheckSettings = Field(default_factory=PublishCheckSettings, alias="publish-check")
 
 
 class ToolSettings(BaseModel):
+    """The [tool] table of pyproject.toml."""
+
     workshop: WorkshopToolSettings = Field(default_factory=WorkshopToolSettings)
 
 
 class PyprojectFile(BaseModel):
+    """The part of pyproject.toml that the publish check reads."""
+
     tool: ToolSettings = Field(default_factory=ToolSettings)
 
 
@@ -85,6 +95,7 @@ def repository_findings(root: Path) -> list[Finding]:
 
 
 def read_allowed_emails(top: Path) -> frozenset[str]:
+    """The email addresses that pyproject.toml allows."""
     if not (top / PYPROJECT_FILE).is_file():
         return frozenset()
     pyproject = read_file(top, PYPROJECT_FILE, PyprojectFile)
@@ -92,6 +103,7 @@ def read_allowed_emails(top: Path) -> frozenset[str]:
 
 
 def tracked_file_findings(top: Path, name: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+    """The findings in one tracked file of the repository."""
     if name.startswith("private/"):
         yield Finding(
             name,
@@ -134,6 +146,7 @@ def content_findings(name: str, content: bytes, allowed_emails: frozenset[str]) 
 
 
 def text_findings(name: str, text: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+    """The findings in the lines of a text."""
     for number, line in enumerate(text.splitlines(), start=1):
         if HOME_PATH.search(line):
             yield Finding(
@@ -152,10 +165,12 @@ def text_findings(name: str, text: str, allowed_emails: frozenset[str]) -> Itera
 
 
 def is_allowed_email(email: str, allowed_emails: frozenset[str]) -> bool:
+    """Whether the address may be published."""
     return email in allowed_emails or email.startswith("git@") or email.endswith(ALLOWED_EMAIL_DOMAINS)
 
 
 def photo_findings(name: str, content: bytes) -> Iterator[Finding]:
+    """The findings in a photo: location data, or content that cannot be opened."""
     try:
         with Image.open(io.BytesIO(content)) as image:
             location = image.getexif().get_ifd(ExifTags.IFD.GPSInfo)
@@ -174,6 +189,7 @@ def photo_findings(name: str, content: bytes) -> Iterator[Finding]:
 
 
 def findings_in_3mf(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+    """The findings in a 3MF file and its entries."""
     if name.lower().endswith(".gcode.3mf"):
         yield Finding(
             name, None, Rule.GCODE, "sliced G-code does not belong in the repository. Remove it with git rm --cached"

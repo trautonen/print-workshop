@@ -20,6 +20,8 @@ ImportPath = Annotated[str, StringConstraints(pattern=r"^[a-z_][a-z0-9_.]*:[A-Za
 
 
 class ProjectSettings(TomlTable):
+    """The contents of a project's project.toml."""
+
     name: Annotated[str, StringConstraints(pattern=PROJECT_NAME_PATTERN)]
     description: str
     entry: ImportPath
@@ -28,6 +30,8 @@ class ProjectSettings(TomlTable):
 
 @dataclass(frozen=True)
 class Project:
+    """A project whose settings are valid."""
+
     folder: Path
     settings: ProjectSettings
     is_private: bool
@@ -35,6 +39,8 @@ class Project:
 
 @dataclass(frozen=True)
 class BrokenProject:
+    """A project whose settings cannot be read, with the reason."""
+
     folder: Path
     reason: str
 
@@ -49,6 +55,7 @@ def find_repository(start: Path) -> Path:
 
 
 def is_repository(folder: Path) -> bool:
+    """Whether the folder is the root of the print-workshop repository."""
     try:
         settings = read_file(folder, PYPROJECT_FILE, dict[str, object])
     except WorkshopError:
@@ -80,6 +87,7 @@ def find_projects(repository: Path) -> tuple[list[Project], list[BrokenProject]]
 
 
 def get_project(repository: Path, name: str) -> Project:
+    """The project of this name. An unknown name or a broken project is an error."""
     projects, broken = find_projects(repository)
     for project in projects:
         if project.settings.name == name:

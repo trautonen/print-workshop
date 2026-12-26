@@ -41,6 +41,7 @@ def import_from_project(project: Project, import_path: str) -> object:
 
 
 def config_model(project: Project) -> type[BaseModel] | None:
+    """The Pydantic model of the project's config. None when the project takes no config."""
     if project.settings.config is None:
         return None
     model = import_from_project(project, project.settings.config)
@@ -53,10 +54,12 @@ def config_model(project: Project) -> type[BaseModel] | None:
 
 
 def example_config_files(project: Project) -> list[Path]:
+    """The config files in the project's examples/ folder, sorted."""
     return sorted((project.folder / "examples").glob("*.toml"))
 
 
 def load_config(project: Project, config_file: Path | None) -> BaseModel | None:
+    """The config that the file holds. None when the project takes no config."""
     model = config_model(project)
     name = project.settings.name
     if model is None:
@@ -92,6 +95,7 @@ def build_model(project: Project, config_file: Path | None, printer: Printer) ->
 
 
 def output_folder(repository: Path, project: Project, config_file: Path | None) -> Path:
+    """The folder that a build of the project with this config file writes to."""
     folder = repository / BUILD_FOLDER / project.settings.name
     return folder if config_file is None else folder / config_file.stem
 
@@ -124,5 +128,6 @@ def project_results(
 
 
 def describe_config(project: Project) -> str:
+    """The JSON Schema of the project's config, and an empty object when the project takes none."""
     model = config_model(project)
     return json.dumps({} if model is None else model.model_json_schema(), indent=2)

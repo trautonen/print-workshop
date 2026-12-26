@@ -34,6 +34,8 @@ class ComparedRun:
 
 @dataclass(frozen=True)
 class PullRequest:
+    """The number and description of a pull request."""
+
     number: int
     body: str
 
@@ -99,10 +101,12 @@ def replace_renders_section(body: str, section: str) -> str:
 
 
 def has_renders_section(body: str) -> bool:
+    """Whether the body has a Renders section."""
     return any(is_renders_heading(level, title) for _, level, title in headings(body))
 
 
 def is_renders_heading(level: int, title: str) -> bool:
+    """Whether a heading of this level and title starts the Renders section."""
     return level == 2 and title == SECTION_TITLE
 
 

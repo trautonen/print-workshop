@@ -65,6 +65,8 @@ class Hardware:
 
 @dataclass(frozen=True)
 class Model:
+    """The parts of a project, with the hardware and the screw joints in their assembly."""
+
     parts: Sequence[Part]
     hardware: Sequence[Hardware] = ()
     joints: "Sequence[Joint]" = ()
@@ -87,4 +89,5 @@ class Model:
 
 
 def inlay_file_name(part_name: str, inlay_name: str) -> str:
+    """The name, without a suffix, of the file that an inlay is written to."""
     return f"{part_name}_{re.sub(r'[^a-z0-9]+', '_', inlay_name.lower()).strip('_')}"

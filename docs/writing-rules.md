@@ -24,6 +24,9 @@ project cable-clip: projects/cable-clip already exists. Choose another name
 
 ## Docstrings
 
+- Give every public class and every public module-level function in `src/workshop/` and `projects/` a docstring.
+- Properties, validator methods and test functions need none.
+- Start the docstring of a `check_*` function that is not a CLI command with a third-person verb, also when the function returns a value. Say when it stops, such as `Stops with a message when the range does not end after it starts.`
 - Give a function that returns a value a noun-phrase docstring.
 - Give a function with effects a docstring with a third-person verb, such as `Prints` or `Checks`.
 - Use the imperative only for CLI commands and flags.

@@ -13,6 +13,7 @@ LOCAL_SETTINGS_FILE = "settings.local.toml"
 
 
 def check_range(reach: tuple[float, float]) -> tuple[float, float]:
+    """Stops with a message when the range does not end after it starts. Returns the range unchanged."""
     if reach[0] >= reach[1]:
         raise ValueError("the range does not end after it starts. Make the first value smaller than the second")
     return reach
@@ -52,6 +53,8 @@ class Nozzle(TomlTable):
 
 
 class Printer(TomlTable):
+    """A printer in printers/, with its plate and nozzles."""
+
     name: str
     plate: Plate
     nozzles: tuple[Nozzle, ...] = Field(alias="nozzle", min_length=1)
@@ -73,6 +76,8 @@ class Printer(TomlTable):
 
 
 class LocalSettings(TomlTable):
+    """The contents of a settings.local.toml file."""
+
     printer: str
 
 
@@ -100,8 +105,10 @@ def load_known_printer(repository: Path, name: str, source: str) -> Printer:
 
 
 def printer_names(repository: Path) -> list[str]:
+    """The names of the printers in printers/, sorted."""
     return sorted(file.stem for file in (repository / PRINTERS_FOLDER).glob("*.toml"))
 
 
 def load_printer(repository: Path, name: str) -> Printer:
+    """The printer that the file of this name in printers/ describes."""
     return read_file(repository, f"{PRINTERS_FOLDER}/{name}.toml", Printer)

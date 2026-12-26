@@ -67,6 +67,8 @@ LIGHTS = (((-1.0, 1.0, 1.0), 0.75), ((1.0, 0.3, 1.0), 0.3))
 
 @dataclass(frozen=True)
 class View:
+    """Where the camera of a render is, and which way is up in the image."""
+
     direction: tuple[float, float, float]
     """From the centre of the model to the camera."""
     up: tuple[float, float, float]
@@ -112,6 +114,8 @@ type ShapePredicate = Callable[[Shape, Shape], bool]
 
 @dataclass(frozen=True)
 class Body:
+    """One body of a scene, with its mesh and colour."""
+
     shape: Shape
     """The CAD shape. In the assembly, a body of a part has the shape from the part's own file, so that a comparison
     recognises a pair of bodies that it has already checked. The mesh is from the assembly file."""
@@ -132,6 +136,8 @@ class Scene:
 
 @dataclass(frozen=True)
 class Scenes:
+    """The scenes of the parts in one folder of STEP files, and of the assembly when the folder has one."""
+
     parts: dict[str, Scene]
     assembly: Scene | None
 
@@ -160,6 +166,8 @@ class Scenes:
 
 
 class Status(StrEnum):
+    """How a part or the assembly differs from the base."""
+
     UNCHANGED = "unchanged"
     CHANGED = "changed"
     ADDED = "added"
@@ -168,6 +176,8 @@ class Status(StrEnum):
 
 @dataclass(frozen=True)
 class Comparison:
+    """The result of comparing a part or the assembly with the base."""
+
     part: str
     status: Status
     image: str | None
@@ -176,6 +186,8 @@ class Comparison:
 
 @dataclass(frozen=True)
 class RunRenders:
+    """The renders of one run, and their comparison with the base."""
+
     images: dict[str, bytes]
     """PNG files by name."""
     comparisons: list[Comparison]
@@ -187,6 +199,8 @@ class RunRenders:
 
 @dataclass(frozen=True)
 class RunReport:
+    """The files that one run wrote, and what its renders show."""
+
     project: Project
     config_file: Path | None
     files: list[Path]
@@ -220,6 +234,7 @@ def prepare_renderer() -> None:
 
 
 def parse_views(text: str | None) -> list[str]:
+    """The names of the views that the text of --views lists, or of the default views without a text."""
     if text is None:
         return list(DEFAULT_VIEWS)
     names = [name.strip() for name in text.split(",") if name.strip()]
@@ -234,6 +249,7 @@ def parse_views(text: str | None) -> list[str]:
 
 
 def boxes_overlap(first: Bounds, second: Bounds) -> bool:
+    """Whether the two boxes share volume."""
     return bool(np.all(first[0] < second[1]) and np.all(second[0] < first[1]))
 
 
@@ -354,6 +370,7 @@ def have_equal_bodies(first: Scene, second: Scene, cached_fill_same_space: Shape
 
 
 def import_children(file: Path) -> list[Shape]:
+    """The shapes in a STEP file."""
     children = list(import_step(file).children)
     if not children:
         raise WorkshopError(
@@ -425,12 +442,14 @@ def render_scene(scene: Scene, views: Sequence[str], bounds: Bounds) -> dict[str
 
 
 def encode_png(pixels: NDArray[np.uint8]) -> bytes:
+    """The pixels as a PNG file."""
     buffer = BytesIO()
     Image.fromarray(pixels).save(buffer, format="PNG")
     return buffer.getvalue()
 
 
 def decode_png(content: bytes) -> NDArray[np.uint8]:
+    """The RGB pixels of a PNG file."""
     with Image.open(BytesIO(content)) as image:
         return np.asarray(image.convert("RGB"))
 
@@ -738,6 +757,10 @@ def render_each(
     printer_name: str | None,
     base_printer_name: str | None,
 ) -> Iterator[RunReport]:
+    """Renders each run into the `renders` folder of its output folder.
+
+    Compares it with the base checkout when one is given.
+    """
     for project, config_file in runs:
         with tempfile.TemporaryDirectory() as temporary:
             head_folder = Path(temporary) / "head"

@@ -55,6 +55,7 @@ A 3D result is typed `Shape`, imported from `build123d.topology`. A 2D outline i
 
 ```python
 def build() -> Model:
+    """The body and its lid with an icon, and the SD card as hardware."""
     return Model(
         parts=[
             Part("body", build_body()),
@@ -144,6 +145,7 @@ Numbers may appear directly in code only when they are part of the geometry itse
 
 ```python
 def tongue_outline(clearance_per_side: float = 0.0) -> Sketch:
+    """The outline of the tongue, grown by `clearance_per_side` for its slot."""
     return RectangleRounded(
         TONGUE_WIDTH + 2 * clearance_per_side,
         TONGUE_LENGTH + 2 * clearance_per_side,

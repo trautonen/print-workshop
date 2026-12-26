@@ -21,6 +21,7 @@ TEMPLATE_FILES = {
 
 
 def create_project(repository: Path, name: str, *, private: bool) -> Path:
+    """Writes a new project from the template and returns its folder."""
     if not re.match(PROJECT_NAME_PATTERN, name):
         raise WorkshopError(
             f'project "{name}": the name is not valid. Use lower-case letters, digits and hyphens, such as cable-clip'

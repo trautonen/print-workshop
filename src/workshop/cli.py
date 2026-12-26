@@ -340,6 +340,7 @@ def print_notices(run_report: "RunReport", run_name: str, against: str | None) -
 
 
 def join_pairs(pairs: "list[PartPair]") -> str:
+    """The pairs of part names as one line of text."""
     return ", ".join(f"{first} and {second}" for first, second in pairs)
 
 

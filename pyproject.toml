@@ -45,13 +45,31 @@ dev = [
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "PTH", "RET", "T20", "ANN", "RUF", "D100", "A002", "C901", "TID252"]
+select = [
+    "E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "PTH", "RET", "T20", "ANN", "RUF",
+    "D100", "D101", "D103", "A002", "C901", "PLR0913", "TID252",
+]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "parents"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["ANN", "D100"]
+"tests/**" = ["ANN", "D100", "D103"]
+"tests/test_render.py" = ["PLR0913"]
+"src/workshop/cli.py" = ["PLR0913"]
+"src/workshop/render.py" = ["PLR0913"]
+"projects/fit-test-plate/src/fit_test_plate/config.py" = ["D101"]
+"projects/gridfinity/src/gridfinity/assembly.py" = ["D103"]
+"projects/gridfinity/src/gridfinity/baseplate.py" = ["D103", "PLR0913"]
+"projects/gridfinity/src/gridfinity/box.py" = ["D103"]
+"projects/gridfinity/src/gridfinity/box_shape.py" = ["D103"]
+"projects/gridfinity/src/gridfinity/cell.py" = ["D101", "D103"]
+"projects/gridfinity/src/gridfinity/config.py" = ["D101"]
+"projects/gridfinity/src/gridfinity/label_pocket.py" = ["D103"]
+"projects/gridfinity/src/gridfinity/label_text.py" = ["D103"]
+"projects/gridfinity/src/gridfinity/profile.py" = ["D103"]
+"projects/gridfinity/src/gridfinity/seam.py" = ["D103"]
+"projects/gridfinity/src/gridfinity/symbol.py" = ["D103"]
 
 [tool.pyright]
 include = ["src", "tests", "projects"]

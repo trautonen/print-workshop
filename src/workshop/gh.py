@@ -11,7 +11,7 @@ FORCED_COLOUR_VARIABLES = ("CLICOLOR_FORCE", "GH_FORCE_TTY")
 
 
 def check_gh(folder: Path, min_version: tuple[int, int, int]) -> None:
-    """Checks that gh is installed, is at least the minimum version and is logged in."""
+    """Stops with a message when gh is not installed, is not logged in, or its version is unreadable or too old."""
     minimum = ".".join(map(str, min_version))
     output = run_gh(folder, "--version", advice=FIX_CAUSE_ADVICE)
     version = re.search(r"\bgh version (\d+)\.(\d+)\.(\d+)", output)

@@ -25,6 +25,8 @@ FitName = Annotated[str, StringConstraints(pattern=r"^[a-z]+(_[a-z]+)*$")]
 
 @dataclass(frozen=True)
 class Screw:
+    """A screw of one size and length."""
+
     type: str
     diameter: float
     length: float
@@ -40,6 +42,8 @@ class Screw:
 
 @dataclass(frozen=True)
 class Fit:
+    """The clearances of one kind of fit."""
+
     name: str
     clearance_per_side: float
     use_for: str
@@ -49,6 +53,8 @@ class Fit:
 
 
 class ScrewSize(TomlTable):
+    """A screw size in hardware/sizes.toml."""
+
     type: Text
     diameter: PositiveFloat
     standard: Text | None = None
@@ -81,6 +87,8 @@ class ScrewSize(TomlTable):
 
 
 class Nut(TomlTable):
+    """A nut size in hardware/sizes.toml."""
+
     diameter: PositiveFloat
     standard: Text | None = None
     across_flats: PositiveFloat
@@ -89,6 +97,8 @@ class Nut(TomlTable):
 
 
 class Washer(TomlTable):
+    """A washer size in hardware/sizes.toml."""
+
     diameter: PositiveFloat
     standard: Text | None = None
     inner_diameter: PositiveFloat
@@ -98,12 +108,16 @@ class Washer(TomlTable):
 
 
 class SizesFile(TomlTable):
+    """The contents of hardware/sizes.toml."""
+
     screw: tuple[ScrewSize, ...] = ()
     nut: tuple[Nut, ...] = ()
     washer: tuple[Washer, ...] = ()
 
 
 class FitEntry(TomlTable):
+    """A fit in hardware/fits.toml."""
+
     clearance_per_side: NonNegativeFloat
     use_for: Text
     not_for: Text | None = None
@@ -111,12 +125,16 @@ class FitEntry(TomlTable):
 
 
 class OwnedLengths(TomlTable):
+    """The owned lengths of one screw size in hardware/stock.local.toml."""
+
     type: Text
     diameter: PositiveFloat
     lengths: Annotated[tuple[PositiveFloat, ...], Field(min_length=1)]
 
 
 class StockEntries(TomlTable):
+    """The contents of hardware/stock.local.toml."""
+
     screw: tuple[OwnedLengths, ...] = ()
 
 
@@ -185,6 +203,7 @@ class Catalogue:
 
 
 def load_catalogue(repository: Path, filament: Filament) -> Catalogue:
+    """The catalogue in the repository's hardware files, for the filament."""
     sizes = read_file(repository, SIZES_FILE, SizesFile)
     screws = index_screws(SIZES_FILE, sizes.screw)
     return Catalogue(
@@ -203,6 +222,7 @@ def catalogue_for(module_file: str, filament: Filament) -> Catalogue:
 
 
 def load_fits(repository: Path) -> dict[str, Fit]:
+    """The fits in hardware/fits.toml by name."""
     entries = read_file(repository, FITS_FILE, dict[FitName, FitEntry])
     return {
         name: Fit(name, entry.clearance_per_side, entry.use_for, entry.not_for, entry.filament)
@@ -213,6 +233,7 @@ def load_fits(repository: Path) -> dict[str, Fit]:
 def load_owned_lengths(
     repository: Path, screws: Mapping[ScrewKey, ScrewSize]
 ) -> dict[ScrewKey, tuple[float, ...]] | None:
+    """The owned lengths by screw type and diameter. None when there is no list of owned lengths."""
     if not (repository / STOCK_FILE).exists():
         return None
     entries = index_screws(STOCK_FILE, read_file(repository, STOCK_FILE, StockEntries).screw)
@@ -226,6 +247,7 @@ def load_owned_lengths(
 
 
 def index_screws[T: (ScrewSize, OwnedLengths)](file: str, entries: Iterable[T]) -> dict[ScrewKey, T]:
+    """The entries of the file by screw type and diameter. A size that is listed twice is an error."""
     indexed: dict[ScrewKey, T] = {}
     for entry in entries:
         key = (entry.type, entry.diameter)
@@ -236,6 +258,7 @@ def index_screws[T: (ScrewSize, OwnedLengths)](file: str, entries: Iterable[T]) 
 
 
 def index_diameters[T: (Nut, Washer)](kind: str, entries: Iterable[T]) -> dict[float, T]:
+    """The entries by diameter. A diameter that is listed twice is an error."""
     indexed: dict[float, T] = {}
     for entry in entries:
         if entry.diameter in indexed:
@@ -245,4 +268,5 @@ def index_diameters[T: (Nut, Washer)](kind: str, entries: Iterable[T]) -> dict[f
 
 
 def join_sizes(sizes: Iterable[float]) -> str:
+    """The sizes in ascending order as one line of text, or "none" when there are no sizes."""
     return ", ".join(f"{size:g}" for size in sorted(sizes)) or "none"

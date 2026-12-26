@@ -13,12 +13,16 @@ ROUNDING = 0.001  # In mm, so that a part of exactly the printer's size fits.
 
 
 class Level(StrEnum):
+    """How serious a check result is."""
+
     WARNING = "warning"
     PROBLEM = "problem"
 
 
 @dataclass(frozen=True)
 class CheckResult:
+    """A warning or problem that a check found in a part or joint."""
+
     kind: Literal["part", "joint"]
     name: str
     level: Level
@@ -29,6 +33,7 @@ class CheckResult:
 
 
 def part_results(mesh: PartMesh, printer: Printer) -> list[CheckResult]:
+    """The warnings and problems of a part's meshes on the printer."""
     part = mesh.part
     results = []
 

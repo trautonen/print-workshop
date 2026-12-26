@@ -51,6 +51,7 @@ def write_part(mesh: PartMesh, folder: Path) -> list[Path]:
 
 
 def write_assembly(model: Model, folder: Path) -> Path:
+    """Writes one STEP file of the parts and the hardware, and returns its path."""
     shapes = [shape for part in model.parts for shape in part_shapes(part)]
     hardware = [*model.hardware, *(item for joint in model.joints for item in joint.hardware())]
     shapes += [labelled(item.shape, item.name) for item in hardware]
@@ -60,6 +61,7 @@ def write_assembly(model: Model, folder: Path) -> Path:
 
 
 def part_shapes(part: Part) -> list[Shape]:
+    """Labelled copies of the part's shape and then of its inlays."""
     return [
         labelled(part.shape, part.name),
         *(labelled(shape, inlay_name) for inlay_name, shape in part.inlays.items()),
@@ -77,11 +79,13 @@ def labelled(shape: Shape, label: str) -> Shape:
 
 
 def write_step(shapes: Sequence[Shape], label: str, path: Path) -> None:
+    """Writes the shapes into one STEP file, as an assembly with the label."""
     if not export_step(Compound(children=shapes, label=label), path):
         raise WorkshopError(f"{path.name}: the file could not be written. Check that build/ is writable and has room")
 
 
 def write_stl(mesh: trimesh.Trimesh, path: Path) -> None:
+    """Writes the mesh into an STL file."""
     mesh.export(path)
 
 
@@ -123,6 +127,7 @@ def write_3mf(mesh: PartMesh, path: Path) -> None:
 
 
 def object_xml(number: int, name: str, body: trimesh.Trimesh, painted: NDArray[np.bool_]) -> str:
+    """The 3MF element of one object, with the painted triangles marked as the seam."""
     vertices = "".join(f'<vertex x="{x:.6f}" y="{y:.6f}" z="{z:.6f}"/>' for x, y, z in body.vertices)
     triangles = "".join(
         f'<triangle v1="{a}" v2="{b}" v3="{c}"' + (f' paint_seam="{SEAM_ENFORCER}"/>' if is_painted else "/>")
@@ -135,4 +140,5 @@ def object_xml(number: int, name: str, body: trimesh.Trimesh, painted: NDArray[n
 
 
 def attribute(text: str) -> str:
+    """The text escaped for an XML attribute in double quotes."""
     return escape(text, {'"': "&quot;"})
