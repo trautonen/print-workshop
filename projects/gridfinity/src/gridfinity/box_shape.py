@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from workshop.filament import Filament
+from workshop.model import BrimEars
 
 from .cell import Baseplate, Cell, Grid
 from .config import BoxConfig, LabelStyle
@@ -54,6 +55,7 @@ class BoxShape:
     text_height: float
     filament: Filament
     label_filament: Filament
+    brim_ears: BrimEars | None
 
     @classmethod
     def from_config(cls, number: int, config: BoxConfig, baseplate: Baseplate, default_filament: Filament) -> Self:
@@ -73,6 +75,7 @@ class BoxShape:
             text_height=config.text_height,
             filament=filament,
             label_filament=config.label_filament or filament,
+            brim_ears=config.brim_ears,
         )
 
     @property

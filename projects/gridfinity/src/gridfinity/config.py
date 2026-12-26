@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, PositiveFlo
 from pydantic.types import StringConstraints
 
 from workshop.filament import Filament
+from workshop.model import BrimEars
 
 from .parameters import (
     CELL_SIZE,
@@ -44,10 +45,33 @@ class NozzleDiameter(float, ReprEnum):
     STANDARD = STANDARD_NOZZLE_DIAMETER
 
 
-class BaseplateConfig(BaseModel):
-    """A baseplate, whose size is given either as an area in mm or as a grid in cells."""
+class BrimEarConfig(BaseModel):
+    """The brim ear options that the baseplate and each box both take."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    brim_ear_diameter: float | None = None
+    brim_ear_gap: float | None = None
+
+    @model_validator(mode="after")
+    def check_brim_ear_gap(self) -> Self:
+        if "brim_ear_gap" in self.model_fields_set and self.brim_ear_diameter is None:
+            raise ValueError(
+                "brim_ear_gap has no effect because brim_ear_diameter is not set. "
+                "Remove brim_ear_gap or add brim_ear_diameter"
+            )
+        return self
+
+    @property
+    def brim_ears(self) -> BrimEars | None:
+        """The painted brim ears of the baseplate tiles or of the box. None without a brim_ear_diameter."""
+        if self.brim_ear_diameter is None:
+            return None
+        return BrimEars(self.brim_ear_diameter, self.brim_ear_gap)
+
+
+class BaseplateConfig(BrimEarConfig):
+    """A baseplate, whose size is given either as an area in mm or as a grid in cells."""
 
     area: tuple[PositiveFloat, PositiveFloat] | None = None
     grid: tuple[PositiveInt, PositiveInt] | None = None
@@ -99,10 +123,8 @@ class BaseplateConfig(BaseModel):
         return self
 
 
-class BoxConfig(BaseModel):
+class BoxConfig(BrimEarConfig):
     """A box, sized in cells and height units, which may have a label."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     size: tuple[PositiveInt, PositiveInt, PositiveInt]
     name: Text | None = None
