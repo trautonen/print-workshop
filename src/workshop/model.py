@@ -71,12 +71,12 @@ class Part:
             diameter, gap = self.brim_ears.diameter, self.brim_ears.gap
             if not MIN_EAR_DIAMETER <= diameter <= MAX_EAR_DIAMETER:
                 raise WorkshopError(
-                    f"part {self.name}: brim ear diameter {diameter} mm is outside "
+                    f"part {self.name}: brim ear diameter {diameter:g} mm is outside "
                     f"{MIN_EAR_DIAMETER:g} to {MAX_EAR_DIAMETER:g} mm. Change diameter"
                 )
             if gap is not None and not MIN_EAR_GAP <= gap <= MAX_EAR_GAP:
                 raise WorkshopError(
-                    f"part {self.name}: brim ear gap {gap} mm is outside "
+                    f"part {self.name}: brim ear gap {gap:g} mm is outside "
                     f"{MIN_EAR_GAP:g} to {MAX_EAR_GAP:g} mm. Change gap or leave it out"
                 )
         file_names = Counter(inlay_file_name(self.name, inlay_name) for inlay_name in self.inlays)

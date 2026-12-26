@@ -35,7 +35,7 @@ class PartMesh:
 
 
 def mesh_part(part: Part) -> PartMesh:
-    """The meshes of the part's body and inlays, with the triangles to paint as the seam."""
+    """The meshes of the part's body and inlays, the triangles to paint as the seam and the brim ear centres."""
     body = mesh_shape(turn(part.shape, part.print_rotation))
     inlays = {inlay_name: mesh_shape(turn(shape, part.print_rotation)) for inlay_name, shape in part.inlays.items()}
     meshes = [body, *inlays.values()]

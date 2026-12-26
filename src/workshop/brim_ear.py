@@ -7,20 +7,30 @@ import trimesh
 from numpy.typing import NDArray
 from scipy.spatial import ConvexHull
 
-# In degrees, the turn of the outline at a vertex, not the inside angle. A vertex that turns more is sharp. It is above
-# the turn between two segments of a meshed arc, which ANGULAR_TOLERANCE of mesh.py bounds.
-MIN_SHARP_ANGLE = 8
-# In mm. Sharp vertices this close may be one corner together. It covers a small chamfer.
+# In degrees, the turn of the outline at a vertex. A vertex that turns at least this much is sharp, and a smaller turn
+# beside it does not count towards its corner. The value is above the turn between two segments of a meshed arc, which
+# ANGULAR_TOLERANCE of mesh.py bounds.
+MIN_SHARP_TURN = 8
+# In mm. Sharp vertices at most this far apart along the outline are one group, together with the arc between them. A
+# group in which no two vertices are further apart than this shares one ear, which covers a small chamfer. In a wider
+# group, each vertex gets its own ear, the vertices of its arc included.
 MAX_CHAMFER_LENGTH = 2.0
-# Neighbouring smooth vertices are one arc when their curvatures differ by at most this factor. The vertices of a meshed
-# circle agree within a few percent. The vertex where a straight side or another radius starts differs by more.
-MAX_CURVATURE_RATIO = 1.5
-# In degrees, the turn of the outline at a corner, not the inside angle. It lies between the turns of regular outlines
-# with 15 and 14 sides, so that no common angle sits on the limit.
-MIN_CORNER_ANGLE = 25
-# In degrees of turn, not the inside angle. Close to the 180 that a half-round end turns, which is not one corner.
-MAX_CORNER_ANGLE = 175
-TIE_TOLERANCE = 0.0001  # In mm. Points this close to the furthest one are equally far out.
+# Neighbouring smooth vertices are one arc when their curvatures differ by at most this factor, after allowing for what
+# the rounding of the mesh coordinates can change. Without rounding, neighbouring vertices of one meshed arc agree
+# within a few percent. The vertex between two touching arcs has a curvature between theirs, so touching arcs with radii
+# within about a sixth of each other count as one arc. Telling two arcs apart also needs segments that are long against
+# the rounding.
+MAX_CURVATURE_RATIO = 1.08
+# In degrees, the smallest turn of the outline at a corner. An arc made of several radii is judged one radius at a time,
+# so stretches that each turn less get no ear. The value lies between the turns of regular outlines with 15 and 14
+# sides, so that no common angle sits on the limit.
+MIN_CORNER_TURN = 25
+# In degrees. An arc that turns further is no corner. It is just below the 180 that a half-round end turns. Sharp
+# vertices have no such limit, because the end of a narrow strap or a needle tip can turn about 180 within one group.
+MAX_CORNER_TURN = 179
+# In mm. Lengths that differ by at most this are equal. It covers the rounding of the mesh coordinates, which are
+# 32-bit floats.
+LENGTH_TOLERANCE = 0.0001
 DIAGONALS = ((1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0))
 
 
@@ -39,7 +49,7 @@ def find_ear_centres(meshes: Sequence[trimesh.Trimesh], tolerance: float) -> NDA
 
 
 def contact_outline(meshes: Sequence[trimesh.Trimesh], tolerance: float) -> NDArray[np.float64]:
-    """The convex hull of the flat faces on the plate, counterclockwise. Empty when there is none."""
+    """The convex hull of the flat faces on the plate, anticlockwise. Empty when there is none."""
     points = np.concatenate([flat_face_points(mesh, tolerance) for mesh in meshes])
     return points[ConvexHull(points).vertices] if len(points) else points
 
@@ -53,16 +63,16 @@ def flat_face_points(mesh: trimesh.Trimesh, tolerance: float) -> NDArray[np.floa
     patches = trimesh.graph.connected_component_labels(
         mesh.face_adjacency[pair_on_plate.all(axis=1)], node_count=len(mesh.faces)
     )
-    border = pair_on_plate[:, 0] != pair_on_plate[:, 1]
-    border_patches = patches[mesh.face_adjacency[border][pair_on_plate[border]]]
-    border_ends = mesh.vertices[mesh.face_adjacency_edges[border]]
+    on_border = pair_on_plate[:, 0] != pair_on_plate[:, 1]
+    border_patches = patches[mesh.face_adjacency[on_border][pair_on_plate[on_border]]]
+    border_ends = mesh.vertices[mesh.face_adjacency_edges[on_border]]
     areas = np.bincount(patches, weights=mesh.area_faces)
     border_lengths = np.bincount(
         border_patches, weights=np.linalg.norm(border_ends[:, 1] - border_ends[:, 0], axis=1), minlength=len(areas)
     )
     # The smallest angle between the faces on both sides of each patch border, in radians as trimesh returns it.
     border_angles = np.full(len(areas), np.inf)
-    np.minimum.at(border_angles, border_patches, mesh.face_adjacency_angles[border])
+    np.minimum.at(border_angles, border_patches, mesh.face_adjacency_angles[on_border])
     plate_patches = np.unique(border_patches)
     # A curved surface rests on a flat strip of its mesh. This is the height by which a curve through the strip would
     # bulge, which the mesh tolerance bounds. A real flat face is so wide, or meets its sides at such an angle, that the
@@ -74,51 +84,75 @@ def flat_face_points(mesh: trimesh.Trimesh, tolerance: float) -> NDArray[np.floa
 
 
 def corner_ear_centres(outline: NDArray[np.float64]) -> list[NDArray[np.float64]]:
-    """The centres of the ears on the corners of a counterclockwise convex outline, one per corner.
+    """The centres of the ears on the corners of an anticlockwise convex outline.
 
-    A corner is a sharp vertex, a group of sharp vertices close together, or an arc with a smaller radius than what is
-    on both sides of it. The centre is the vertex of a sharp corner, the middle of the arc of a rounded one, or a point
-    on a small chamfer.
+    A corner is a sharp vertex, a group of sharp vertices or an arc that turns at least MIN_CORNER_TURN degrees. An arc
+    also has an upper limit, MAX_CORNER_TURN. The ear of a corner is at the point furthest out half way between the
+    outward directions of its two sides, such as the vertex of a sharp corner or the middle of an arc. A wide group
+    differs, see MAX_CHAMFER_LENGTH.
     """
     edges = np.roll(outline, -1, axis=0) - outline
-    # Headings, turns and directions are in radians.
+    # Headings and turns are in radians.
     headings = np.arctan2(edges[:, 1], edges[:, 0])
     # The turn at each vertex, between -pi and pi, so that rounding cannot make it almost a full circle.
     turns = (headings - np.roll(headings, 1) + np.pi) % (2 * np.pi) - np.pi
     lengths = np.linalg.norm(edges, axis=1)
+    previous_lengths = np.roll(lengths, 1)
+    # The mean length of the two edges at each vertex.
+    mean_lengths = (lengths + previous_lengths) / 2
     # In radians per mm. For vertices on a circle it is one over the radius, however unevenly they are spaced.
-    curvatures = turns / ((lengths + np.roll(lengths, 1)) / 2)
-    sharp = turns > np.radians(MIN_SHARP_ANGLE)
-    previous_sharp = np.roll(sharp, 1)
-    previous_curvatures = np.roll(curvatures, 1)
-    similar = (curvatures <= MAX_CURVATURE_RATIO * previous_curvatures) & (
-        previous_curvatures <= MAX_CURVATURE_RATIO * curvatures
+    curvatures = turns / mean_lengths
+    sharp = turns >= np.radians(MIN_SHARP_TURN)
+    # The sharp vertices and the arcs between those that are close together.
+    grouped = sharp.copy()
+    # Each span starts at a sharp vertex and ends before the next one.
+    for span in cyclic_runs(~sharp):
+        if sharp[span[0]] and lengths[span].sum() <= MAX_CHAMFER_LENGTH + LENGTH_TOLERANCE:
+            grouped[span] = True
+    previous_grouped = np.roll(grouped, 1)
+    errors = curvature_errors(outline, lengths, mean_lengths)
+    lowest, highest = curvatures - errors, curvatures + errors
+    similar = (lowest <= MAX_CURVATURE_RATIO * np.roll(highest, 1)) & (
+        np.roll(lowest, 1) <= MAX_CURVATURE_RATIO * highest
     )
-    pieces = cyclic_runs(
-        np.where(sharp, previous_sharp & (np.roll(lengths, 1) <= MAX_CHAMFER_LENGTH), ~previous_sharp & similar)
+    joins = np.where(
+        grouped,
+        previous_grouped & (previous_lengths <= MAX_CHAMFER_LENGTH + LENGTH_TOLERANCE),
+        ~previous_grouped & similar,
     )
-    # A sharp vertex counts as an arc of radius zero.
-    piece_curvatures = [np.inf if sharp[piece[0]] else curvatures[piece].mean() for piece in pieces]
-    min_corner_radians, max_corner_radians = np.radians((MIN_CORNER_ANGLE, MAX_CORNER_ANGLE))
+    min_corner_turn, max_corner_turn = np.radians((MIN_CORNER_TURN, MAX_CORNER_TURN))
     centres = []
-    for index, piece in enumerate(pieces):
-        total = turns[piece].sum()
-        if sharp[piece[0]]:
-            is_one_corner = min_corner_radians <= total <= max_corner_radians
+    for run in cyclic_runs(joins):
+        is_group = grouped[run[0]]
+        run_vertex_turn = turns[run].sum()
+        # An arc also turns half a segment before its first vertex and after its last one.
+        run_end_turn = 0 if is_group else (turns[run[0]] + turns[run[-1]]) / 2
+        run_turn = run_vertex_turn + run_end_turn
+        if run_turn < min_corner_turn or (not is_group and run_turn > max_corner_turn):
+            continue
+        vertices = outline[run]
+        run_extent = np.linalg.norm(vertices[:, None] - vertices, axis=2).max()
+        if is_group and run_extent > MAX_CHAMFER_LENGTH + LENGTH_TOLERANCE:
+            centres.extend(vertices)
         else:
-            # The arc also turns half a segment before its first vertex and after its last one.
-            arc_turn = total + (turns[piece[0]] + turns[piece[-1]]) / 2
-            neighbours = (piece_curvatures[index - 1], piece_curvatures[(index + 1) % len(pieces)])
-            is_one_corner = min_corner_radians <= arc_turn <= max_corner_radians and piece_curvatures[index] > max(
-                neighbours
-            )
-        if is_one_corner:
-            # The outward normal of the edge before the piece, turned half way towards that of the edge after it.
-            outward = float(headings[piece[0] - 1] - np.pi / 2 + total / 2)
-            centres.append(furthest_point(outline, (np.cos(outward), np.sin(outward))))
-        elif sharp[piece[0]]:
-            centres += list(outline[piece][turns[piece] >= min_corner_radians])
+            # The outward normal of the edge before the run, turned half way towards that of the edge after it.
+            outward_heading = float(headings[run[0] - 1] - np.pi / 2 + run_vertex_turn / 2)
+            centres.append(furthest_point(outline, (np.cos(outward_heading), np.sin(outward_heading))))
     return centres
+
+
+def curvature_errors(
+    outline: NDArray[np.float64], lengths: NDArray[np.float64], mean_lengths: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    """How far the rounding of the coordinates can move the curvature at each vertex, in radians per mm.
+
+    `lengths` holds the length of the edge after each vertex, and `mean_lengths` the mean of the two edges at it.
+    """
+    # The mesh is an STL file, which holds each coordinate as a 32-bit float.
+    spacing = float(np.spacing(np.float32(np.abs(outline).max())))
+    # Each end of an edge may be off by half the spacing in X and in Y, which turns the edge by this much.
+    heading_errors = np.sqrt(2) * spacing / lengths
+    return (heading_errors + np.roll(heading_errors, 1)) / mean_lengths
 
 
 def cyclic_runs(joins_previous: NDArray[np.bool_]) -> list[NDArray[np.int64]]:
@@ -133,4 +167,4 @@ def cyclic_runs(joins_previous: NDArray[np.bool_]) -> list[NDArray[np.int64]]:
 def furthest_point(outline: NDArray[np.float64], direction: tuple[float, float]) -> NDArray[np.float64]:
     """The point of the outline furthest out in a direction, or the mean of the points that tie for it."""
     distances = outline @ np.array(direction) / np.linalg.norm(direction)
-    return outline[distances >= distances.max() - TIE_TOLERANCE].mean(axis=0)
+    return outline[distances >= distances.max() - LENGTH_TOLERANCE].mean(axis=0)
