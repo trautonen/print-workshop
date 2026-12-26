@@ -15,7 +15,7 @@ from workshop.joint_check import joint_results
 from workshop.mesh import mesh_part
 from workshop.model import Model
 from workshop.printer import Printer, printer_for
-from workshop.project import Project
+from workshop.project import Project, Run
 from workshop.toml_file import read_file
 
 BUILD_FOLDER = "build"
@@ -58,25 +58,26 @@ def example_config_files(project: Project) -> list[Path]:
     return sorted((project.folder / "examples").glob("*.toml"))
 
 
-def load_config(project: Project, config_file: Path | None) -> BaseModel | None:
-    """The config that the file holds. None when the project takes no config."""
-    model = config_model(project)
-    name = project.settings.name
+def load_config(run: Run) -> BaseModel | None:
+    """The config that the run's config file holds. None when the project takes no config."""
+    model = config_model(run.project)
+    name = run.project.settings.name
     if model is None:
-        if config_file is not None:
+        if run.config_file is not None:
             raise WorkshopError(f"project {name}: the project takes no config file. Leave out --config")
         return None
-    if config_file is None:
-        examples = ", ".join(f"examples/{example.name}" for example in example_config_files(project)) or "none"
+    if run.config_file is None:
+        examples = ", ".join(f"examples/{example.name}" for example in example_config_files(run.project)) or "none"
         raise WorkshopError(
             f"project {name}: the project needs a config file. Pass one with --config. Examples: {examples}"
         )
-    return read_file(Path.cwd(), config_file, model)
+    return read_file(Path.cwd(), run.config_file, model)
 
 
-def build_model(project: Project, config_file: Path | None, printer: Printer) -> Model:
+def build_model(run: Run, printer: Printer) -> Model:
     """The model that the project's build function returns for its config, and for the printer if it takes one."""
-    config = load_config(project, config_file)
+    project = run.project
+    config = load_config(run)
     build = import_from_project(project, project.settings.entry)
     if not callable(build):
         raise WorkshopError(
@@ -94,19 +95,17 @@ def build_model(project: Project, config_file: Path | None, printer: Printer) ->
     return model
 
 
-def output_folder(repository: Path, project: Project, config_file: Path | None) -> Path:
-    """The folder that a build of the project with this config file writes to."""
-    folder = repository / BUILD_FOLDER / project.settings.name
-    return folder if config_file is None else folder / config_file.stem
+def output_folder(repository: Path, run: Run) -> Path:
+    """The folder that a build of the run writes to."""
+    folder = repository / BUILD_FOLDER / run.project.settings.name
+    return folder if run.config_file is None else folder / run.config_file.stem
 
 
-def build_project(
-    repository: Path, project: Project, config_file: Path | None, printer_name: str | None = None
-) -> tuple[list[Path], list[CheckResult]]:
+def build_project(repository: Path, run: Run) -> tuple[list[Path], list[CheckResult]]:
     """Writes the files and checks the same meshes. The files are written even when a check fails."""
-    printer = printer_for(repository, project.folder, printer_name)
-    model = build_model(project, config_file, printer)
-    folder = output_folder(repository, project, config_file)
+    printer = printer_for(repository, run.project.folder, run.printer_name)
+    model = build_model(run, printer)
+    folder = output_folder(repository, run)
     folder.mkdir(parents=True, exist_ok=True)
     files, results = [], []
     for part in model.parts:
@@ -117,12 +116,10 @@ def build_project(
     return [*files, write_assembly(model, folder)], results
 
 
-def project_results(
-    repository: Path, project: Project, config_file: Path | None, printer_name: str | None = None
-) -> list[CheckResult]:
+def project_results(repository: Path, run: Run) -> list[CheckResult]:
     """The results of checking a model built in memory, so that they never depend on old files."""
-    printer = printer_for(repository, project.folder, printer_name)
-    model = build_model(project, config_file, printer)
+    printer = printer_for(repository, run.project.folder, run.printer_name)
+    model = build_model(run, printer)
     results = [result for part in model.parts for result in part_results(mesh_part(part), printer)]
     return results + joint_results(model)
 

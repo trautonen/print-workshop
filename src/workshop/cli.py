@@ -1,7 +1,7 @@
 """The command line: listing, creating, building, checking and rendering projects, and the hardware catalogue."""
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from itertools import pairwise
@@ -16,7 +16,7 @@ from workshop.filament import Filament
 from workshop.git import repository_top, tracked_files
 from workshop.hardware import join_sizes, load_catalogue, load_fits
 from workshop.new_project import create_project
-from workshop.project import Project, find_projects, find_repository, get_project
+from workshop.project import Run, find_projects, find_repository, get_project
 from workshop.publish_check import repository_findings
 from workshop.pull_request import ComparedRun, find_pull_request_number, write_renders_section
 
@@ -24,7 +24,8 @@ if TYPE_CHECKING:
     from typer._click.core import Context
 
     from workshop.check import CheckResult
-    from workshop.render import PartPair, Run, RunReport
+    from workshop.render.run import RunReport
+    from workshop.render.scene import PartPair
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
 OptionalProjectName = Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")]
@@ -167,7 +168,7 @@ def build(name: ProjectName, config_file: ConfigFile = None, printer: PrinterNam
     from workshop.build import build_project
 
     repository = find_repository(Path.cwd())
-    files, results = build_project(repository, get_project(repository, name), config_file, printer)
+    files, results = build_project(repository, Run(get_project(repository, name), config_file, printer))
     for file in files:
         typer.echo(file.relative_to(repository))
     report(results)
@@ -186,19 +187,22 @@ def check(
 
     repository = find_repository(Path.cwd())
     results = []
-    for project, file in select_runs(repository, name, config_file, check_all):
-        typer.echo(f"Checking {describe_run(project, file)}")
-        results += project_results(repository, project, file, printer)
+    for run in select_runs(repository, name, config_file, check_all, printer):
+        typer.echo(f"Checking {describe_run(run)}")
+        results += project_results(repository, run)
     report(results)
 
 
-def describe_run(project: Project, config_file: Path | None) -> str:
+def describe_run(run: Run) -> str:
     """The name of the project, followed by the stem of the config file when there is one."""
-    return f"{project.settings.name} {config_file.stem}" if config_file else project.settings.name
+    name = run.project.settings.name
+    return f"{name} {run.config_file.stem}" if run.config_file else name
 
 
-def select_runs(repository: Path, name: str | None, config_file: Path | None, select_all: bool) -> "list[Run]":
-    """The projects to run, each with its config file. `--all` means every public project with each example."""
+def select_runs(
+    repository: Path, name: str | None, config_file: Path | None, select_all: bool, printer_name: str | None
+) -> list[Run]:
+    """The runs that the arguments select. `--all` means every public project with each example."""
     from workshop.build import example_config_files
 
     if select_all == (name is not None):
@@ -211,7 +215,7 @@ def select_runs(repository: Path, name: str | None, config_file: Path | None, se
             "Remove one of them"
         )
     if name is not None:
-        return [(get_project(repository, name), config_file)]
+        return [Run(get_project(repository, name), config_file, printer_name)]
     projects, broken = find_projects(repository)
     for project in broken:
         raise WorkshopError(project.reason)
@@ -219,7 +223,7 @@ def select_runs(repository: Path, name: str | None, config_file: Path | None, se
     for project in projects:
         if not project.is_private:
             config_files = example_config_files(project) if project.settings.config else [None]
-            runs += [(project, file) for file in config_files]
+            runs += [Run(project, file, printer_name) for file in config_files]
     return runs
 
 
@@ -268,16 +272,18 @@ def render(
         raise WorkshopError("option --pr: it publishes a comparison, and there is none. Add --against <git-ref>")
     requested_number = parse_pull_request_number(pull_request)
 
-    from workshop.render import markdown_table, parse_views, prepare_renderer, render_runs
+    from workshop.render.comparison import markdown_table
+    from workshop.render.drawing import parse_views, prepare_renderer
+    from workshop.render.run import render_runs
 
     view_names = parse_views(views)
     prepare_renderer()
     repository = find_repository(Path.cwd())
-    runs = select_runs(repository, name, config_file, render_all)
+    runs = select_runs(repository, name, config_file, render_all, printer)
     number = None if pull_request is None else find_pull_request_number(repository, requested_number)
     compared_runs = []
-    for run_report in render_runs(repository, runs, view_names, against, printer):
-        run_name = describe_run(run_report.project, run_report.config_file)
+    for run_report in render_runs(repository, runs, view_names, against):
+        run_name = describe_run(run_report.run)
         # The Markdown table is the output of a comparison, so the file names go to stderr then.
         for file in run_report.files:
             typer.echo(file.relative_to(repository), err=against is not None)
@@ -288,7 +294,7 @@ def render(
             if heading is not None:
                 typer.echo(f"\n{heading}\n")
             typer.echo(table)
-            compared_runs.append(compared_run(repository, run_report, heading, table))
+            compared_runs.append(compared_run(repository, run_report, heading, view_names))
     if number is not None:
         write_renders_section(repository, number, compared_runs)
         typer.echo(f"Updated the Renders section of pull request {number}", err=True)
@@ -306,17 +312,19 @@ def parse_pull_request_number(text: str | None) -> int | None:
     return int(text)
 
 
-def compared_run(repository: Path, run_report: "RunReport", heading: str | None, table: str) -> ComparedRun:
-    """The run as the Renders section shows it, with the comparison images that this run wrote."""
-    from workshop.render import Status
+def compared_run(repository: Path, run_report: "RunReport", heading: str | None, views: Sequence[str]) -> ComparedRun:
+    """The run as the Renders section shows it: what differs from the base, with the images that this run wrote."""
+    from workshop.render.comparison import Status, markdown_table
 
     files = {file.name: file.relative_to(repository) for file in run_report.files}
     comparisons = run_report.renders.comparisons
+    differing = [item for item in comparisons if item.status != Status.UNCHANGED]
     return ComparedRun(
         heading,
-        table,
-        images={item.part: files[item.image] for item in comparisons if item.image is not None},
-        is_unchanged=all(item.status == Status.UNCHANGED for item in comparisons),
+        markdown_table(differing, views) if differing else None,
+        images={item.part: files[item.image] for item in differing if item.image is not None},
+        unchanged_count=len(comparisons) - len(differing),
+        views=views,
     )
 
 

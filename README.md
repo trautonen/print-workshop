@@ -21,7 +21,7 @@ uv installs Python 3.13 if it is missing.
 printer = "x2d"
 ```
 
-A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check` or `workshop render` chooses a printer for that run and overrides `settings.local.toml`. [Renders](#renders) describes an exception for `--against`. To add a printer, add a file to `printers/`.
+A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check` or `workshop render` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`.
 
 ## Projects
 
@@ -82,7 +82,7 @@ uv run workshop render <project> --against main --pr
 uv run workshop render <project> --against main --pr <number>
 ```
 
-`--pr` also writes the table and the comparison images into the Renders section of the pull request. It adds the section at the end of the description when there is none. `--pr` needs `--against`. Without `--pr`, the command only prints the table and writes the PNGs to `build/`.
+`--pr` also writes a table and the comparison images into the Renders section of the pull request. It adds the section at the end of the description when there is none. For each example or project, the table in the section lists only the parts that were changed, added or removed, and the assembly when it differs. When something is unchanged, one line counts it. The count includes the assembly when it is compared and unchanged. When `--all` covers more than one example or project, each one has its own heading. Below it are its own count line when something is unchanged, and its own table and images when something differs. An example or project without differences has only its count line, below its heading if it has one, and no table or images. The table on standard output lists every part with its status, and also the assembly unless parts overlap in the working tree. `--pr` needs `--against`. Without `--pr`, the command only prints the table and writes the PNGs to `build/`.
 
 `--pr` needs an open pull request and the GitHub CLI `gh`, version 2.99.0 or later. Log in with `gh auth login` to an account with push access to the repository. If the description has no Renders section and ends inside a code block or an HTML comment that is not closed, the command stops, because it cannot add the section there. Close the code block or the comment and run the command again.
 
@@ -90,7 +90,9 @@ Each run replaces the whole Renders section. To show several examples or project
 
 A status covers only what the rendered views show. A change that none of them shows is reported as unchanged, so choose views with `--views` that show it.
 
-`--printer` always applies to the head. It applies to the base only when `workshop build` at that ref has the option. Otherwise the base uses the printer from your `settings.local.toml`, and a difference can come from the printer alone. The command does not report this. A comparison with such a ref needs a `settings.local.toml` in the repository or in the project's folder, even when you give `--printer`. Without one, the base build fails and the command stops with an error. For a printer that the ref has in `printers/`, the base uses the file at the ref. For a printer that the ref lacks, it uses the file from the working tree.
+`--against` needs a ref whose `workshop build` has the current command options and whose `project.toml` has the current keys, such as `name`, `entry` and `config`. With an older ref, the base build can fail. The command then stops and shows the error of that build.
+
+`--printer` applies to both the head and the base. For a printer that the ref has in `printers/`, the base uses the file at the ref. For a printer that the ref lacks, it uses the file from the working tree.
 
 ## Screws and fits
 

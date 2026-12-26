@@ -1,17 +1,19 @@
 import importlib
 import json
 import os
+import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from typing import Any, TypedDict, Unpack
+from typing import Any
 
 import pytest
 
 from workshop import process
+from workshop.project import Project, get_project
 
 PRINTER = """\
 name = "Test Printer"
@@ -56,43 +58,35 @@ class Size(BaseModel):
 def build(config: Size) -> Model:
     return Model(parts=[Part("block", Box(config.width, 10, 5))])
 """
+LABELLED_BLOCK = """\
+from build123d import Box, Cylinder, Pos
+from workshop.model import Hardware, Model, Part
+
+def build() -> Model:
+    block = Part("block", Box(20, 10, 5), inlays={"label": Pos(0, 0, 2.5) * Box(8, 4, 1)})
+    return Model(parts=[block], hardware=[Hardware("screw", Pos(0, 0, 8) * Cylinder(1, 8))])
+"""
 
 AddDemo = Callable[..., Path]
-
-
-class GhOptions(TypedDict):
-    """The options that a gh command is started with."""
-
-    cwd: Path
-    env: Mapping[str, str]
-    input: bytes | None
-    capture_output: object
-    check: object
+DemoWithBase = tuple[Path, Project, Path]
+"""The repository, its demo project and the base folder: the first path is the repository, the last the base folder."""
 
 
 class FakeGh:
     """A stand-in for gh that answers commands for pull request 14 and never reaches GitHub.
 
-    `pr edit` replaces the body and keeps the attached paths. A command that starts with the words in `failing` exits
-    with 1 and writes `error` to stderr. The working folder of each command is appended to `folders`.
+    `pr edit` replaces the body and keeps the attached paths.
     """
 
-    error = "gh reports a problem"
-
-    def __init__(self, body: str = "", *, state: str = "OPEN", failing: str | None = None) -> None:
+    def __init__(self, body: str = "", *, state: str = "OPEN") -> None:
         self.body = body
         self.state = state
-        self.failing = failing
         self.commands: list[str] = []
-        self.folders: list[Path] = []
         self.attached: list[str] = []
 
-    def run(self, command: Sequence[str], **options: Unpack[GhOptions]) -> "subprocess.CompletedProcess[bytes]":
+    def run(self, command: Sequence[str], **options: Any) -> "subprocess.CompletedProcess[bytes]":
         words = " ".join(command[1:])
         self.commands.append(words)
-        self.folders.append(options["cwd"])
-        if self.failing is not None and words.startswith(self.failing):
-            return subprocess.CompletedProcess(command, 1, stdout=b"", stderr=self.error.encode())
         output = ""
         if words == "--version":
             output = "gh version 2.108.0 (2026-12-16)\n"
@@ -104,12 +98,10 @@ class FakeGh:
         return subprocess.CompletedProcess(command, 0, stdout=output.encode(), stderr=b"")
 
 
-def install_stand_ins(
-    monkeypatch: pytest.MonkeyPatch, *, gh: FakeGh | None = None, uv: SimpleNamespace | None = None
-) -> None:
+def install_stand_ins(monkeypatch: pytest.MonkeyPatch, *, gh: FakeGh, uv: SimpleNamespace | None = None) -> None:
     """Makes `workshop.process` start the stand-ins in place of gh and uv.
 
-    git runs for real. A gh or uv command without a stand-in fails the test.
+    git runs for real. A uv command without a stand-in fails the test.
     """
     stand_ins = {"gh": gh, "uv": uv}
 
@@ -124,15 +116,18 @@ def install_stand_ins(
     monkeypatch.setattr(process, "subprocess", SimpleNamespace(run=run))
 
 
-def import_render() -> ModuleType:
-    """The render module. Without the render extra, the calling test or module is skipped, but fails in CI.
+def import_render(name: str) -> ModuleType:
+    """The module of this name in workshop.render, after loading every module there.
 
-    Call it before the repository fixture replaces sys.modules with a copy.
+    Without the render extra, the calling test or module is skipped, but fails in CI. Call it before the repository
+    fixture replaces sys.modules with a copy.
     """
-    # CI installs the render extra, so the import below fails there when the extra is missing.
+    # CI installs the render extra, so the imports below fail there when the extra is missing.
     if not os.environ.get("CI"):
         pytest.importorskip("pyvista", reason="needs the render extra: uv sync --extra render")
-    return importlib.import_module("workshop.render")
+    # This module imports all the others.
+    importlib.import_module("workshop.render.run")
+    return importlib.import_module(f"workshop.render.{name}")
 
 
 def write_wide_printer(repository: Path) -> None:
@@ -141,6 +136,15 @@ def write_wide_printer(repository: Path) -> None:
     The plate keeps its length. Both nozzles reach to 300 mm in X, and the right nozzle has a maximum height of 300 mm.
     """
     (repository / "printers/wide.toml").write_text(PRINTER.replace("200", "300"))
+
+
+def copy_demo_to_base(repository: Path, tmp_path_factory: pytest.TempPathFactory) -> DemoWithBase:
+    """Copies the demo project into a new base folder and returns the repository, the project and the base folder."""
+    root = repository.resolve()
+    project = get_project(root, "demo")
+    base = tmp_path_factory.mktemp("base")
+    shutil.copytree(project.folder, base / "projects/demo")
+    return root, project, base
 
 
 @pytest.fixture
@@ -174,3 +178,34 @@ def add_demo(repository: Path) -> AddDemo:
         return folder
 
     return add
+
+
+@pytest.fixture
+def demo_with_base(repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory) -> DemoWithBase:
+    """The repository, its demo project, and a base folder that holds the same project."""
+    add_demo(LABELLED_BLOCK)
+    return copy_demo_to_base(repository, tmp_path_factory)
+
+
+@pytest.fixture
+def sized_demo_with_base(repository: Path, add_demo: AddDemo, tmp_path_factory: pytest.TempPathFactory) -> DemoWithBase:
+    """The repository, its parametric demo project with two examples, and a base folder that holds the same project."""
+    folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
+    (folder / "examples").mkdir()
+    (folder / "examples/small.toml").write_text("width = 30\n")
+    (folder / "examples/large.toml").write_text("width = 40\n")
+    return copy_demo_to_base(repository, tmp_path_factory)
+
+
+@pytest.fixture(scope="session")
+def load_vtk_modules(tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Renders once so that VTK imports its modules before the repository fixture runs.
+
+    VTK imports them on the first render, in C, where the fixture's copy of sys.modules does not apply.
+    """
+    # The helpers load the CAD library, which most test files do not need.
+    from render_helper import block_model, write_model
+
+    folder = tmp_path_factory.mktemp("warm_up") / "model"
+    write_model(block_model(5), folder)
+    import_render("run").render_run(folder, ["iso"])

@@ -1,4 +1,4 @@
-"""Finds the projects of the repository and reads their settings."""
+"""The projects of the repository, their settings, and a run of a project with its config file and printer."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,6 +35,18 @@ class Project:
     folder: Path
     settings: ProjectSettings
     is_private: bool
+
+
+@dataclass(frozen=True)
+class Run:
+    """One build, check or render of a project."""
+
+    project: Project
+    """The project that is built."""
+    config_file: Path | None = None
+    """The config file of a parametric project, or None without one."""
+    printer_name: str | None = None
+    """The name given to --printer, or None to use the printer of the local settings."""
 
 
 @dataclass(frozen=True)
