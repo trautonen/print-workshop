@@ -35,7 +35,7 @@ from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.model import Hardware, Model, Part
 from workshop.printer import Printer, printer_for
-from workshop.project import Project, get_project
+from workshop.project import Project, Run, get_project
 
 if TYPE_CHECKING:
     import numpy as np
@@ -226,7 +226,7 @@ def fake_build_process(
             printer_name = command[command.index("--printer") + 1] if "--printer" in command else None
             recorder.printers.append(printer_for(cwd, get_project(cwd, project.settings.name).folder, printer_name))
         config_file = Path(command[command.index("--config") + 1]) if "--config" in command else None
-        folder = output_folder(cwd, project, config_file)
+        folder = output_folder(cwd, Run(project, config_file))
         folder.mkdir(parents=True, exist_ok=True)
         if model is not None:
             write_model(model, folder)
@@ -1011,7 +1011,7 @@ def test_a_missing_uv_is_reported(demo_with_base: tuple[Path, Project, Path], mo
     monkeypatch.setenv("PATH", str(root))
 
     with pytest.raises(WorkshopError):
-        list(render.render_runs(root, [(project, None)], ["iso"], "main", None))
+        list(render.render_runs(root, [Run(project)], ["iso"], "main"))
 
 
 def test_a_project_that_the_base_does_not_have_is_reported_as_added(
@@ -1216,7 +1216,7 @@ def test_base_build_fails_when_it_writes_no_assembly(
     install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError):
-        render.build_base(root, render.ComparisonBase(base, "main"), project, None, None)
+        render.build_base(root, render.ComparisonBase(base, "main"), Run(project))
 
 
 @pytest.mark.parametrize("names_config_file", [True, False])
@@ -1234,7 +1234,7 @@ def test_a_base_build_that_rejects_a_config_file_from_outside_the_repository_is_
     install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, render.ComparisonBase(base, "main"), project, config_file, None)
+        render.build_base(root, render.ComparisonBase(base, "main"), Run(project, config_file))
 
     first_line = str(raised.value).splitlines()[0]
     assert (str(config_file) in first_line) == names_config_file
@@ -1251,7 +1251,7 @@ def test_a_base_build_that_rejects_a_config_file_of_the_repository_is_reported_a
     install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, render.ComparisonBase(base, "main"), project, root / config_file, None)
+        render.build_base(root, render.ComparisonBase(base, "main"), Run(project, root / config_file))
 
     first_line = str(raised.value).splitlines()[0]
     assert str(base / config_file) not in first_line
@@ -1265,9 +1265,9 @@ def test_base_build_that_exits_1_but_wrote_its_files_is_used(
     fake = fake_build_process(project, unsuccessful_build=UnsuccessfulBuild(["block.step", "assembly.step"]))
     install_stand_ins(monkeypatch, uv=fake)
 
-    folder = render.build_base(root, render.ComparisonBase(base, "main"), project, None, None)
+    folder = render.build_base(root, render.ComparisonBase(base, "main"), Run(project))
 
-    assert folder == output_folder(base, project, None)
+    assert folder == output_folder(base, Run(project))
 
 
 def test_a_comparison_with_a_named_printer_draws_the_head_for_that_printer(
@@ -1298,7 +1298,7 @@ def test_commands_in_the_base_do_not_get_the_python_environment_of_the_working_t
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake)
 
-    list(render.render_runs(root, [(project, None)], ["iso"], "main", None))
+    list(render.render_runs(root, [Run(project)], ["iso"], "main"))
 
     [environment] = recorder.environments
     assert environment["UNRELATED"] == "kept"
@@ -1315,7 +1315,7 @@ def test_the_base_build_gets_the_printer_of_the_untracked_local_settings(
     recorder = BuildRecorder(printers=[])
     install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5), recorder=recorder))
 
-    render.build_base(root, render.ComparisonBase(base, "main"), project, None, None)
+    render.build_base(root, render.ComparisonBase(base, "main"), Run(project))
 
     assert [printer.plate.width for printer in recorder.printers or []] == [300]
 
@@ -1345,6 +1345,6 @@ def test_a_printer_that_the_base_has_keeps_its_own_values(
     (base / "printers/wide.toml").write_text(PRINTER.replace("200", "250"))
     install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5)))
 
-    render.build_base(root, render.ComparisonBase(base, "main"), project, None, None)
+    render.build_base(root, render.ComparisonBase(base, "main"), Run(project))
 
     assert printer_for(base, base / "projects/demo", "wide").plate.width == 250

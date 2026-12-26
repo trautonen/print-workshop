@@ -37,7 +37,7 @@ from workshop.joint_check import MAX_SHARED_VOLUME, shared_volume
 from workshop.mesh import mesh_shape
 from workshop.model import ASSEMBLY_NAME, Model
 from workshop.printer import LOCAL_SETTINGS_FILE, PRINTERS_FOLDER, printer_for, printer_names
-from workshop.project import SETTINGS_FILE, Project, ProjectSettings
+from workshop.project import SETTINGS_FILE, ProjectSettings, Run
 from workshop.toml_file import read_file
 from workshop.uv import run_uv
 
@@ -106,8 +106,6 @@ type Bounds = NDArray[np.float64]
 """Two rows, the lowest and the highest corner of a box."""
 type PartPair = tuple[str, str]
 """The names of two parts that share volume."""
-type Run = tuple[Project, Path | None]
-"""A project with its config file, or with None when it runs without one."""
 type ShapePredicate = Callable[[Shape, Shape], bool]
 """A function that tells whether a claim about two shapes holds, such as `fill_same_space`."""
 
@@ -220,8 +218,7 @@ class ComparisonBase:
 class RunReport:
     """The files that one run wrote, and what its renders show."""
 
-    project: Project
-    config_file: Path | None
+    run: Run
     files: list[Path]
     renders: RunRenders
     empty_base_reason: str | None
@@ -582,11 +579,9 @@ def markdown_table(comparisons: Sequence[Comparison], views: Sequence[str]) -> s
     return "\n".join(lines)
 
 
-def write_head_steps(
-    repository: Path, project: Project, config_file: Path | None, folder: Path, printer_name: str | None
-) -> None:
+def write_head_steps(repository: Path, run: Run, folder: Path) -> None:
     """Builds the working tree's model and writes the STEP files that renders and base builds are compared on."""
-    model = build_model(project, config_file, printer_for(repository, project.folder, printer_name))
+    model = build_model(run, printer_for(repository, run.project.folder, run.printer_name))
     write_model_steps(model, folder)
 
 
@@ -650,8 +645,9 @@ def config_file_for_base(repository: Path, checkout_folder: Path, config_file: P
     )
 
 
-def empty_base_reason(repository: Path, base: ComparisonBase, project: Project, config_file: Path | None) -> str | None:
+def empty_base_reason(repository: Path, base: ComparisonBase, run: Run) -> str | None:
     """Why the base has nothing to compare the project with and what to change, or None when no such reason is found."""
+    project, config_file = run.project, run.config_file
     project_folder = project.folder.relative_to(repository)
     settings_file = base.checkout_folder / project_folder / SETTINGS_FILE
     if not settings_file.is_file():
@@ -686,23 +682,23 @@ def empty_base_reason(repository: Path, base: ComparisonBase, project: Project, 
     return None
 
 
-def build_base(
-    repository: Path, base: ComparisonBase, project: Project, config_file: Path | None, printer_name: str | None
-) -> Path:
+def build_base(repository: Path, base: ComparisonBase, run: Run) -> Path:
     """Builds the project in the base checkout with the base's own code and returns its output folder.
 
     Copies the local settings into the base, and the printers of the working tree that the base lacks. The build gets
-    `--printer` when a printer name is given.
+    `--printer` when the run names a printer.
     """
+    project = run.project
     project_folder = project.folder.relative_to(repository)
     arguments = ["run", "--no-dev", "workshop", "build", project.settings.name]
-    base_config_file = (
-        None if config_file is None else config_file_for_base(repository, base.checkout_folder, config_file)
-    )
+    base_run = run
+    if run.config_file is not None:
+        base_run = replace(run, config_file=config_file_for_base(repository, base.checkout_folder, run.config_file))
+    base_config_file = base_run.config_file
     if base_config_file is not None:
         arguments += ["--config", str(base_config_file)]
-    if printer_name is not None:
-        arguments += ["--printer", printer_name]
+    if run.printer_name is not None:
+        arguments += ["--printer", run.printer_name]
     for relative in (Path(LOCAL_SETTINGS_FILE), project_folder / LOCAL_SETTINGS_FILE):
         if (repository / relative).is_file():
             shutil.copyfile(repository / relative, base.checkout_folder / relative)
@@ -711,7 +707,7 @@ def build_base(
     for name in set(printer_names(repository)) - set(printer_names(base.checkout_folder)):
         shutil.copyfile(repository / PRINTERS_FOLDER / f"{name}.toml", base_printers / f"{name}.toml")
     build = run_uv(base.checkout_folder, *arguments)
-    folder = output_folder(base.checkout_folder, project, base_config_file)
+    folder = output_folder(base.checkout_folder, base_run)
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
     if not (folder / f"{ASSEMBLY_NAME}.step").is_file():
@@ -732,56 +728,43 @@ def build_base(
     return folder
 
 
-def render_runs(
-    repository: Path,
-    runs: Sequence[Run],
-    views: Sequence[str],
-    ref: str | None,
-    printer_name: str | None,
-) -> Iterator[RunReport]:
-    """Renders each run into the `renders` folder of its output folder, and compares with `ref` when given.
-
-    The `printer_name` overrides the local settings in the working tree and in the base.
-    """
+def render_runs(repository: Path, runs: Sequence[Run], views: Sequence[str], ref: str | None) -> Iterator[RunReport]:
+    """Renders each run into the `renders` folder of its output folder, and compares with `ref` when given."""
     if ref is None:
-        yield from render_each(repository, runs, views, printer_name, None)
+        yield from render_each(repository, runs, views, None)
         return
-    for project, _ in runs:
-        if project.is_private:
+    for run in runs:
+        if run.project.is_private:
             raise WorkshopError(
-                f"project {project.settings.name}: it is private, and a checkout of {ref} has no private/ folder. "
+                f"project {run.project.settings.name}: it is private, and a checkout of {ref} has no private/ folder. "
                 "Render it without --against"
             )
     with base_checkout(repository, ref) as checkout_folder:
         base = ComparisonBase(checkout_folder, ref)
-        yield from render_each(repository, runs, views, printer_name, base)
+        yield from render_each(repository, runs, views, base)
 
 
 def render_each(
-    repository: Path,
-    runs: Sequence[Run],
-    views: Sequence[str],
-    printer_name: str | None,
-    base: ComparisonBase | None,
+    repository: Path, runs: Sequence[Run], views: Sequence[str], base: ComparisonBase | None
 ) -> Iterator[RunReport]:
     """Renders each run into the `renders` folder of its output folder.
 
     Compares it with the base checkout when one is given.
     """
-    for project, config_file in runs:
+    for run in runs:
         with tempfile.TemporaryDirectory() as temporary:
             head_folder = Path(temporary) / "head"
             head_folder.mkdir()
-            write_head_steps(repository, project, config_file, head_folder, printer_name)
+            write_head_steps(repository, run, head_folder)
             base_folder = None
             reason = None
             if base is not None:
-                reason = empty_base_reason(repository, base, project, config_file)
+                reason = empty_base_reason(repository, base, run)
                 if reason is None:
-                    base_folder = build_base(repository, base, project, config_file, printer_name)
+                    base_folder = build_base(repository, base, run)
                 else:
                     base_folder = Path(temporary) / "empty"
                     base_folder.mkdir()
             renders = render_run(head_folder, views, base_folder)
-        files = write_renders(output_folder(repository, project, config_file) / RENDERS_FOLDER, renders.images)
-        yield RunReport(project, config_file, files, renders, reason)
+        files = write_renders(output_folder(repository, run) / RENDERS_FOLDER, renders.images)
+        yield RunReport(run, files, renders, reason)

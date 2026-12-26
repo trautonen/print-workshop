@@ -22,7 +22,7 @@ from workshop.pull_request import (
 )
 
 if TYPE_CHECKING:
-    from workshop.render import Run
+    from workshop.project import Run
 
 SECTION = "## Renders\n\nThe new table"
 TABLE = "| Part | Status | Comparison |"
@@ -44,7 +44,7 @@ def rendered_projects(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     names: list[str] = []
 
     def render_runs(_repository: Path, runs: "Sequence[Run]", *_: object) -> list[object]:
-        names.extend(project.settings.name for project, _config_file in runs)
+        names.extend(run.project.settings.name for run in runs)
         return []
 
     stand_in = SimpleNamespace(

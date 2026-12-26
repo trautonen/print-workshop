@@ -16,7 +16,7 @@ from workshop.filament import Filament
 from workshop.git import repository_top, tracked_files
 from workshop.hardware import join_sizes, load_catalogue, load_fits
 from workshop.new_project import create_project
-from workshop.project import Project, find_projects, find_repository, get_project
+from workshop.project import Run, find_projects, find_repository, get_project
 from workshop.publish_check import repository_findings
 from workshop.pull_request import ComparedRun, find_pull_request_number, write_renders_section
 
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from typer._click.core import Context
 
     from workshop.check import CheckResult
-    from workshop.render import PartPair, Run, RunReport
+    from workshop.render import PartPair, RunReport
 
 ProjectName = Annotated[str, typer.Argument(help="The name that `workshop list` shows.")]
 OptionalProjectName = Annotated[str | None, typer.Argument(help="The name that `workshop list` shows.")]
@@ -167,7 +167,7 @@ def build(name: ProjectName, config_file: ConfigFile = None, printer: PrinterNam
     from workshop.build import build_project
 
     repository = find_repository(Path.cwd())
-    files, results = build_project(repository, get_project(repository, name), config_file, printer)
+    files, results = build_project(repository, Run(get_project(repository, name), config_file, printer))
     for file in files:
         typer.echo(file.relative_to(repository))
     report(results)
@@ -186,19 +186,22 @@ def check(
 
     repository = find_repository(Path.cwd())
     results = []
-    for project, file in select_runs(repository, name, config_file, check_all):
-        typer.echo(f"Checking {describe_run(project, file)}")
-        results += project_results(repository, project, file, printer)
+    for run in select_runs(repository, name, config_file, check_all, printer):
+        typer.echo(f"Checking {describe_run(run)}")
+        results += project_results(repository, run)
     report(results)
 
 
-def describe_run(project: Project, config_file: Path | None) -> str:
+def describe_run(run: Run) -> str:
     """The name of the project, followed by the stem of the config file when there is one."""
-    return f"{project.settings.name} {config_file.stem}" if config_file else project.settings.name
+    name = run.project.settings.name
+    return f"{name} {run.config_file.stem}" if run.config_file else name
 
 
-def select_runs(repository: Path, name: str | None, config_file: Path | None, select_all: bool) -> "list[Run]":
-    """The projects to run, each with its config file. `--all` means every public project with each example."""
+def select_runs(
+    repository: Path, name: str | None, config_file: Path | None, select_all: bool, printer_name: str | None
+) -> list[Run]:
+    """The runs that the arguments select. `--all` means every public project with each example."""
     from workshop.build import example_config_files
 
     if select_all == (name is not None):
@@ -211,7 +214,7 @@ def select_runs(repository: Path, name: str | None, config_file: Path | None, se
             "Remove one of them"
         )
     if name is not None:
-        return [(get_project(repository, name), config_file)]
+        return [Run(get_project(repository, name), config_file, printer_name)]
     projects, broken = find_projects(repository)
     for project in broken:
         raise WorkshopError(project.reason)
@@ -219,7 +222,7 @@ def select_runs(repository: Path, name: str | None, config_file: Path | None, se
     for project in projects:
         if not project.is_private:
             config_files = example_config_files(project) if project.settings.config else [None]
-            runs += [(project, file) for file in config_files]
+            runs += [Run(project, file, printer_name) for file in config_files]
     return runs
 
 
@@ -273,11 +276,11 @@ def render(
     view_names = parse_views(views)
     prepare_renderer()
     repository = find_repository(Path.cwd())
-    runs = select_runs(repository, name, config_file, render_all)
+    runs = select_runs(repository, name, config_file, render_all, printer)
     number = None if pull_request is None else find_pull_request_number(repository, requested_number)
     compared_runs = []
-    for run_report in render_runs(repository, runs, view_names, against, printer):
-        run_name = describe_run(run_report.project, run_report.config_file)
+    for run_report in render_runs(repository, runs, view_names, against):
+        run_name = describe_run(run_report.run)
         # The Markdown table is the output of a comparison, so the file names go to stderr then.
         for file in run_report.files:
             typer.echo(file.relative_to(repository), err=against is not None)
