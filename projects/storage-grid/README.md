@@ -19,6 +19,7 @@ A frame either fills a rectangular area or has a given number of 50 mm cells. A 
 | `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty. A side that you set in a direction without leftover space is refused. The key is refused with `grid` |
 | `clearance` | `0.5` | Total amount in mm by which the frame is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
 | `max_piece_cells` | none | Most cells that a piece of the frame has in X and in Y, as a whole number of at least 1. Without it, only the size of the printer splits the frame. The key is refused when it would split nothing, which is when it is at least the number of columns and at least the number of rows |
+| `corners` | `"rounded"` | `"rounded"` or `"square"`. `"square"` makes the four outer corners of the whole frame square, so that the frame fills a rectangular space up to its corners. The openings of the cells keep their rounded corners, so the boxes fit as before. On a split frame, it applies to the outer corners of the whole frame |
 | `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the frame. Without it, the frame has no ears. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
 | `brim_ear_gap` | none | Distance in mm between each ear and the outline of the first layer of the frame. The key is refused without `brim_ear_diameter`. Without a gap, the process preset of Bambu Studio decides. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
 
@@ -44,7 +45,7 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
 Brim ears hold the corners of a part on the plate. They are only in the `.3mf` file, so open that file in Bambu Studio as a project. A smaller gap makes an ear hold better and makes it harder to remove. Each piece of a split frame gets its own ears.
 
-The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs about 259 mm, which is more than the 256 mm of the X2D. Set `max_piece_cells` to split the frame and make room.
+The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs about 259 mm with the default rounded corners and about 262 mm with square corners. Both are more than the 256 mm of the X2D. Set `max_piece_cells` to split the frame and make room.
 
 Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check these in the preview:
 

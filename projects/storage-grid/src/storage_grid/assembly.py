@@ -10,7 +10,7 @@ from workshop.printer import Printer
 
 from .box import build_box
 from .cell import Frame, check_boxes_fit_frame, check_widened
-from .config import BoxConfig, StorageGridConfig
+from .config import BoxConfig, Corners, StorageGridConfig
 from .frame import build_frame, build_frame_piece
 from .piece import Piece, check_max_piece_cells, frame_pieces
 
@@ -23,12 +23,15 @@ def build(config: StorageGridConfig, printer: Printer) -> Model:
     check_max_piece_cells(config.frame.max_piece_cells, frame)
     pieces = frame_pieces(frame, config.frame.max_piece_cells, printer)
     boxes = [box_part(number, box, frame) for number, box in enumerate(config.box, start=1)]
-    return Model(parts=[*frame_parts(frame, pieces, config.frame.brim_ears), *boxes])
+    return Model(parts=[*frame_parts(frame, pieces, config.frame.corners, config.frame.brim_ears), *boxes])
 
 
-def frame_parts(frame: Frame, pieces: list[Piece], brim_ears: BrimEars | None) -> list[Part]:
-    """The part of a frame in one piece, or one part for each piece with its column and row in its object name."""
-    whole_frame = build_frame(frame)
+def frame_parts(frame: Frame, pieces: list[Piece], corners: Corners, brim_ears: BrimEars | None) -> list[Part]:
+    """The part of a frame in one piece, or one part for each piece with its column and row in its object name.
+
+    `corners` shapes the four outer corners of the whole frame.
+    """
+    whole_frame = build_frame(frame, corners)
     if len(pieces) == 1:
         return [Part("frame", whole_frame, brim_ears=brim_ears)]
     column_starts = sorted({piece.columns.start for piece in pieces})

@@ -1,15 +1,16 @@
 """The positioning frame: ridges round open cells, in one part or in pieces that are glued together.
 
 The origin is at the centre of the frame, on its underside. X is the width, Y is the length, and Z points up. The outer
-sides of the frame lie on the outer cell lines. A widened cell is larger by the leftover space of its direction. A piece
-lies where it sits in the frame. Its joint faces are on cell lines, with guidance pins on the right and back faces and
-slots for them in the left and front faces.
+sides of the frame lie on the outer cell lines, and its four outer corners are rounded or square. A widened cell is
+larger by the leftover space of its direction. A piece lies where it sits in the frame. Its joint faces are on cell
+lines, with guidance pins on the right and back faces and slots for them in the left and front faces.
 """
 
-from build123d import Align, Box, Location, Polygon, Pos, Rot, Sketch, extrude
+from build123d import Align, Box, Location, Polygon, Pos, Rectangle, Rot, Sketch, extrude
 from build123d.topology import Shape
 
 from .cell import Frame
+from .config import Corners
 from .outline import profile_stack
 from .parameters import (
     CUT_OVERSHOOT,
@@ -30,9 +31,12 @@ from .parameters import (
 from .piece import Piece
 
 
-def build_frame(frame: Frame) -> Shape:
-    """The frame with one opening in each of its cells."""
-    slab = profile_stack(frame.width, frame.length, [(0.0, 0.0), (RIM_AND_RIDGE_HEIGHT, 0.0)])
+def build_frame(frame: Frame, corners: Corners) -> Shape:
+    """The frame with one opening in each of its cells. `corners` shapes its outer corners, not those of an opening."""
+    if corners == Corners.SQUARE:
+        slab = extrude(Rectangle(frame.width, frame.length), RIM_AND_RIDGE_HEIGHT)
+    else:
+        slab = profile_stack(frame.width, frame.length, [(0.0, 0.0), (RIM_AND_RIDGE_HEIGHT, 0.0)])
     vertical_face_inset = RIDGE_BOTTOM_INSET - RIDGE_VERTICAL_FACE_HEIGHT
     # The sides of an opening are vertical at the plate and keep their 45 degrees past the top of the frame.
     opening_profile = [

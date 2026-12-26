@@ -11,6 +11,7 @@ from .parameters import (
     BOX_CELLS_STEP,
     CELL_SIZE,
     DEFAULT_AREA_CLEARANCE,
+    DEFAULT_CORNERS,
     DEFAULT_FLOOR,
     DEFAULT_WALL_THICKNESS,
     LEFTOVER_TOLERANCE,
@@ -28,6 +29,13 @@ class Floor(StrEnum):
 
     FLAT = "flat"
     RIBBED = "ribbed"
+
+
+class Corners(StrEnum):
+    """The shapes that the four outer corners of the whole frame can have."""
+
+    ROUNDED = "rounded"
+    SQUARE = "square"
 
 
 class WallThickness(float, ReprEnum):
@@ -76,6 +84,8 @@ class FrameConfig(BrimEarOptions):
     """How much smaller than the area the frame is, in mm and in total in each direction."""
     max_piece_cells: PositiveInt | None = None
     """Most cells that a piece of the frame has in X and in Y. Without it, only the size of the printer splits."""
+    corners: Corners = Corners(DEFAULT_CORNERS)
+    """The shape of the four outer corners of the whole frame."""
 
     @model_validator(mode="after")
     def check_area_or_grid(self) -> Self:
