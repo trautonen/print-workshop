@@ -6,10 +6,12 @@ CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin
 CELL_SIZE = 50.0
 HALF_CELL_SIZE = CELL_SIZE / 2
 HEIGHT_UNIT = 20.0
-CELL_CORNER_RADIUS = 5.0  # At the cell line. An outline inset from the line has this radius minus the inset.
+CELL_CORNER_RADIUS = 5.0  # At the lines of an area. An outline inset from them has this radius minus the inset.
 LAYER_HEIGHT = 0.2  # Of the print. Heights that have to fall between two layers are whole multiples of it.
 
-# The fit of a box in the frame and on another box. Insets are horizontal distances from the cell line.
+# The fit of a box in the frame and on another box. Insets are horizontal distances from the lines of an area: the cell
+# lines for the outer edge and walls of a box and for the frame, and the lines of a Footprint for a foot or a hollow. A
+# footprint line stays on the cell line at the outer edge of a box and is off the middle of the groove on a groove side.
 RIM_WIDTH = 0.4  # Of the blunt top of a rim.
 # The space between the body of a box and its cell line, so two neighbours have twice this between them. Not a named
 # fit, because the insets of the rim and the foot are calculated from it, so a corrected fit in hardware/fits.toml must
@@ -49,10 +51,13 @@ FOOT_FLOOR_THICKNESS = 5 * LAYER_HEIGHT  # Below a hollow of a ribbed floor.
 GROOVE_FLOOR_THICKNESS = 4 * LAYER_HEIGHT  # From a groove ceiling to the floor top.
 FLOOR_TOP_Z = GROOVE_CEILING_Z + GROOVE_FLOOR_THICKNESS  # Of the flat floor and of the ribs.
 DEFAULT_FLOOR = "flat"
-# From the flat floor up to the wall, at 45 degrees. Gradual, to avoid a visible line on the outside where the walls
-# start.
-FLAT_FLOOR_SLOPE_WIDTH = 3.0
-# The horizontal distance from the outside of a foot to its hollow, which is three lines of a 0.4 mm nozzle.
+# The width and height of the 45 degree chamfer from a floor up to the wall. It is the depth of a hollow, so that the
+# chamfer of a hollow ends at the rib tops. On the flat floor the change to the wall is then gradual, which is intended
+# to avoid a visible line on the outside where the walls start.
+FLOOR_CHAMFER = FLOOR_TOP_Z - FOOT_FLOOR_THICKNESS
+# The horizontal distance from the outside of a foot to its hollow along the straight sides of the grooves, which is
+# three lines of a 0.4 mm nozzle. The outer sides are thicker. The corners where grooves cross are thinner: 0.91 mm with
+# 1.2 mm walls and 1.08 mm with 0.8 mm walls.
 FOOT_SIDE_THICKNESS = 1.2
 THIN_WALL_THICKNESS = 0.8
 THICK_WALL_THICKNESS = 1.2

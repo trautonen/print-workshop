@@ -19,7 +19,7 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 | Key | Default | Meaning |
 |---|---|---|
 | `size` | required | Cells in X, cells in Y, and height in units of 20 mm. X and Y go in steps of 0.5 cells, and the height in whole units. The box must fit the frame in one of its two orientations |
-| `floor` | `"flat"` | `"flat"` or `"ribbed"`. A flat floor slopes up to the walls. A ribbed floor has a hollow in each foot, with ribs between the hollows |
+| `floor` | `"flat"` | `"flat"` or `"ribbed"`. A ribbed floor has a hollow in each foot, with ribs between the hollows. Both floors have the same 45 degree chamfer. On a flat floor it rises to the walls. In each hollow of a ribbed floor it rises to the walls at the outer sides and to the rib tops at the grooves |
 | `wall` | `1.2` | Thickness of the walls in mm: `1.2` or `0.8` |
 | `half_pitch_grooves` | `false` | `true` adds grooves at half cell pitch to the feet in a direction with a whole number of cells. The key is refused when neither direction has a whole number of cells. See [Stacking](#stacking) for when a box needs it |
 
@@ -88,9 +88,9 @@ The exported meshes of the 2x3 boxes of 1 unit have these volumes:
 
 | Floor and wall | Volume |
 |---|---|
-| Flat, 1.2 mm | 67.7 cm³ |
-| Ribbed, 1.2 mm | 26.4 cm³ |
-| Ribbed, 0.8 mm | 22.8 cm³ |
+| Flat, 1.2 mm | 68.0 cm³ |
+| Ribbed, 1.2 mm | 27.2 cm³ |
+| Ribbed, 0.8 mm | 23.2 cm³ |
 
 The flat box uses less filament than its volume suggests, because its thick floor is printed with infill.
 
