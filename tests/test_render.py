@@ -7,6 +7,7 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from contextlib import nullcontext
+from dataclasses import dataclass, field
 from itertools import batched, combinations
 from pathlib import Path
 from types import SimpleNamespace
@@ -170,49 +171,69 @@ def commit_repository(repository: Path) -> None:
     git(repository, "commit", "--quiet", "--message", "base")
 
 
+@dataclass(frozen=True)
+class UnsuccessfulBuild:
+    """A build that exits with 1."""
+
+    files: Sequence[str] = ()
+    """The names of the empty files that it writes before it exits."""
+    standard_error: str = "the build failed"
+
+
+@dataclass
+class BuildRecorder:
+    """What the stand-in for uv records.
+
+    It records the commands and environments that it is given, and the printers that its builds look up.
+    """
+
+    commands: list[list[str]] = field(default_factory=list)
+    environments: list[dict[str, str]] = field(default_factory=list)
+    """The environment of each command."""
+    printers: list[Printer] | None = None
+    """The printer of each build. With None, a build looks up no printer."""
+
+
 def fake_build_process(
     project: Project,
-    files: Sequence[str] = (),
-    exit_code: int = 0,
     *,
     model: Model | None = None,
-    stderr: str = "the build failed",
+    unsuccessful_build: UnsuccessfulBuild | None = None,
     takes_printer: bool = False,
-    commands: list[list[str]] | None = None,
-    environments: list[dict[str, str]] | None = None,
-    printers: list[Printer] | None = None,
+    recorder: BuildRecorder | None = None,
 ) -> SimpleNamespace:
     """A stand-in for uv that writes files instead of building.
 
-    A build writes empty files with the given names, or the steps of `model` when it is given. They go into the output
-    folder of the config file after `--config`, or into the folder without a config when the command names none. The
-    build writes `stderr` to its standard error. The help command lists `--printer` when `takes_printer` is set. Every
-    command is appended to `commands`, and the environment it receives to `environments`. When `printers` is given, a
-    build looks up its printer in its working folder, by the name after `--printer` or else in the local settings, and
-    appends it to the list. A real base build would sync a uv environment in the checkout.
+    A build writes the steps of `model` when it is given. They go into the output folder of the config file after
+    `--config`, or into the folder without a config when the command names none. The build exits with 0, or as
+    `unsuccessful_build` says when it is given. The help command lists `--printer` when `takes_printer` is set. Every
+    command and its environment are appended to `recorder`. When the recorder has a list of printers, a build looks up
+    its printer in its working folder, by the name after `--printer` or else in the local settings, and appends it to
+    the list. A real base build would sync a uv environment in the checkout.
     """
+    recorder = recorder or BuildRecorder()
 
     def run(
         command: Sequence[str], *, cwd: Path, env: dict[str, str], **_: object
     ) -> "subprocess.CompletedProcess[bytes]":
-        if commands is not None:
-            commands.append(list(command))
-        if environments is not None:
-            environments.append(env)
+        recorder.commands.append(list(command))
+        recorder.environments.append(env)
         if command[-1] == "--help":
             help_text = b"--printer\n" if takes_printer else b"--config\n"
             return subprocess.CompletedProcess(command, 0, stdout=help_text, stderr=b"")
-        if printers is not None:
+        if recorder.printers is not None:
             printer_name = command[command.index("--printer") + 1] if "--printer" in command else None
-            printers.append(printer_for(cwd, get_project(cwd, project.settings.name).folder, printer_name))
+            recorder.printers.append(printer_for(cwd, get_project(cwd, project.settings.name).folder, printer_name))
         config_file = Path(command[command.index("--config") + 1]) if "--config" in command else None
         folder = output_folder(cwd, project, config_file)
         folder.mkdir(parents=True, exist_ok=True)
         if model is not None:
             write_model(model, folder)
-        for name in files:
+        if unsuccessful_build is None:
+            return subprocess.CompletedProcess(command, 0, stdout=b"", stderr=b"")
+        for name in unsuccessful_build.files:
             (folder / name).write_text("")
-        return subprocess.CompletedProcess(command, exit_code, stdout=b"", stderr=stderr.encode())
+        return subprocess.CompletedProcess(command, 1, stdout=b"", stderr=unsuccessful_build.standard_error.encode())
 
     return SimpleNamespace(run=run)
 
@@ -979,9 +1000,9 @@ def test_a_project_with_another_name_in_the_base_is_reported_as_added_with_a_not
     _, project, base = demo_with_base
     settings_file = base / "projects/demo/project.toml"
     settings_file.write_text(settings_file.read_text().replace('name = "demo"', 'name = "earlier-demo"'))
-    commands: list[list[str]] = []
+    recorder = BuildRecorder()
     use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, recorder=recorder))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
@@ -989,7 +1010,7 @@ def test_a_project_with_another_name_in_the_base_is_reported_as_added_with_a_not
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
     [notice] = notices(result.stderr)
     assert "earlier-demo" in notice
-    assert commands == []
+    assert recorder.commands == []
 
 
 @pytest.mark.parametrize("base_key", ["config", "parameters"])
@@ -999,16 +1020,16 @@ def test_a_project_that_takes_a_config_file_only_in_the_base_is_reported_as_adde
     _, project, base = demo_with_base
     settings_file = base / "projects/demo/project.toml"
     settings_file.write_text(settings_file.read_text() + f'{base_key} = "demo:Size"\n')
-    commands: list[list[str]] = []
+    recorder = BuildRecorder()
     use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, recorder=recorder))
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
     assert len(notices(result.stderr)) == 1
-    assert commands == []
+    assert recorder.commands == []
 
 
 @pytest.mark.parametrize("config_file_in_repository", [True, False])
@@ -1024,9 +1045,9 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
     folder = project.folder / "examples" if config_file_in_repository else tmp_path_factory.mktemp("configs")
     config_file = folder / "new.toml"
     config_file.write_text("width = 30\n")
-    commands: list[list[str]] = []
+    recorder = BuildRecorder()
     use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, recorder=recorder))
 
     result = run("render", "demo", "--config", str(config_file), "--views", "iso", "--against", "main")
 
@@ -1034,7 +1055,7 @@ def test_a_project_that_takes_a_config_file_only_in_the_working_tree_is_reported
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
     [notice] = notices(result.stderr)
     assert "new.toml" not in notice
-    assert commands == []
+    assert recorder.commands == []
 
 
 @pytest.mark.parametrize(
@@ -1052,15 +1073,17 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build(
 ):
     _, project, base = demo_with_base
     (base / "projects/demo/project.toml").write_text(settings)
-    commands: list[list[str]] = []
+    recorder = BuildRecorder()
     use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, exit_code=1, commands=commands))
+    install_stand_ins(
+        monkeypatch, uv=fake_build_process(project, unsuccessful_build=UnsuccessfulBuild(), recorder=recorder)
+    )
 
     result = run("render", "demo", "--views", "iso", "--against", "main")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
-    assert len(commands) == 1
+    assert len(recorder.commands) == 1
 
 
 @pytest.mark.parametrize("settings", ["name = \n", 'name = "demo"\nconfig = 1\n'])
@@ -1070,16 +1093,18 @@ def test_base_settings_that_the_working_tree_rejects_are_left_to_the_base_build_
     _, project, base = sized_demo_with_base
     config_file = "projects/demo/examples/small.toml"
     (base / "projects/demo/project.toml").write_text(settings)
-    commands: list[list[str]] = []
+    recorder = BuildRecorder()
     use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, exit_code=1, commands=commands))
+    install_stand_ins(
+        monkeypatch, uv=fake_build_process(project, unsuccessful_build=UnsuccessfulBuild(), recorder=recorder)
+    )
 
     result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
     assert result.stdout == ""
-    [command] = commands
+    [command] = recorder.commands
     assert command[command.index("--config") + 1] == str(base / config_file)
 
 
@@ -1089,9 +1114,9 @@ def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_noti
     root, project, base = sized_demo_with_base
     config_file = "projects/demo/examples/new.toml"
     (root / config_file).write_text("width = 30\n")
-    commands: list[list[str]] = []
+    recorder = BuildRecorder()
     use_base_folder(monkeypatch, base)
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, commands=commands))
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, recorder=recorder))
 
     result = run("render", "demo", "--config", config_file, "--views", "iso", "--against", "main")
 
@@ -1099,7 +1124,7 @@ def test_a_run_whose_config_file_the_base_lacks_is_reported_as_added_with_a_noti
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], render.Status.ADDED)
     [notice] = notices(result.stderr)
     assert config_file in notice
-    assert commands == []
+    assert recorder.commands == []
 
 
 @pytest.mark.parametrize("base_key", ["config", "parameters"])
@@ -1110,8 +1135,8 @@ def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_
     settings_file = base / "projects/demo/project.toml"
     settings_file.write_text(settings_file.read_text().replace("config = ", f"{base_key} = "))
     config_file = "projects/demo/examples/small.toml"
-    commands: list[list[str]] = []
-    fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
+    recorder = BuildRecorder()
+    fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), recorder=recorder)
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake)
 
@@ -1120,7 +1145,7 @@ def test_both_sides_of_a_comparison_are_built_with_their_own_copy_of_the_config_
     assert result.exit_code == 0, result.output
     assert (root / "build/demo/small/renders/block.iso.png").is_file()
     assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
-    [command] = commands
+    [command] = recorder.commands
     assert command[command.index("--config") + 1] == str(base / config_file)
 
 
@@ -1132,8 +1157,8 @@ def test_both_sides_of_a_comparison_are_built_with_the_same_config_file_from_out
     _, project, base = sized_demo_with_base
     config_file = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
     config_file.write_text("width = 30\n")
-    commands: list[list[str]] = []
-    fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), commands=commands)
+    recorder = BuildRecorder()
+    fake = fake_build_process(project, model=Model(parts=[Part("block", Box(30, 10, 5))]), recorder=recorder)
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake)
 
@@ -1141,7 +1166,7 @@ def test_both_sides_of_a_comparison_are_built_with_the_same_config_file_from_out
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout)["block"] == render.Status.UNCHANGED
-    [command] = commands
+    [command] = recorder.commands
     assert command[command.index("--config") + 1] == str(config_file)
 
 
@@ -1149,10 +1174,11 @@ def test_base_build_fails_when_it_writes_no_assembly(
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = demo_with_base
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, ["block.step"], exit_code=1))
+    fake = fake_build_process(project, unsuccessful_build=UnsuccessfulBuild(["block.step"]))
+    install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError):
-        render.build_base(root, base, project, None, "main")
+        render.build_base(root, render.ComparisonBase(base, "main"), project, None)
 
 
 @pytest.mark.parametrize("names_config_file", [True, False])
@@ -1166,10 +1192,11 @@ def test_a_base_build_that_rejects_a_config_file_from_outside_the_repository_is_
     config_file = tmp_path_factory.mktemp("configs").resolve() / "outside.toml"
     config_file.write_text("width = 30\n")
     stderr = f"{config_file}: width: it is unknown" if names_config_file else "the build failed"
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, exit_code=1, stderr=stderr))
+    fake = fake_build_process(project, unsuccessful_build=UnsuccessfulBuild(standard_error=stderr))
+    install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, base, project, config_file, "main")
+        render.build_base(root, render.ComparisonBase(base, "main"), project, config_file)
 
     first_line = str(raised.value).splitlines()[0]
     assert (str(config_file) in first_line) == names_config_file
@@ -1182,10 +1209,11 @@ def test_a_base_build_that_rejects_a_config_file_of_the_repository_is_reported_a
     root, project, base = sized_demo_with_base
     config_file = "projects/demo/examples/small.toml"
     stderr = f"{base / config_file}: width: it is unknown"
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, exit_code=1, stderr=stderr))
+    fake = fake_build_process(project, unsuccessful_build=UnsuccessfulBuild(standard_error=stderr))
+    install_stand_ins(monkeypatch, uv=fake)
 
     with pytest.raises(WorkshopError) as raised:
-        render.build_base(root, base, project, root / config_file, "main")
+        render.build_base(root, render.ComparisonBase(base, "main"), project, root / config_file)
 
     first_line = str(raised.value).splitlines()[0]
     assert str(base / config_file) not in first_line
@@ -1196,9 +1224,10 @@ def test_base_build_that_exits_1_but_wrote_its_files_is_used(
     demo_with_base: tuple[Path, Project, Path], monkeypatch: pytest.MonkeyPatch
 ):
     root, project, base = demo_with_base
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, ["block.step", "assembly.step"], exit_code=1))
+    fake = fake_build_process(project, unsuccessful_build=UnsuccessfulBuild(["block.step", "assembly.step"]))
+    install_stand_ins(monkeypatch, uv=fake)
 
-    folder = render.build_base(root, base, project, None, "main")
+    folder = render.build_base(root, render.ComparisonBase(base, "main"), project, None)
 
     assert folder == output_folder(base, project, None)
 
@@ -1209,14 +1238,14 @@ def test_the_printer_goes_to_the_base_build_only_when_it_takes_the_option(
 ):
     root, project, base = demo_with_base
     write_wide_printer(root)
-    commands: list[list[str]] = []
-    fake = fake_build_process(project, model=block_model(5), takes_printer=takes_printer, commands=commands)
+    recorder = BuildRecorder()
+    fake = fake_build_process(project, model=block_model(5), takes_printer=takes_printer, recorder=recorder)
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake)
 
     list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
 
-    command = next(command for command in commands if command[-1] != "--help")
+    command = next(command for command in recorder.commands if command[-1] != "--help")
     if takes_printer:
         assert command[-2:] == ["--printer", "wide"]
     else:
@@ -1247,18 +1276,15 @@ def test_commands_in_the_base_do_not_get_the_python_environment_of_the_working_t
     monkeypatch.setenv("VIRTUAL_ENV", "/working-tree/.venv")
     monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", "/working-tree/.venv")
     monkeypatch.setenv("UNRELATED", "kept")
-    commands: list[list[str]] = []
-    environments: list[dict[str, str]] = []
-    fake = fake_build_process(
-        project, model=block_model(5), takes_printer=True, commands=commands, environments=environments
-    )
+    recorder = BuildRecorder()
+    fake = fake_build_process(project, model=block_model(5), takes_printer=True, recorder=recorder)
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake)
 
     list(render.render_runs(root, [(project, None)], ["iso"], "main", "wide"))
 
-    assert [command[-1] == "--help" for command in commands] == [True, False]
-    for environment in environments:
+    assert [command[-1] == "--help" for command in recorder.commands] == [True, False]
+    for environment in recorder.environments:
         assert environment["UNRELATED"] == "kept"
         assert not {"VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT"} & environment.keys()
 
@@ -1286,12 +1312,12 @@ def test_the_base_build_gets_the_printer_of_the_untracked_local_settings(
     root, project, base = demo_with_base
     write_wide_printer(root)
     (root / settings_folder / "settings.local.toml").write_text('printer = "wide"\n')
-    printers: list[Printer] = []
-    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5), printers=printers))
+    recorder = BuildRecorder(printers=[])
+    install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5), recorder=recorder))
 
-    render.build_base(root, base, project, None, "main")
+    render.build_base(root, render.ComparisonBase(base, "main"), project, None)
 
-    assert [printer.plate.width for printer in printers] == [300]
+    assert [printer.plate.width for printer in recorder.printers or []] == [300]
 
 
 def test_the_base_build_finds_a_printer_that_only_the_working_tree_has(
@@ -1299,15 +1325,15 @@ def test_the_base_build_finds_a_printer_that_only_the_working_tree_has(
 ):
     root, project, base = demo_with_base
     write_wide_printer(root)
-    printers: list[Printer] = []
-    fake = fake_build_process(project, model=block_model(5), takes_printer=True, printers=printers)
+    recorder = BuildRecorder(printers=[])
+    fake = fake_build_process(project, model=block_model(5), takes_printer=True, recorder=recorder)
     use_base_folder(monkeypatch, base)
     install_stand_ins(monkeypatch, uv=fake)
 
     result = run("render", "demo", "--views", "iso", "--against", "main", "--printer", "wide")
 
     assert result.exit_code == 0, result.output
-    assert [printer.plate.width for printer in printers] == [300]
+    assert [printer.plate.width for printer in recorder.printers or []] == [300]
 
 
 def test_a_printer_that_the_base_has_keeps_its_own_values(
@@ -1319,6 +1345,6 @@ def test_a_printer_that_the_base_has_keeps_its_own_values(
     (base / "printers/wide.toml").write_text(PRINTER.replace("200", "250"))
     install_stand_ins(monkeypatch, uv=fake_build_process(project, model=block_model(5)))
 
-    render.build_base(root, base, project, None, "main")
+    render.build_base(root, render.ComparisonBase(base, "main"), project, None)
 
     assert printer_for(base, base / "projects/demo", "wide").plate.width == 250

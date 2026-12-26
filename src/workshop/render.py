@@ -165,6 +165,15 @@ class Scenes:
         return scenes
 
 
+@dataclass(frozen=True)
+class RenderedScene:
+    """A scene together with its renders."""
+
+    scene: Scene
+    renders: dict[str, bytes]
+    """PNG files by view, framed to the scene's own bounds."""
+
+
 class Status(StrEnum):
     """How a part or the assembly differs from the base."""
 
@@ -195,6 +204,18 @@ class RunRenders:
     """The pairs of parts that share volume. The assembly is not rendered then."""
     base_overlaps: list[PartPair]
     """The pairs of parts of the base that share volume. The assembly of the base is not compared then."""
+
+
+@dataclass(frozen=True)
+class ComparisonBase:
+    """The base that a run is compared with."""
+
+    checkout_folder: Path
+    """The folder of its checkout."""
+    ref: str
+    """The ref that it was checked out from."""
+    printer_name: str | None = None
+    """The printer name that its build gets, or None when no printer is passed on."""
 
 
 @dataclass(frozen=True)
@@ -475,9 +496,13 @@ def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None
     overlaps = head.overlaps()
     base_overlaps = [] if base is None else base.overlaps()
     head_scenes = head.shown(is_assembly_shown=not overlaps)
-    head_renders = {name: render_scene(scene, views, scene.bounds) for name, scene in head_scenes.items()}
+    rendered_head = {
+        name: RenderedScene(scene, render_scene(scene, views, scene.bounds)) for name, scene in head_scenes.items()
+    }
     images = {
-        f"{name}.{view}.png": content for name, renders in head_renders.items() for view, content in renders.items()
+        f"{name}.{view}.png": content
+        for name, rendered in rendered_head.items()
+        for view, content in rendered.renders.items()
     }
     comparisons = []
     if base is not None:
@@ -487,12 +512,7 @@ def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None
         cached_fill_same_space = functools.cache(fill_same_space)
         for name in sorted(head_scenes.keys() | base_scenes.keys()):
             comparison, image = compare_scene(
-                name,
-                base_scenes.get(name),
-                head_scenes.get(name),
-                views,
-                head_renders.get(name),
-                cached_fill_same_space,
+                name, base_scenes.get(name), rendered_head.get(name), views, cached_fill_same_space
             )
             comparisons.append(comparison)
             if image is not None:
@@ -503,25 +523,25 @@ def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None
 def compare_scene(
     name: str,
     base: Scene | None,
-    head: Scene | None,
+    head: RenderedScene | None,
     views: Sequence[str],
-    head_renders: dict[str, bytes] | None,
     cached_fill_same_space: ShapePredicate,
 ) -> tuple[Comparison, tuple[str, bytes] | None]:
     """The comparison of one scene, with the file name and content of its image when there is a difference to show."""
-    if head is None or head_renders is None:
+    if head is None:
         return Comparison(name, Status.REMOVED, None), None
     file_name = f"{name}.compare.png"
     if base is None:
-        rows = [(view, None, head_renders[view]) for view in views]
+        rows = [(view, None, head.renders[view]) for view in views]
         return Comparison(name, Status.ADDED, file_name), (file_name, draw_comparison_image(rows))
     # Different triangles of the same face change a few pixels, so equal bodies are not left to the renders.
-    if have_equal_bodies(base, head, cached_fill_same_space):
+    if have_equal_bodies(base, head.scene, cached_fill_same_space):
         return Comparison(name, Status.UNCHANGED, None), None
     # Both sides get the same frame, so that a part that only got shorter shows the change.
-    bounds = enclosing_bounds([base.bounds, head.bounds])
+    bounds = enclosing_bounds([base.bounds, head.scene.bounds])
     base_renders = render_scene(base, views, bounds)
-    framed_head = head_renders if np.array_equal(bounds, head.bounds) else render_scene(head, views, bounds)
+    is_framed = np.array_equal(bounds, head.scene.bounds)
+    framed_head = head.renders if is_framed else render_scene(head.scene, views, bounds)
     if all(base_renders[view] == framed_head[view] for view in views):
         return Comparison(name, Status.UNCHANGED, None), None
     rows = [(view, base_renders[view], framed_head[view]) for view in views]
@@ -612,10 +632,12 @@ def base_checkout(repository: Path, ref: str) -> Iterator[Path]:
                 run_git(repository, "worktree", "remove", "--force", str(folder), advice=FIX_CAUSE_ADVICE)
 
 
-def base_takes_printer(base: Path) -> bool:
+def base_takes_printer(checkout_folder: Path) -> bool:
     """Whether the `build` command of the base checkout has the `--printer` option, which refs from before it lack."""
     # A forced colour setting puts escape codes inside the option names, except on a dumb terminal.
-    help_command = run_uv(base, "run", "--no-dev", "workshop", "build", "--help", extra_environment={"TERM": "dumb"})
+    help_command = run_uv(
+        checkout_folder, "run", "--no-dev", "workshop", "build", "--help", extra_environment={"TERM": "dumb"}
+    )
     return help_command.exit_code == 0 and "--printer" in help_command.standard_output
 
 
@@ -631,25 +653,27 @@ def readable_base_settings(settings_file: Path) -> dict[str, object] | None:
     return settings if isinstance(settings.get("name"), str) else None
 
 
-def config_file_for_base(repository: Path, base: Path, config_file: Path) -> Path:
+def config_file_for_base(repository: Path, checkout_folder: Path, config_file: Path) -> Path:
     """The place in the base of a config file of the repository. A file from outside the repository is used as it is."""
     config_file = config_file.resolve()
-    return base / config_file.relative_to(repository) if config_file.is_relative_to(repository) else config_file
+    return (
+        checkout_folder / config_file.relative_to(repository) if config_file.is_relative_to(repository) else config_file
+    )
 
 
-def empty_base_reason(repository: Path, base: Path, project: Project, config_file: Path | None, ref: str) -> str | None:
+def empty_base_reason(repository: Path, base: ComparisonBase, project: Project, config_file: Path | None) -> str | None:
     """Why the base has nothing to compare the project with and what to change, or None when no such reason is found."""
     project_folder = project.folder.relative_to(repository)
-    settings_file = base / project_folder / SETTINGS_FILE
+    settings_file = base.checkout_folder / project_folder / SETTINGS_FILE
     if not settings_file.is_file():
         return (
-            f"there is no project in {project_folder} at {ref}, so every part is reported as added. "
+            f"there is no project in {project_folder} at {base.ref}, so every part is reported as added. "
             "Compare with a ref that has the project"
         )
     settings = readable_base_settings(settings_file)
     if settings is not None and settings["name"] != project.settings.name:
         return (
-            f"its name at {ref} is {settings['name']}, so every part is reported as added. "
+            f"its name at {base.ref} is {settings['name']}, so every part is reported as added. "
             "Restore that name to compare the geometry"
         )
     # Refs before the key was renamed to `config` name it `parameters`.
@@ -657,66 +681,63 @@ def empty_base_reason(repository: Path, base: Path, project: Project, config_fil
     if config_file is not None:
         if settings is not None and config_entry is None:
             return (
-                f"it takes no config file at {ref} and takes one in the working tree, "
+                f"it takes no config file at {base.ref} and takes one in the working tree, "
                 "so every part is reported as added. Compare with a ref where the project takes a config file"
             )
-        base_config_file = config_file_for_base(repository, base, config_file)
+        base_config_file = config_file_for_base(repository, base.checkout_folder, config_file)
         if not base_config_file.is_file():
             return (
-                f"the config file {base_config_file.relative_to(base)} does not exist at {ref}, "
+                f"the config file {base_config_file.relative_to(base.checkout_folder)} does not exist at {base.ref}, "
                 "so every part is reported as added. Compare with a ref that has the file, "
                 "or pass a copy of the file from outside the repository to --config"
             )
     elif isinstance(config_entry, str):
         return (
-            f"it takes a config file at {ref} and none in the working tree, so every part is reported as added. "
+            f"it takes a config file at {base.ref} and none in the working tree, so every part is reported as added. "
             "Compare with a ref where the project takes no config file"
         )
     return None
 
 
-def build_base(
-    repository: Path,
-    base: Path,
-    project: Project,
-    config_file: Path | None,
-    ref: str,
-    base_printer_name: str | None = None,
-) -> Path:
+def build_base(repository: Path, base: ComparisonBase, project: Project, config_file: Path | None) -> Path:
     """Builds the project in the base checkout with the base's own code and returns its output folder.
 
-    Copies the local settings into the base, and the printers of the working tree that the base lacks. Passes
-    `base_printer_name` to the build when it is given.
+    Copies the local settings into the base, and the printers of the working tree that the base lacks. Passes the
+    printer name of the base to the build when it has one.
     """
     project_folder = project.folder.relative_to(repository)
     arguments = ["run", "--no-dev", "workshop", "build", project.settings.name]
-    base_config_file = None if config_file is None else config_file_for_base(repository, base, config_file)
+    base_config_file = (
+        None if config_file is None else config_file_for_base(repository, base.checkout_folder, config_file)
+    )
     if base_config_file is not None:
         arguments += ["--config", str(base_config_file)]
-    if base_printer_name is not None:
-        arguments += ["--printer", base_printer_name]
+    if base.printer_name is not None:
+        arguments += ["--printer", base.printer_name]
     for relative in (Path(LOCAL_SETTINGS_FILE), project_folder / LOCAL_SETTINGS_FILE):
         if (repository / relative).is_file():
-            shutil.copyfile(repository / relative, base / relative)
-    base_printers = base / PRINTERS_FOLDER
+            shutil.copyfile(repository / relative, base.checkout_folder / relative)
+    base_printers = base.checkout_folder / PRINTERS_FOLDER
     base_printers.mkdir(exist_ok=True)
-    for name in set(printer_names(repository)) - set(printer_names(base)):
+    for name in set(printer_names(repository)) - set(printer_names(base.checkout_folder)):
         shutil.copyfile(repository / PRINTERS_FOLDER / f"{name}.toml", base_printers / f"{name}.toml")
-    build = run_uv(base, *arguments)
-    folder = output_folder(base, project, base_config_file)
+    build = run_uv(base.checkout_folder, *arguments)
+    folder = output_folder(base.checkout_folder, project, base_config_file)
     # The build exits with 1 when a check finds a problem, and still writes its files. It writes the assembly last, so
     # a build that crashed earlier has no assembly.
     if not (folder / f"{ASSEMBLY_NAME}.step").is_file():
-        is_outside_config_file = base_config_file is not None and not base_config_file.is_relative_to(base)
+        is_outside_config_file = base_config_file is not None and not base_config_file.is_relative_to(
+            base.checkout_folder
+        )
         # The build starts an error about a config file with the path of the file.
         if is_outside_config_file and str(base_config_file) in build.standard_error:
             raise WorkshopError(
-                f"config file {base_config_file}: the build of project {project.settings.name} at {ref} does not "
+                f"config file {base_config_file}: the build of project {project.settings.name} at {base.ref} does not "
                 "accept it. Compare with a newer ref, or use a config file that is in the repository both at that ref "
                 f"and in the working tree:\n{build.standard_error.strip()}"
             )
         raise WorkshopError(
-            f"project {project.settings.name}: the build at {ref} failed. "
+            f"project {project.settings.name}: the build at {base.ref} failed. "
             f"Fix the build at that ref or give another ref to --against:\n{build.standard_error.strip()}"
         )
     return folder
@@ -735,7 +756,7 @@ def render_runs(
     `build` command has the option.
     """
     if ref is None:
-        yield from render_each(repository, runs, views, None, None, printer_name, None)
+        yield from render_each(repository, runs, views, printer_name, None)
         return
     for project, _ in runs:
         if project.is_private:
@@ -743,19 +764,18 @@ def render_runs(
                 f"project {project.settings.name}: it is private, and a checkout of {ref} has no private/ folder. "
                 "Render it without --against"
             )
-    with base_checkout(repository, ref) as base:
-        base_printer_name = printer_name if printer_name is not None and base_takes_printer(base) else None
-        yield from render_each(repository, runs, views, base, ref, printer_name, base_printer_name)
+    with base_checkout(repository, ref) as checkout_folder:
+        base_printer_name = printer_name if printer_name is not None and base_takes_printer(checkout_folder) else None
+        base = ComparisonBase(checkout_folder, ref, base_printer_name)
+        yield from render_each(repository, runs, views, printer_name, base)
 
 
 def render_each(
     repository: Path,
     runs: Sequence[Run],
     views: Sequence[str],
-    base: Path | None,
-    ref: str | None,
     printer_name: str | None,
-    base_printer_name: str | None,
+    base: ComparisonBase | None,
 ) -> Iterator[RunReport]:
     """Renders each run into the `renders` folder of its output folder.
 
@@ -768,10 +788,10 @@ def render_each(
             write_head_steps(repository, project, config_file, head_folder, printer_name)
             base_folder = None
             reason = None
-            if base is not None and ref is not None:
-                reason = empty_base_reason(repository, base, project, config_file, ref)
+            if base is not None:
+                reason = empty_base_reason(repository, base, project, config_file)
                 if reason is None:
-                    base_folder = build_base(repository, base, project, config_file, ref, base_printer_name)
+                    base_folder = build_base(repository, base, project, config_file)
                 else:
                     base_folder = Path(temporary) / "empty"
                     base_folder.mkdir()
