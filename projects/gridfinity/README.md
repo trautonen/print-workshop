@@ -57,7 +57,7 @@ A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `count
 
 ## Assembly
 
-The tiles lock together with their dovetail connectors. A box stands with its flat feet on the floor of the cells, and the 45 degree chamfers of the feet and the cells do not touch. A label insert snaps into its shelf and is lifted out by its tab.
+The tiles lock together with their dovetail connectors. A box stands with its flat feet on the floor of the cells, and the 45 degree chamfers of the feet and the cells do not touch. A label insert snaps into its shelf: put its back edge in first, then press its front down on both sides of the tab. The tab lifts the label out.
 
 Hardware: one magnet per hole when `magnets` is `"corners"` or `"all"`. The magnet is 6 mm in diameter and 2 mm high, as the Gridfinity specification gives it. The hole is 6.5 mm in diameter and 2.4 mm deep, as in Gridfinity Rebuilt. That leaves 0.25 mm of clearance on each side of the magnet and two 0.2 mm layers below it.
 

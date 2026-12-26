@@ -13,6 +13,7 @@ from .parameters import (
     LABEL_CLEARANCE_PER_SIDE,
     LABEL_CORNER_RADIUS,
     LABEL_THICKNESS,
+    MAX_RIB_WIDTH_BESIDE_NOTCH,
     NOTCH_BEHIND_RIB,
     NOTCH_WIDTH,
     RIB_ABOVE_FLOOR,
@@ -40,14 +41,24 @@ def label_outline(shape: BoxShape, clearance_per_side: float = 0.0) -> Sketch:
 
 
 def pocket_ribs(shape: BoxShape) -> list[Shape]:
-    """The two ribs that hold the label, one on the front wall of the pocket and one on the back wall."""
+    """The two ribs that hold the label, one on the front wall of the pocket and one on the back wall.
+
+    The label goes in with its back edge first, under the back rib, and its front is then pressed down on both sides of
+    the tab. The back rib has the full straight width of the label. The front rib reaches at most
+    MAX_RIB_WIDTH_BESIDE_NOTCH to each side of the finger notch, which cuts out its middle.
+    """
     front_wall_y = shape.label_front_y - LABEL_CLEARANCE_PER_SIDE
     back_wall_y = shape.label_back_y + LABEL_CLEARANCE_PER_SIDE
-    return [pocket_rib(shape, front_wall_y, inward=1), pocket_rib(shape, back_wall_y, inward=-1)]
+    straight_width = shape.label_width - 2 * LABEL_CORNER_RADIUS
+    front_width = min(straight_width, NOTCH_WIDTH + 2 * MAX_RIB_WIDTH_BESIDE_NOTCH)
+    return [
+        pocket_rib(shape, front_wall_y, front_width, inward=1),
+        pocket_rib(shape, back_wall_y, straight_width, inward=-1),
+    ]
 
 
-def pocket_rib(shape: BoxShape, wall_y: float, *, inward: int) -> Shape:
-    """A rib with a flat underside that the label's lip catches on, and a sloped top.
+def pocket_rib(shape: BoxShape, wall_y: float, width: float, *, inward: int) -> Shape:
+    """A rib of this width, centred on X = 0, with a flat underside that the label's lip catches on and a sloped top.
 
     `inward` is the sign of Y off the wall.
     """
@@ -57,8 +68,7 @@ def pocket_rib(shape: BoxShape, wall_y: float, *, inward: int) -> Shape:
     profile = Polygon(
         (root_y, bottom_z), (tip_y, bottom_z), (tip_y, top_z - RIB_LEAD_IN), (wall_y, top_z), (root_y, top_z)
     )
-    straight_width = shape.label_width - 2 * LABEL_CORNER_RADIUS
-    return extrude(Plane.YZ * profile, straight_width / 2, both=True)
+    return extrude(Plane.YZ * profile, width / 2, both=True)
 
 
 def finger_notch(shape: BoxShape) -> Shape:
