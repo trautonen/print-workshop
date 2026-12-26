@@ -4,11 +4,11 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from typing import Any, TypedDict, Unpack
+from typing import Any
 
 import pytest
 
@@ -72,39 +72,21 @@ DemoWithBase = tuple[Path, Project, Path]
 """The repository, its demo project and the base folder: the first path is the repository, the last the base folder."""
 
 
-class GhOptions(TypedDict):
-    """The options that a gh command is started with."""
-
-    cwd: Path
-    env: Mapping[str, str]
-    input: bytes | None
-    capture_output: object
-    check: object
-
-
 class FakeGh:
     """A stand-in for gh that answers commands for pull request 14 and never reaches GitHub.
 
-    `pr edit` replaces the body and keeps the attached paths. A command that starts with the words in `failing` exits
-    with 1 and writes `error` to stderr. The working folder of each command is appended to `folders`.
+    `pr edit` replaces the body and keeps the attached paths.
     """
 
-    error = "gh reports a problem"
-
-    def __init__(self, body: str = "", *, state: str = "OPEN", failing: str | None = None) -> None:
+    def __init__(self, body: str = "", *, state: str = "OPEN") -> None:
         self.body = body
         self.state = state
-        self.failing = failing
         self.commands: list[str] = []
-        self.folders: list[Path] = []
         self.attached: list[str] = []
 
-    def run(self, command: Sequence[str], **options: Unpack[GhOptions]) -> "subprocess.CompletedProcess[bytes]":
+    def run(self, command: Sequence[str], **options: Any) -> "subprocess.CompletedProcess[bytes]":
         words = " ".join(command[1:])
         self.commands.append(words)
-        self.folders.append(options["cwd"])
-        if self.failing is not None and words.startswith(self.failing):
-            return subprocess.CompletedProcess(command, 1, stdout=b"", stderr=self.error.encode())
         output = ""
         if words == "--version":
             output = "gh version 2.108.0 (2026-12-16)\n"
@@ -116,12 +98,10 @@ class FakeGh:
         return subprocess.CompletedProcess(command, 0, stdout=output.encode(), stderr=b"")
 
 
-def install_stand_ins(
-    monkeypatch: pytest.MonkeyPatch, *, gh: FakeGh | None = None, uv: SimpleNamespace | None = None
-) -> None:
+def install_stand_ins(monkeypatch: pytest.MonkeyPatch, *, gh: FakeGh, uv: SimpleNamespace | None = None) -> None:
     """Makes `workshop.process` start the stand-ins in place of gh and uv.
 
-    git runs for real. A gh or uv command without a stand-in fails the test.
+    git runs for real. A uv command without a stand-in fails the test.
     """
     stand_ins = {"gh": gh, "uv": uv}
 
