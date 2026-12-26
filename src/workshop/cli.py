@@ -4,12 +4,10 @@ import json
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
-from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
-from typer.core import TyperCommand
 
 from workshop.error import WorkshopError
 from workshop.filament import Filament
@@ -21,8 +19,6 @@ from workshop.publish_check import repository_findings
 from workshop.pull_request import ComparedRun, find_pull_request_number, write_renders_section
 
 if TYPE_CHECKING:
-    from typer._click.core import Context
-
     from workshop.check import CheckResult
     from workshop.render.run import RunReport
     from workshop.render.scene import PartPair
@@ -227,19 +223,7 @@ def select_runs(
     return runs
 
 
-class RenderCommand(TyperCommand):
-    """The render command, whose `--pr` option takes an optional number. Typer has no such options."""
-
-    def parse_args(self, ctx: "Context", args: list[str]) -> list[str]:
-        """Gives `--pr` an empty value when no number follows it, so that it does not take the project name."""
-        filled = [
-            "--pr=" if argument == "--pr" and not following.isdecimal() else argument
-            for argument, following in pairwise([*args, ""])
-        ]
-        return super().parse_args(ctx, filled)
-
-
-@app.command("render", cls=RenderCommand)
+@app.command("render")
 @error_messages()
 def render(
     name: OptionalProjectName = None,
@@ -257,20 +241,31 @@ def render(
         ),
     ] = None,
     printer: PrinterName = None,
-    pull_request: Annotated[
-        str | None,
+    to_current_pull_request: Annotated[
+        bool,
         typer.Option(
             "--pr",
-            metavar="[<number>]",
-            help="Write the comparison into the Renders section of this pull request and attach its images. "
-            "Leave the number out for the pull request of the current branch. Give --against too.",
+            help="Write the comparison into the Renders section of the pull request of the current branch and attach "
+            "its images. Give --against too.",
+        ),
+    ] = False,
+    pull_request_number: Annotated[
+        int | None,
+        typer.Option(
+            "--pr-number",
+            min=1,
+            help="Do what --pr does, for the pull request with this number. --pr is not needed with it. "
+            "Give --against too.",
         ),
     ] = None,
 ) -> None:
     """Write PNG renders of every part and the assembly to build/."""
-    if pull_request is not None and against is None:
-        raise WorkshopError("option --pr: it publishes a comparison, and there is none. Add --against <git-ref>")
-    requested_number = parse_pull_request_number(pull_request)
+    writes_to_pull_request = to_current_pull_request or pull_request_number is not None
+    if writes_to_pull_request and against is None:
+        raise WorkshopError(
+            "option --pr or --pr-number: the options write a comparison into the Renders section, "
+            "and there is no comparison. Add --against <git-ref>"
+        )
 
     from workshop.render.comparison import markdown_table
     from workshop.render.drawing import parse_views, prepare_renderer
@@ -280,7 +275,7 @@ def render(
     prepare_renderer()
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config_file, render_all, printer)
-    number = None if pull_request is None else find_pull_request_number(repository, requested_number)
+    number = find_pull_request_number(repository, pull_request_number) if writes_to_pull_request else None
     compared_runs = []
     for run_report in render_runs(repository, runs, view_names, against):
         run_name = describe_run(run_report.run)
@@ -298,18 +293,6 @@ def render(
     if number is not None:
         write_renders_section(repository, number, compared_runs)
         typer.echo(f"Updated the Renders section of pull request {number}", err=True)
-
-
-def parse_pull_request_number(text: str | None) -> int | None:
-    """The number given to `--pr`, or None when the option is missing or has no number."""
-    if not text:
-        return None
-    if not text.isdecimal():
-        raise WorkshopError(
-            f'option --pr: "{text}" is not a number. '
-            "Give the number of a pull request, or leave it out for the one of the current branch"
-        )
-    return int(text)
 
 
 def compared_run(repository: Path, run_report: "RunReport", heading: str | None, views: Sequence[str]) -> ComparedRun:

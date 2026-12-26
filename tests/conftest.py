@@ -73,25 +73,25 @@ DemoWithBase = tuple[Path, Project, Path]
 
 
 class FakeGh:
-    """A stand-in for gh that answers commands for pull request 14 and never reaches GitHub.
+    """A stand-in for gh that never reaches GitHub.
 
-    `pr edit` replaces the body and keeps the attached paths.
+    `pr view` answers with the pull request number that the command names. Without a number it answers with 14, the pull
+    request of the current branch. `pr edit` of pull request 14 replaces the body and keeps the attached paths.
     """
 
     def __init__(self, body: str = "", *, state: str = "OPEN") -> None:
         self.body = body
         self.state = state
-        self.commands: list[str] = []
         self.attached: list[str] = []
 
     def run(self, command: Sequence[str], **options: Any) -> "subprocess.CompletedProcess[bytes]":
         words = " ".join(command[1:])
-        self.commands.append(words)
         output = ""
         if words == "--version":
             output = "gh version 2.108.0 (2026-12-16)\n"
         elif words.startswith("pr view"):
-            output = json.dumps({"number": 14, "body": self.body, "state": self.state})
+            number = int(command[3]) if command[3].isdigit() else 14
+            output = json.dumps({"number": number, "body": self.body, "state": self.state})
         elif words.startswith("pr edit 14 --body-file -"):
             self.body = (options["input"] or b"").decode()
             self.attached = [path for flag, path in pairwise(command) if flag == "--attach"]

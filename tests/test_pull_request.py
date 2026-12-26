@@ -114,10 +114,8 @@ def test_a_section_is_replaced_in_a_body_with_crlf_line_endings():
     assert replaced == f"{before}{SECTION}\n\n{after}"
 
 
-@pytest.mark.parametrize(
-    "arguments", [["demo", "--pr"], ["demo", "--pr", "14"], ["demo", "--against", "main", "--pr=x"]]
-)
-def test_a_pr_option_without_a_ref_or_with_a_wrong_number_is_refused_before_the_renderer_loads(
+@pytest.mark.parametrize("arguments", [["demo", "--pr"], ["demo", "--pr-number", "14"]])
+def test_a_pr_option_without_a_ref_is_refused_before_the_renderer_loads(
     monkeypatch: pytest.MonkeyPatch, arguments: list[str]
 ):
     # Importing these modules raises an ImportError then, which the command does not turn into a message. Blocking only
@@ -129,34 +127,6 @@ def test_a_pr_option_without_a_ref_or_with_a_wrong_number_is_refused_before_the_
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
-
-
-@pytest.mark.parametrize(
-    ("arguments", "selection"),
-    [
-        (["--pr", "demo"], "pr view --json"),
-        (["demo", "--pr"], "pr view --json"),
-        (["--pr", "14", "demo"], "pr view 14 --json"),
-        (["demo", "--pr=14"], "pr view 14 --json"),
-    ],
-)
-def test_the_pr_option_takes_a_number_but_never_the_project_name(
-    rendered_projects: list[str],
-    add_demo: AddDemo,
-    monkeypatch: pytest.MonkeyPatch,
-    arguments: list[str],
-    selection: str,
-):
-    add_demo("")
-    gh = FakeGh()
-    install_stand_ins(monkeypatch, gh=gh)
-
-    result = CliRunner().invoke(app, ["render", "--against", "main", *arguments])
-
-    assert result.exit_code == 0, result.output
-    assert rendered_projects == ["demo"]
-    first_view = next(command for command in gh.commands if command.startswith("pr view"))
-    assert first_view.startswith(selection)
 
 
 @pytest.mark.usefixtures("rendered_projects")
@@ -204,9 +174,9 @@ def test_a_pull_request_that_is_not_open_is_refused_before_rendering_and_stays_a
     gh = FakeGh("Text", state="MERGED")
     install_stand_ins(monkeypatch, gh=gh)
 
-    result = CliRunner().invoke(app, ["render", "demo", "--against", "main", "--pr=14"])
+    result = CliRunner().invoke(app, ["render", "demo", "--against", "main", "--pr-number", "15"])
 
     assert result.exit_code == 1
-    assert "pull request 14" in result.output
+    assert "pull request 15" in result.output
     assert rendered_projects == []
     assert gh.body == "Text"
