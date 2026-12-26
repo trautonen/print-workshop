@@ -24,6 +24,8 @@ type Point = tuple[float, float]
 
 @dataclass(frozen=True)
 class Cell:
+    """One rectangle of a grid, with its centre and size in mm."""
+
     centre_x: float
     centre_y: float
     width: float
@@ -41,6 +43,8 @@ class Cell:
 
 @dataclass(frozen=True)
 class Grid:
+    """The column widths from left to right and the row lengths from front to back, in mm."""
+
     column_widths: list[float]
     row_lengths: list[float]
 
@@ -182,6 +186,7 @@ def cell_count_and_leftover(size: float) -> tuple[int, float]:
 
 
 def cell_sizes(count: int, extra: float, *, is_last_widened: bool) -> list[float]:
+    """The sizes of `count` cells in mm along one direction, where the last or else the first cell takes `extra`."""
     sizes = [CELL_SIZE] * count
     sizes[-1 if is_last_widened else 0] += extra
     return sizes

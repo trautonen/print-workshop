@@ -13,10 +13,11 @@ from typer.core import TyperCommand
 
 from workshop.error import WorkshopError
 from workshop.filament import Filament
+from workshop.git import repository_top, tracked_files
 from workshop.hardware import join_sizes, load_catalogue, load_fits
 from workshop.new_project import create_project
-from workshop.project import Project, describe_broken_project, find_projects, find_repository, get_project
-from workshop.publish_check import NotARepositoryError, check_repository, repository_top, tracked_files
+from workshop.project import Project, find_projects, find_repository, get_project
+from workshop.publish_check import repository_findings
 from workshop.pull_request import ComparedRun, find_pull_request_number, write_renders_section
 
 if TYPE_CHECKING:
@@ -70,7 +71,7 @@ def list_projects() -> None:
         kind = "private" if project.is_private else ""
         typer.echo(f"{project.settings.name:{width}}  {kind:7}  {project.settings.description}")
     for project in broken:
-        typer.echo(describe_broken_project(repository, project), err=True)
+        typer.echo(project.reason, err=True)
     if broken:
         raise typer.Exit(1)
 
@@ -181,13 +182,13 @@ def check(
     printer: PrinterName = None,
 ) -> None:
     """Check the meshes and screw joints of a project without writing files."""
-    from workshop.build import check_project
+    from workshop.build import project_results
 
     repository = find_repository(Path.cwd())
     results = []
     for project, file in select_runs(repository, name, config_file, check_all):
         typer.echo(f"Checking {describe_run(project, file)}")
-        results += check_project(repository, project, file, printer)
+        results += project_results(repository, project, file, printer)
     report(results)
 
 
@@ -213,7 +214,7 @@ def select_runs(repository: Path, name: str | None, config_file: Path | None, se
         return [(get_project(repository, name), config_file)]
     projects, broken = find_projects(repository)
     for project in broken:
-        raise WorkshopError(describe_broken_project(repository, project))
+        raise WorkshopError(project.reason)
     runs: list[Run] = []
     for project in projects:
         if not project.is_private:
@@ -339,6 +340,7 @@ def print_notices(run_report: "RunReport", run_name: str, against: str | None) -
 
 
 def join_pairs(pairs: "list[PartPair]") -> str:
+    """The pairs of part names as one line of text."""
     return ", ".join(f"{first} and {second}" for first, second in pairs)
 
 
@@ -358,15 +360,12 @@ def count(number: int, noun: str) -> str:
 
 
 @app.command("publish-check")
+@error_messages()
 def publish_check(
-    root: Annotated[Path, typer.Argument(help="A folder in the repository to check.")] = Path(),
+    root: Annotated[Path, typer.Argument(readable=False, help="A folder in the repository to check.")] = Path(),
 ) -> None:
     """Look for private data in every file git would publish."""
-    try:
-        findings = check_repository(root)
-    except NotARepositoryError as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(2) from error
+    findings = repository_findings(root)
     for finding in findings:
         typer.echo(str(finding))
     if findings:

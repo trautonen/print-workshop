@@ -20,11 +20,17 @@ SLOT_HALF_ANGLE = 70  # To each side of the slot, where a nut trap is open.
 MAX_SHARED_VOLUME = 0.01  # In mm3, for rounding in the CAD kernel.
 
 
-def check_joints(model: Model) -> list[CheckResult]:
-    return [result for joint in model.joints for result in check_joint(joint, model)]
+def joint_results(model: Model) -> list[CheckResult]:
+    """The problems of every screw joint of the model."""
+    return [
+        CheckResult("joint", joint.name, Level.PROBLEM, message)
+        for joint in model.joints
+        for message in joint_problems(joint, model)
+    ]
 
 
-def check_joint(joint: Joint, model: Model) -> list[CheckResult]:
+def joint_problems(joint: Joint, model: Model) -> list[str]:
+    """The messages about a joint that cannot be assembled or does not hold."""
     parts = {part.name: [part.shape, *part.inlays.values()] for part in model.parts}
     near_screw = {
         name: [solid for shape in parts[name] for solid in crop(shape, joint)]
@@ -34,7 +40,7 @@ def check_joint(joint: Joint, model: Model) -> list[CheckResult]:
         *model.hardware,
         *(item for other in model.joints if other.name != joint.name for item in other.hardware()),
     ]
-    messages = [
+    return [
         *hardware_collisions(joint, parts, other_hardware),
         *pilot_hole_collisions(joint, parts),
         *nut_problems(joint, parts),
@@ -43,7 +49,6 @@ def check_joint(joint: Joint, model: Model) -> list[CheckResult]:
         *seat_problems(joint, near_screw),
         *screwdriver_problems(joint, parts),
     ]
-    return [CheckResult("joint", joint.name, Level.PROBLEM, message) for message in messages]
 
 
 def crop(shape: Shape, joint: Joint) -> list[Solid]:
@@ -224,10 +229,12 @@ def wall_at(solids: list[Solid], at: Location, edges: dict[float, float], z: flo
 
 
 def is_inside(solids: list[Solid], at: Location, x: float, y: float, z: float) -> bool:
+    """Whether the point at x, y and z from the location is inside one of the solids."""
     point = (at * Pos(x, y, z)).position
     return any(solid.is_inside(point) for solid in solids)
 
 
 def shared_volume(first: Shape, second: Shape) -> float:
+    """The volume in mm3 that the two shapes both fill."""
     shared = first & second
     return 0.0 if shared is None else sum(solid.volume for solid in shared.solids())

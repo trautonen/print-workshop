@@ -1,9 +1,7 @@
 """Writes the Renders section of a pull request on GitHub through the gh command."""
 
 import json
-import os
 import re
-import subprocess
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
@@ -13,12 +11,11 @@ from urllib.parse import quote
 from markdown_it import MarkdownIt
 
 from workshop.error import FIX_CAUSE_ADVICE, WorkshopError
+from workshop.gh import check_gh, run_gh
 
 SECTION_TITLE = "Renders"
 MIN_GH_VERSION = (2, 99, 0)  # The first version with `gh pr edit --attach`.
 MAX_ATTACHMENTS = 50  # The most files that one gh command attaches.
-# These make gh colour its JSON even when its output is not a terminal.
-FORCED_COLOUR_VARIABLES = ("CLICOLOR_FORCE", "GH_FORCE_TTY")
 OPEN_PULL_REQUEST_ADVICE = "Open a pull request for the current branch, or give the number of an open one to --pr"
 
 
@@ -37,13 +34,15 @@ class ComparedRun:
 
 @dataclass(frozen=True)
 class PullRequest:
+    """The number and description of a pull request."""
+
     number: int
     body: str
 
 
 def find_pull_request_number(repository: Path, number: int | None) -> int:
     """The number of the given pull request, or of the current branch's one, when gh is ready to edit it."""
-    check_gh(repository)
+    check_gh(repository, MIN_GH_VERSION)
     return view_pull_request(repository, number).number
 
 
@@ -102,10 +101,12 @@ def replace_renders_section(body: str, section: str) -> str:
 
 
 def has_renders_section(body: str) -> bool:
+    """Whether the body has a Renders section."""
     return any(is_renders_heading(level, title) for _, level, title in headings(body))
 
 
 def is_renders_heading(level: int, title: str) -> bool:
+    """Whether a heading of this level and title starts the Renders section."""
     return level == 2 and title == SECTION_TITLE
 
 
@@ -120,21 +121,6 @@ def headings(body: str) -> Iterator[tuple[int, int, str]]:
     for opening, content in pairwise(tokens):
         if opening.type == "heading_open" and opening.level == 0 and opening.map is not None:
             yield opening.map[0], int(opening.tag.removeprefix("h")), content.content
-
-
-def check_gh(repository: Path) -> None:
-    """Checks that gh is installed, can attach files and is logged in."""
-    minimum = ".".join(map(str, MIN_GH_VERSION))
-    output = run_gh(repository, "--version", advice=FIX_CAUSE_ADVICE)
-    version = re.search(r"\bgh version (\d+)\.(\d+)\.(\d+)", output)
-    if version is None:
-        raise WorkshopError(f"command gh: its version cannot be read. Install version {minimum} or later")
-    if tuple(map(int, version.groups())) < MIN_GH_VERSION:
-        raise WorkshopError(
-            f"command gh: version {'.'.join(version.groups())} cannot attach files to a pull request. "
-            f"Install version {minimum} or later"
-        )
-    run_gh(repository, "auth", "status", "--active", advice="Log in with gh auth login and run the command again")
 
 
 def view_pull_request(repository: Path, number: int | None) -> PullRequest:
@@ -155,26 +141,3 @@ def view_pull_request(repository: Path, number: int | None) -> PullRequest:
             "not closed. Close the code block or the comment in the description and run the command again"
         )
     return PullRequest(fields["number"], fields["body"])
-
-
-def run_gh(repository: Path, *arguments: str, advice: str, standard_input: str | None = None) -> str:
-    """Runs gh in the repository, where it finds the remote and its token, and returns its standard output.
-
-    The error for a failure gives the `advice`, followed by what gh wrote to its standard error.
-    """
-    environment = {key: value for key, value in os.environ.items() if key not in FORCED_COLOUR_VARIABLES}
-    try:
-        process = subprocess.run(
-            ["gh", *arguments],
-            cwd=repository,
-            env=environment,
-            input=standard_input,
-            capture_output=True,
-            encoding="utf-8",
-            check=False,
-        )
-    except FileNotFoundError as error:
-        raise WorkshopError("command gh: it is not installed. Install the GitHub CLI from cli.github.com") from error
-    if process.returncode:
-        raise WorkshopError(f"command gh {' '.join(arguments[:2])}: it failed. {advice}:\n{process.stderr.strip()}")
-    return process.stdout

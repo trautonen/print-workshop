@@ -12,6 +12,7 @@ from .parameters import Profile
 
 
 def rounded_slab(width: float, length: float, corner_radius: float, bottom_z: float, top_z: float) -> Shape:
+    """A solid between `bottom_z` and `top_z` with rounded vertical edges."""
     return extrude(Plane.XY.offset(bottom_z) * RectangleRounded(width, length, corner_radius), top_z - bottom_z)
 
 

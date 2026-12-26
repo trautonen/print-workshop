@@ -2,8 +2,6 @@
 
 import io
 import re
-import subprocess
-import tomllib
 import zipfile
 import zlib
 from collections.abc import Iterator
@@ -12,8 +10,11 @@ from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
 from PIL import ExifTags, Image, UnidentifiedImageError
+from pydantic import BaseModel, Field
 
-from workshop.error import WorkshopError
+from workshop.git import repository_top, tracked_files
+from workshop.project import PYPROJECT_FILE
+from workshop.toml_file import TomlTable, read_file
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
 READABLE_PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
@@ -32,6 +33,8 @@ FILLED_AUTHOR_FIELD = re.compile(
 
 
 class Rule(StrEnum):
+    """The kinds of problem that the publish check finds."""
+
     HOME_PATH = "home-path"
     EMAIL = "email"
     PHOTO_LOCATION = "photo-location"
@@ -53,43 +56,54 @@ class Finding:
     message: str
 
     def __str__(self) -> str:
-        location = self.path if self.line is None else f"{self.path}:{self.line}"
+        # A name that is not UTF-8 holds surrogates, which cannot be printed.
+        path = self.path.encode(errors="surrogateescape").decode(errors="backslashreplace")
+        location = path if self.line is None else f"{path}:{self.line}"
         return f"{location}: {self.rule}: {self.message}"
 
 
-class NotARepositoryError(WorkshopError):
-    pass
+class PublishCheckSettings(TomlTable):
+    """The [tool.workshop.publish-check] table of pyproject.toml."""
+
+    allowed_emails: tuple[str, ...] = ()
 
 
-def check_repository(root: Path) -> list[Finding]:
+# The tables around publish-check are not TomlTable classes, because pyproject.toml holds keys that other tools read.
+class WorkshopToolSettings(BaseModel):
+    """The [tool.workshop] table of pyproject.toml."""
+
+    publish_check: PublishCheckSettings = Field(default_factory=PublishCheckSettings, alias="publish-check")
+
+
+class ToolSettings(BaseModel):
+    """The [tool] table of pyproject.toml."""
+
+    workshop: WorkshopToolSettings = Field(default_factory=WorkshopToolSettings)
+
+
+class PyprojectFile(BaseModel):
+    """The part of pyproject.toml that the publish check reads."""
+
+    tool: ToolSettings = Field(default_factory=ToolSettings)
+
+
+def repository_findings(root: Path) -> list[Finding]:
     """The findings in every tracked file of the repository that contains `root`."""
     top = repository_top(root)
     allowed_emails = read_allowed_emails(top)
-    return [finding for name in tracked_files(top) for finding in check_tracked_file(top, name, allowed_emails)]
-
-
-def repository_top(root: Path) -> Path:
-    command = ["git", "-C", str(root), "rev-parse", "--show-toplevel"]
-    process = subprocess.run(command, capture_output=True, text=True, check=False)
-    if process.returncode != 0:
-        raise NotARepositoryError(f"{root} is not in a git repository. Pass a folder inside the repository to check")
-    return Path(process.stdout.removesuffix("\n"))
-
-
-def tracked_files(top: Path) -> list[str]:
-    process = subprocess.run(["git", "-C", str(top), "ls-files", "-z", "--cached"], capture_output=True, check=True)
-    return sorted({name.decode() for name in process.stdout.split(b"\0") if name})
+    return [finding for name in tracked_files(top) for finding in tracked_file_findings(top, name, allowed_emails)]
 
 
 def read_allowed_emails(top: Path) -> frozenset[str]:
-    pyproject = top / "pyproject.toml"
-    if not pyproject.is_file():
+    """The email addresses that pyproject.toml allows."""
+    if not (top / PYPROJECT_FILE).is_file():
         return frozenset()
-    settings = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    return frozenset(settings.get("tool", {}).get("workshop", {}).get("publish-check", {}).get("allowed_emails", []))
+    pyproject = read_file(top, PYPROJECT_FILE, PyprojectFile)
+    return frozenset(pyproject.tool.workshop.publish_check.allowed_emails)
 
 
-def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+def tracked_file_findings(top: Path, name: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+    """The findings in one tracked file of the repository."""
     if name.startswith("private/"):
         yield Finding(
             name,
@@ -99,7 +113,7 @@ def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> 
         )
     path = top / name
     if path.is_symlink():
-        yield from check_text(name, str(path.readlink()), allowed_emails)
+        yield from text_findings(name, str(path.readlink()), allowed_emails)
         return
     if not path.is_file():
         return
@@ -107,12 +121,12 @@ def check_tracked_file(top: Path, name: str, allowed_emails: frozenset[str]) -> 
         yield Finding(name, None, Rule.FILE_SIZE, "the file is larger than 5 MB. Attach it to a release instead")
     content = path.read_bytes()
     if name.lower().endswith(".3mf"):
-        yield from check_3mf(name, content, allowed_emails)
+        yield from findings_in_3mf(name, content, allowed_emails)
     else:
-        yield from check_content(name, content, allowed_emails)
+        yield from content_findings(name, content, allowed_emails)
 
 
-def check_content(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+def content_findings(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
     """The findings in one file, or in one entry of a 3MF file."""
     suffix = PurePosixPath(name).suffix.lower()
     if suffix == ".gcode":
@@ -122,16 +136,17 @@ def check_content(name: str, content: bytes, allowed_emails: frozenset[str]) -> 
     if suffix in UNREADABLE_PHOTO_SUFFIXES:
         yield Finding(name, None, Rule.UNREADABLE_PHOTO, "its location data cannot be checked. Convert it to JPEG")
     elif suffix in READABLE_PHOTO_SUFFIXES:
-        yield from check_photo(name, content)
+        yield from photo_findings(name, content)
     else:
         try:
             text = content.decode()
         except UnicodeDecodeError:
             return
-        yield from check_text(name, text, allowed_emails)
+        yield from text_findings(name, text, allowed_emails)
 
 
-def check_text(name: str, text: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+def text_findings(name: str, text: str, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+    """The findings in the lines of a text."""
     for number, line in enumerate(text.splitlines(), start=1):
         if HOME_PATH.search(line):
             yield Finding(
@@ -150,10 +165,12 @@ def check_text(name: str, text: str, allowed_emails: frozenset[str]) -> Iterator
 
 
 def is_allowed_email(email: str, allowed_emails: frozenset[str]) -> bool:
+    """Whether the address may be published."""
     return email in allowed_emails or email.startswith("git@") or email.endswith(ALLOWED_EMAIL_DOMAINS)
 
 
-def check_photo(name: str, content: bytes) -> Iterator[Finding]:
+def photo_findings(name: str, content: bytes) -> Iterator[Finding]:
+    """The findings in a photo: location data, or content that cannot be opened."""
     try:
         with Image.open(io.BytesIO(content)) as image:
             location = image.getexif().get_ifd(ExifTags.IFD.GPSInfo)
@@ -171,7 +188,8 @@ def check_photo(name: str, content: bytes) -> Iterator[Finding]:
         )
 
 
-def check_3mf(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+def findings_in_3mf(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iterator[Finding]:
+    """The findings in a 3MF file and its entries."""
     if name.lower().endswith(".gcode.3mf"):
         yield Finding(
             name, None, Rule.GCODE, "sliced G-code does not belong in the repository. Remove it with git rm --cached"
@@ -189,7 +207,7 @@ def check_3mf(name: str, content: bytes, allowed_emails: frozenset[str]) -> Iter
         return
     for entry_name, entry_content in entries.items():
         entry_path = f"{name}!{entry_name}"
-        yield from check_content(entry_path, entry_content, allowed_emails)
+        yield from content_findings(entry_path, entry_content, allowed_emails)
         if FILLED_AUTHOR_FIELD.search(entry_content.decode(errors="ignore")):
             yield Finding(
                 entry_path,

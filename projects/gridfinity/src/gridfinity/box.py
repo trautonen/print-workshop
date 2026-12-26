@@ -132,22 +132,26 @@ def build_box(shape: BoxShape, magnets: Magnets) -> tuple[Shape, Shape | None]:
 
 
 def box_outside(shape: BoxShape) -> Shape:
+    """The solid box with its feet, before the cavity and the holes are cut."""
     foot_top_z = FOOT_PROFILE[-1][0]
     walls = rounded_slab(shape.width, shape.length, BOX_CORNER_RADIUS, foot_top_z, shape.top_z)
     return walls + [foot(cell) for cell in shape.cells]
 
 
 def foot(cell: Cell) -> Shape:
+    """The solid foot under one cell, on z = 0, smaller than the cell by the clearance on each side."""
     width, length = cell.width - 2 * BOX_CLEARANCE_PER_SIDE, cell.length - 2 * BOX_CLEARANCE_PER_SIDE
     return Pos(cell.centre_x, cell.centre_y) * profile_stack(width, length, BOX_CORNER_RADIUS, FOOT_PROFILE)
 
 
 def magnet_holes(shape: BoxShape, magnets: Magnets) -> list[Shape]:
+    """The magnet holes of a box, which open at its underside, z = 0."""
     hole = Cylinder(MAGNET_HOLE_DIAMETER / 2, MAGNET_HOLE_DEPTH, align=(Align.CENTER, Align.CENTER, Align.MIN))
     return [Pos(x, y) * hole for x, y in magnet_centres(shape, magnets)]
 
 
 def magnet_centres(shape: BoxShape, magnets: Magnets) -> list[Point]:
+    """X and Y of each magnet hole: none, the four at the corners of the whole box, or four per cell."""
     match magnets:
         case Magnets.NONE:
             return []

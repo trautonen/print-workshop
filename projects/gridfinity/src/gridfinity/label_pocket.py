@@ -24,11 +24,13 @@ from .parameters import (
 
 
 def label_pocket(shape: BoxShape) -> Shape:
+    """The space from the underside of the label up to the ledge, larger than the label by the clearance."""
     outline = label_outline(shape, LABEL_CLEARANCE_PER_SIDE)
     return Pos(0, 0, shape.label_bottom_z) * extrude(outline, shape.ledge_z - shape.label_bottom_z)
 
 
 def label_outline(shape: BoxShape, clearance_per_side: float = 0.0) -> Sketch:
+    """The outline where the label sits in the box, grown by `clearance_per_side` for its pocket."""
     outline = RectangleRounded(
         shape.label_width + 2 * clearance_per_side,
         shape.label_length + 2 * clearance_per_side,

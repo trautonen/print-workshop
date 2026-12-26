@@ -8,10 +8,9 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 import pytest
-from conftest import AddDemo, FakeGh
+from conftest import AddDemo, FakeGh, install_stand_ins
 from typer.testing import CliRunner
 
-from workshop import pull_request
 from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.pull_request import (
@@ -177,76 +176,20 @@ def test_the_section_references_each_image_by_a_path_that_markdown_can_hold():
     assert unquote(reference) == image
 
 
-@pytest.mark.parametrize("version", ["2.99.0", "2.108.0", "3.0.0"])
-def test_a_gh_that_can_attach_files_is_accepted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str):
-    monkeypatch.setattr(pull_request, "subprocess", FakeGh(version=version))
-
-    assert find_pull_request_number(tmp_path, None) == 14
-
-
-@pytest.mark.parametrize("version", ["2.98.1", "1.200.0", "DEV"])
-def test_a_gh_that_is_too_old_or_has_no_readable_version_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str
-):
-    monkeypatch.setattr(pull_request, "subprocess", FakeGh(version=version))
-
-    with pytest.raises(WorkshopError):
-        find_pull_request_number(tmp_path, 14)
-
-
-def test_a_missing_gh_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("PATH", str(tmp_path))
-
-    with pytest.raises(WorkshopError):
-        find_pull_request_number(tmp_path, 14)
-
-
-@pytest.mark.parametrize("failing", ["--version", "auth status --active", "pr view"])
-def test_what_gh_reports_is_shown_when_it_cannot_be_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str):
-    monkeypatch.setattr(pull_request, "subprocess", FakeGh(failing=failing))
-
-    with pytest.raises(WorkshopError, match=FakeGh.error):
-        find_pull_request_number(tmp_path, 14)
-
-
 def test_a_renders_section_with_an_open_code_block_is_replaced(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     gh = FakeGh("Text\n\n## Renders\n\n```\nold\n")
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh)
 
     write_renders_section(tmp_path, find_pull_request_number(tmp_path, 14), [compared_run()])
 
     assert gh.body == f"Text\n\n## Renders\n\n{TABLE}\n"
 
 
-def test_what_gh_reports_is_shown_when_the_edit_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(pull_request, "subprocess", FakeGh(failing="pr edit"))
-
-    with pytest.raises(WorkshopError, match=FakeGh.error):
-        write_renders_section(tmp_path, 14, [compared_run("block.compare.png")])
-
-
-def test_gh_gets_the_environment_without_the_variables_that_force_colour(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    gh = FakeGh()
-    monkeypatch.setattr(pull_request, "subprocess", gh)
-    monkeypatch.setenv("CLICOLOR_FORCE", "1")
-    monkeypatch.setenv("GH_FORCE_TTY", "100%")
-    monkeypatch.setenv("UNRELATED_VARIABLE", "kept")
-
-    write_renders_section(tmp_path, find_pull_request_number(tmp_path, None), [compared_run()])
-
-    assert len(gh.environments) == len(gh.commands) > 0
-    for environment in gh.environments:
-        assert not environment.keys() & {"CLICOLOR_FORCE", "GH_FORCE_TTY"}
-        assert environment["UNRELATED_VARIABLE"] == "kept"
-
-
 def test_a_comparison_with_more_images_than_gh_attaches_leaves_the_pull_request_as_it_is(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     gh = FakeGh("Text")
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh)
     images = [f"part{index}.compare.png" for index in range(51)]
 
     with pytest.raises(WorkshopError):
@@ -290,7 +233,7 @@ def test_the_pr_option_takes_a_number_but_never_the_project_name(
 ):
     add_demo("")
     gh = FakeGh()
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh)
 
     result = CliRunner().invoke(app, ["render", "--against", "main", *arguments])
 
@@ -305,7 +248,7 @@ def test_every_gh_command_runs_in_the_repository_root_when_the_user_is_in_a_subf
 ):
     monkeypatch.chdir(add_demo(""))
     gh = FakeGh()
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh)
 
     result = CliRunner().invoke(app, ["render", "demo", "--against", "main", "--pr"])
 
@@ -318,7 +261,7 @@ def test_every_gh_command_runs_in_the_repository_root_when_the_user_is_in_a_subf
 def test_an_edit_of_the_description_during_the_render_is_kept(add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch):
     add_demo("")
     gh = FakeGh("Text\n\n## Renders\n\nAn earlier table\n")
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh)
 
     def edit_description(*_: object) -> list[object]:
         gh.body = gh.body.replace("Text", "Edited text")
@@ -345,7 +288,7 @@ def test_a_description_that_ends_in_an_open_block_is_refused_before_rendering_an
 ):
     add_demo("")
     gh = FakeGh(body)
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh)
 
     result = CliRunner().invoke(app, ["render", "demo", "--against", "main", "--pr"])
 
@@ -360,7 +303,7 @@ def test_a_description_that_gets_an_open_block_during_the_render_stays_as_it_is(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str
 ):
     gh = FakeGh("Text")
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh)
     number = find_pull_request_number(tmp_path, None)
     gh.body = body
 
@@ -374,7 +317,7 @@ def test_nothing_is_rendered_when_gh_is_not_logged_in(
     rendered_projects: list[str], add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch
 ):
     add_demo("")
-    monkeypatch.setattr(pull_request, "subprocess", FakeGh(failing="auth status"))
+    install_stand_ins(monkeypatch, gh=FakeGh(failing="auth status"))
 
     result = CliRunner().invoke(app, ["render", "demo", "--against", "main", "--pr"])
 
@@ -390,7 +333,7 @@ def test_a_pull_request_that_is_not_open_is_refused_before_rendering_and_stays_a
 ):
     add_demo("")
     gh = FakeGh("Text", state=state)
-    monkeypatch.setattr(pull_request, "subprocess", gh)
+    install_stand_ins(monkeypatch, gh=gh)
 
     result = CliRunner().invoke(app, ["render", "demo", "--against", "main", option])
 

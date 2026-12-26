@@ -32,6 +32,7 @@ class PartMesh:
 
 
 def mesh_part(part: Part) -> PartMesh:
+    """The meshes of the part's body and inlays, with the triangles to paint as the seam."""
     body = mesh_shape(turn(part.shape, part.print_rotation))
     inlays = {inlay_name: mesh_shape(turn(shape, part.print_rotation)) for inlay_name, shape in part.inlays.items()}
     meshes = [body, *inlays.values()]
@@ -45,6 +46,7 @@ def mesh_part(part: Part) -> PartMesh:
 
 
 def turn(shape: Shape, rotation: tuple[float, float, float]) -> Shape:
+    """The shape turned about X, then Y, then Z, by the angles in degrees."""
     for axis, angle in zip((Axis.X, Axis.Y, Axis.Z), rotation, strict=True):
         if angle:
             shape = shape.rotate(axis, angle)

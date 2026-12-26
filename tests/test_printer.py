@@ -4,7 +4,7 @@ import pytest
 from build123d import Box
 from typer.testing import CliRunner
 
-from workshop.check import Level, check_part
+from workshop.check import Level, part_results
 from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.mesh import mesh_part
@@ -43,13 +43,13 @@ def run(*arguments: str):
 def test_a_part_is_compared_with_every_nozzle(repository: Path, size: tuple[float, float, float], level: Level | None):
     printer = load_printer(repository, "test")
 
-    results = check_part(mesh_part(Part("block", Box(*size))), printer)
+    results = part_results(mesh_part(Part("block", Box(*size))), printer)
 
     assert [result.level for result in results] == ([] if level is None else [level])
 
 
 def test_a_warning_names_the_nozzle_that_fits(repository: Path):
-    [result] = check_part(mesh_part(Part("block", Box(190, 100, 100))), load_printer(repository, "test"))
+    [result] = part_results(mesh_part(Part("block", Box(190, 100, 100))), load_printer(repository, "test"))
 
     assert "left" in result.message
     assert "right" not in result.message
@@ -122,6 +122,16 @@ def test_rejects_a_reach_that_is_not_on_the_plate(repository: Path, reach: str):
 
     with pytest.raises(WorkshopError, match="reach_x"):
         load_printer(repository, "test")
+
+
+def test_reports_an_infinite_height_as_the_only_error(repository: Path):
+    (repository / "printers/test.toml").write_text(SMALL_PRINTER.replace("max_height = 50", "max_height = inf"))
+
+    with pytest.raises(WorkshopError) as error:
+        load_printer(repository, "test")
+
+    [line] = str(error.value).splitlines()
+    assert line.startswith("printers/test.toml: nozzle 1: max_height: ")
 
 
 def test_the_printers_in_the_repository_are_valid():

@@ -45,4 +45,5 @@ def is_at_corner(
 
 
 def faces_towards(directions: NDArray[np.float64], side: NDArray[np.float64]) -> NDArray[np.bool_]:
+    """Whether the horizontal part of each triangle's normal points towards the box corner on this side."""
     return directions @ (side / math.sqrt(2)) > 0.1

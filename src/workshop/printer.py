@@ -3,24 +3,17 @@
 from pathlib import Path
 from typing import Annotated, Self
 
-from pydantic import (
-    AfterValidator,
-    BaseModel,
-    ConfigDict,
-    Field,
-    NonNegativeFloat,
-    PositiveFloat,
-    model_validator,
-)
+from pydantic import AfterValidator, Field, NonNegativeFloat, PositiveFloat, model_validator
 
 from workshop.error import WorkshopError
-from workshop.toml_file import read_file
+from workshop.toml_file import TomlTable, read_file
 
 PRINTERS_FOLDER = "printers"
 LOCAL_SETTINGS_FILE = "settings.local.toml"
 
 
 def check_range(reach: tuple[float, float]) -> tuple[float, float]:
+    """Stops with a message when the range does not end after it starts. Returns the range unchanged."""
     if reach[0] >= reach[1]:
         raise ValueError("the range does not end after it starts. Make the first value smaller than the second")
     return reach
@@ -29,19 +22,15 @@ def check_range(reach: tuple[float, float]) -> tuple[float, float]:
 Range = Annotated[tuple[NonNegativeFloat, PositiveFloat], AfterValidator(check_range)]
 
 
-class Plate(BaseModel):
+class Plate(TomlTable):
     """The plate's size in mm."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
     width: PositiveFloat
     length: PositiveFloat
 
 
-class Nozzle(BaseModel):
+class Nozzle(TomlTable):
     """The part of the plate that a nozzle reaches, in mm from the plate's front left corner."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str
     reach_x: Range
@@ -63,8 +52,8 @@ class Nozzle(BaseModel):
         return height <= self.max_height and (stands or turned)
 
 
-class Printer(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+class Printer(TomlTable):
+    """A printer in printers/, with its plate and nozzles."""
 
     name: str
     plate: Plate
@@ -86,8 +75,8 @@ class Printer(BaseModel):
         return self
 
 
-class LocalSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+class LocalSettings(TomlTable):
+    """The contents of a settings.local.toml file."""
 
     printer: str
 
@@ -99,8 +88,9 @@ def printer_for(repository: Path, project_folder: Path, name: str | None = None)
     for folder in (project_folder, repository):
         file = folder / LOCAL_SETTINGS_FILE
         if file.is_file():
-            settings = read_file(repository, file, LocalSettings)
-            return load_known_printer(repository, settings.printer, str(file.relative_to(repository)))
+            path = file.relative_to(repository)
+            settings = read_file(repository, path, LocalSettings)
+            return load_known_printer(repository, settings.printer, str(path))
     raise WorkshopError(
         f'no printer is set. Pass --printer, or write printer = "<name>" into {LOCAL_SETTINGS_FILE} in the repository. '
         f"Printers: {', '.join(printer_names(repository))}"
@@ -115,8 +105,10 @@ def load_known_printer(repository: Path, name: str, source: str) -> Printer:
 
 
 def printer_names(repository: Path) -> list[str]:
+    """The names of the printers in printers/, sorted."""
     return sorted(file.stem for file in (repository / PRINTERS_FOLDER).glob("*.toml"))
 
 
 def load_printer(repository: Path, name: str) -> Printer:
-    return read_file(repository, repository / PRINTERS_FOLDER / f"{name}.toml", Printer)
+    """The printer that the file of this name in printers/ describes."""
+    return read_file(repository, f"{PRINTERS_FOLDER}/{name}.toml", Printer)

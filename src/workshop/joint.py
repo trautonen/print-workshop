@@ -16,6 +16,8 @@ END_GAP = 0.3  # Past the screw's tip, and past the nut.
 
 @dataclass(frozen=True)
 class NutTrap:
+    """Where the nut of a joint sits, and how it is pushed in."""
+
     nut: Nut
     seat: float
     """From the outer surface to the face of the nut that carries the load."""
@@ -214,14 +216,17 @@ class Joint:
 
 
 def cylinder(diameter: float, bottom: float, top: float) -> Part:
+    """A cylinder round the Z axis from `bottom` to `top`."""
     return Pos(0, 0, bottom) * extrude(Circle(diameter / 2), top - bottom)
 
 
 def cone(first_diameter: float, last_diameter: float, first_z: float, last_z: float) -> Shape:
+    """A cone round the Z axis, with `first_diameter` at `first_z` and `last_diameter` at `last_z`."""
     return Pos(0, 0, (first_z + last_z) / 2) * Cone(first_diameter / 2, last_diameter / 2, last_z - first_z)
 
 
 def cone_height(first_diameter: float, last_diameter: float, angle: float | None) -> float:
+    """The height over which a cone with this full angle narrows from the first diameter to the last."""
     assert angle is not None
     return (first_diameter - last_diameter) / 2 / math.tan(math.radians(angle / 2))
 

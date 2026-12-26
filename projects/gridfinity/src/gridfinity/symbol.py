@@ -48,6 +48,7 @@ def symbol(words: list[str], height: float) -> Sketch:
 
 
 def screw_symbol(written: str, head: str, drive: str, height: float) -> Sketch:
+    """The side view of a screw with its view from above on its right. `written` is the name that messages show."""
     if head not in HEADS:
         raise WorkshopError(f'label symbol "{written}": there is no screw head "{head}". Heads: {", ".join(HEADS)}')
     if drive not in DRIVES:
@@ -59,6 +60,7 @@ def screw_symbol(written: str, head: str, drive: str, height: float) -> Sketch:
 
 
 def screw_from_the_side(head: str, height: float) -> Sketch:
+    """The head on top of the shank, `height` tall in total and centred on the origin."""
     head_width = HEAD_WIDTH_RATIO * height
     head_height_ratio, build_head = HEADS[head]
     head_height = head_height_ratio * head_width
@@ -71,6 +73,7 @@ def screw_from_the_side(head: str, height: float) -> Sketch:
 
 
 def button_head(width: float, height: float) -> Sketch:
+    """A plain dome."""
     return dome(width, height)
 
 
@@ -81,6 +84,7 @@ def flange_head(width: float, height: float) -> Sketch:
 
 
 def dome(width: float, height: float) -> Sketch:
+    """The upper half of an ellipse."""
     return as_sketch(Ellipse(width / 2, height) - Rectangle(width, height, align=BELOW))
 
 
@@ -98,6 +102,7 @@ def socket_head(width: float, height: float) -> Sketch:
 
 
 def countersunk_head(width: float, height: float) -> Sketch:
+    """A head that narrows from the full width at the top to the width of the shank."""
     top_x, bottom_x = width / 2, SHANK_WIDTH_RATIO * width / 2
     return Polygon((-top_x, height), (-bottom_x, 0), (bottom_x, 0), (top_x, height))
 
@@ -119,35 +124,42 @@ def hex_head(width: float, height: float) -> Sketch:
 
 
 def hex_recess(size: float) -> Sketch:
+    """A hexagon with a corner on top."""
     return hexagon(0.6 * size, flat_on_top=False)
 
 
 def torx_recess(size: float) -> Sketch:
+    """A circle with six round notches."""
     radius = 0.25 * size
     notch = Pos(1.2 * radius) * Circle(0.42 * radius)
     return as_sketch(Circle(radius) - [Rot(0, 0, angle) * notch for angle in range(30, 390, 60)])
 
 
 def phillips_recess(size: float) -> Sketch:
+    """A cross with a round centre."""
     length, width = 0.62 * size, BAR_WIDTH_RATIO * size
     return as_sketch(Rectangle(length, width) + Rectangle(width, length) + Circle(0.12 * size))
 
 
 def pozidriv_recess(size: float) -> Sketch:
+    """A cross with a round centre and thin diagonal ticks."""
     # The ticks run through the centre: ticks that stop at the centre circle leave slivers beside the arms.
     tick = Rectangle(0.56 * size, 0.07 * size)
     return as_sketch(phillips_recess(size) + [Rot(0, 0, angle) * tick for angle in (45, 135)])
 
 
 def slot_recess(size: float) -> Sketch:
+    """One bar along X."""
     return Rectangle(0.75 * size, BAR_WIDTH_RATIO * size)
 
 
 def square_recess(size: float) -> Sketch:
+    """A square with its sides along X and Y."""
     return Rectangle(0.32 * size, 0.32 * size)
 
 
 def hexagon(across_flats: float, *, flat_on_top: bool) -> Sketch:
+    """A hexagon measured between opposite faces, with a face on top when `flat_on_top` and a corner otherwise."""
     radius = across_flats / math.sqrt(3)
     return RegularPolygon(radius, 6, rotation=0 if flat_on_top else 30)
 
