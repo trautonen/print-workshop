@@ -15,7 +15,7 @@ from workshop.cli import app
 from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
 from workshop.mesh import PartMesh, mesh_part
-from workshop.model import Model, Part
+from workshop.model import BrimEars, Model, Part
 from workshop.printer import Nozzle, Plate, Printer
 
 PRINTER = Printer(
@@ -40,6 +40,12 @@ def run(*arguments: str):
 def model_file(path: Path) -> ElementTree.Element:
     with zipfile.ZipFile(path) as archive:
         return ElementTree.fromstring(archive.read("3D/3dmodel.model"))
+
+
+def object_settings(path: Path) -> dict[str | None, str | None]:
+    with zipfile.ZipFile(path) as archive:
+        settings = ElementTree.fromstring(archive.read("Metadata/model_settings.config"))
+    return {item.get("key"): item.get("value") for item in settings.findall("object/metadata")}
 
 
 def problems(part: Part) -> list[CheckResult]:
@@ -123,6 +129,42 @@ def test_painted_triangles_are_marked(tmp_path: Path):
 
     triangles = model_file(tmp_path / "block.3mf").findall(".//m:triangle", NAMESPACE)
     assert sum("paint_seam" in triangle.attrib for triangle in triangles) == 1
+
+
+def test_a_part_without_brim_ears_gets_no_ears_and_no_brim_settings(tmp_path: Path):
+    write_part(mesh_part(Part("block", Box(20, 10, 5))), tmp_path)
+
+    with zipfile.ZipFile(tmp_path / "block.3mf") as archive:
+        assert "Metadata/brim_ear_points.txt" not in archive.namelist()
+    assert object_settings(tmp_path / "block.3mf").keys() == {"name"}
+
+
+@pytest.mark.parametrize(("gap", "written"), [(None, None), (0, 0.0), (0.05, 0.05)])
+def test_brim_ears_set_the_brim_type_and_a_given_gap(tmp_path: Path, gap: float | None, written: float | None):
+    write_part(mesh_part(Part("block", Box(20, 10, 5), brim_ears=BrimEars(10, gap))), tmp_path)
+
+    settings = object_settings(tmp_path / "block.3mf")
+    assert settings["brim_type"] == "brim_ears"
+    value = settings.get("brim_object_gap")
+    assert (None if value is None else float(value)) == written
+
+
+def test_ear_points_are_relative_to_the_centre_of_the_scaled_body(tmp_path: Path):
+    body = Pos(100, 50, 2.5) * Box(20, 10, 5)
+    tab = Pos(112, 50, 3.5) * Box(4, 10, 7)  # Taller than the body and beside it, so the object's centre differs.
+
+    write_part(mesh_part(Part("block", body, inlays={"tab": tab}, xy_scale=1.01, brim_ears=BrimEars(12))), tmp_path)
+
+    with zipfile.ZipFile(tmp_path / "block.3mf") as archive:
+        header, line = archive.read("Metadata/brim_ear_points.txt").decode().splitlines()
+    object_id, _, values = line.partition("|")
+    assert (header, object_id) == ("brim_points_format_version=1", "object_id=1")
+    points = np.array(values.split(" "), dtype=float).reshape(-1, 5)
+    corners = sorted((round(x, 2), round(y, 2)) for x, y in points[:, :2])
+    assert corners == [(-10.1, -5.05), (-10.1, 5.05), (14.14, -5.05), (14.14, 5.05)]
+    assert points[:, 2] == pytest.approx(-2.5001, abs=1e-5)
+    assert points[:, 3].tolist() == [6, 6, 6, 6]
+    assert points[:, 4].tolist() == [0, 0, 0, 0]
 
 
 def test_names_are_escaped(tmp_path: Path):
