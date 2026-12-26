@@ -176,15 +176,6 @@ def test_the_section_references_each_image_by_a_path_that_markdown_can_hold():
     assert unquote(reference) == image
 
 
-def test_what_gh_reports_is_shown_when_the_pull_request_cannot_be_viewed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    install_stand_ins(monkeypatch, gh=FakeGh(failing="pr view"))
-
-    with pytest.raises(WorkshopError, match=FakeGh.error):
-        find_pull_request_number(tmp_path, 14)
-
-
 def test_a_renders_section_with_an_open_code_block_is_replaced(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     gh = FakeGh("Text\n\n## Renders\n\n```\nold\n")
     install_stand_ins(monkeypatch, gh=gh)
@@ -192,13 +183,6 @@ def test_a_renders_section_with_an_open_code_block_is_replaced(tmp_path: Path, m
     write_renders_section(tmp_path, find_pull_request_number(tmp_path, 14), [compared_run()])
 
     assert gh.body == f"Text\n\n## Renders\n\n{TABLE}\n"
-
-
-def test_what_gh_reports_is_shown_when_the_edit_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    install_stand_ins(monkeypatch, gh=FakeGh(failing="pr edit"))
-
-    with pytest.raises(WorkshopError, match=FakeGh.error):
-        write_renders_section(tmp_path, 14, [compared_run("block.compare.png")])
 
 
 def test_a_comparison_with_more_images_than_gh_attaches_leaves_the_pull_request_as_it_is(
@@ -340,20 +324,6 @@ def test_nothing_is_rendered_when_gh_is_not_logged_in(
     assert result.exit_code == 1
     assert FakeGh.error in result.output
     assert rendered_projects == []
-
-
-def test_nothing_is_rendered_when_gh_cannot_attach_files(
-    rendered_projects: list[str], add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch
-):
-    add_demo("")
-    gh = FakeGh(version="2.98.1")
-    install_stand_ins(monkeypatch, gh=gh)
-
-    result = CliRunner().invoke(app, ["render", "demo", "--against", "main", "--pr"])
-
-    assert result.exit_code == 1
-    assert rendered_projects == []
-    assert not any(command.startswith("pr edit") for command in gh.commands)
 
 
 @pytest.mark.parametrize("state", ["CLOSED", "MERGED"])

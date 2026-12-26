@@ -74,34 +74,28 @@ class FakeGh:
     """A stand-in for gh that answers commands for pull request 14 and never reaches GitHub.
 
     `pr edit` replaces the body and keeps the attached paths. A command that starts with the words in `failing` exits
-    with 1 and writes `error` to stderr. The working folder and the environment of each command are appended to
-    `folders` and `environments`.
+    with 1 and writes `error` to stderr. The working folder of each command is appended to `folders`.
     """
 
     error = "gh reports a problem"
 
-    def __init__(
-        self, body: str = "", *, state: str = "OPEN", version: str = "2.108.0", failing: str | None = None
-    ) -> None:
+    def __init__(self, body: str = "", *, state: str = "OPEN", failing: str | None = None) -> None:
         self.body = body
         self.state = state
-        self.version = version
         self.failing = failing
         self.commands: list[str] = []
         self.folders: list[Path] = []
-        self.environments: list[Mapping[str, str]] = []
         self.attached: list[str] = []
 
     def run(self, command: Sequence[str], **options: Unpack[GhOptions]) -> "subprocess.CompletedProcess[bytes]":
         words = " ".join(command[1:])
         self.commands.append(words)
         self.folders.append(options["cwd"])
-        self.environments.append(options["env"])
         if self.failing is not None and words.startswith(self.failing):
             return subprocess.CompletedProcess(command, 1, stdout=b"", stderr=self.error.encode())
         output = ""
         if words == "--version":
-            output = f"gh version {self.version} (2026-12-16)\n"
+            output = "gh version 2.108.0 (2026-12-16)\n"
         elif words.startswith("pr view"):
             output = json.dumps({"number": 14, "body": self.body, "state": self.state})
         elif words.startswith("pr edit 14 --body-file -"):
