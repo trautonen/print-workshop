@@ -4,7 +4,6 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 import pytest
@@ -13,6 +12,7 @@ from typer.testing import CliRunner
 
 from workshop.cli import app
 from workshop.error import WorkshopError
+from workshop.project import Run
 from workshop.pull_request import (
     ComparedRun,
     find_pull_request_number,
@@ -20,9 +20,6 @@ from workshop.pull_request import (
     replace_renders_section,
     write_renders_section,
 )
-
-if TYPE_CHECKING:
-    from workshop.project import Run
 
 SECTION = "## Renders\n\nThe new table"
 TABLE = "| Part | Status | Comparison |"
@@ -43,7 +40,7 @@ def rendered_projects(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     importlib.import_module("workshop.build")
     names: list[str] = []
 
-    def render_runs(_repository: Path, runs: "Sequence[Run]", *_: object) -> list[object]:
+    def render_runs(_repository: Path, runs: Sequence[Run], *_: object) -> list[object]:
         names.extend(run.project.settings.name for run in runs)
         return []
 

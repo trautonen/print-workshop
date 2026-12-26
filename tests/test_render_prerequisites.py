@@ -21,7 +21,7 @@ def build() -> Model:
 
 
 @pytest.fixture(scope="module")
-def drawing() -> ModuleType:
+def drawing_module() -> ModuleType:
     """The drawing module, imported before the repository fixture replaces sys.modules with a copy."""
     return import_render("drawing")
 
@@ -35,10 +35,10 @@ def test_importing_the_renderer_without_pyvista_raises_a_workshop_error(monkeypa
 
 
 def test_render_stops_before_it_writes_anything_when_egl_has_a_problem(
-    drawing: ModuleType, repository: Path, add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch
+    drawing_module: ModuleType, repository: Path, add_demo: AddDemo, monkeypatch: pytest.MonkeyPatch
 ):
     add_demo(BLOCK)
-    monkeypatch.setattr(drawing, "egl_problem", lambda: "there is a problem")
+    monkeypatch.setattr(drawing_module, "egl_problem", lambda: "there is a problem")
 
     result = CliRunner().invoke(app, ["render", "demo"])
 
@@ -48,7 +48,7 @@ def test_render_stops_before_it_writes_anything_when_egl_has_a_problem(
 
 
 def test_preparing_the_renderer_raises_a_workshop_error_when_the_egl_library_cannot_be_loaded(
-    drawing: ModuleType, monkeypatch: pytest.MonkeyPatch
+    drawing_module: ModuleType, monkeypatch: pytest.MonkeyPatch
 ):
     def fail_to_load(name: str) -> None:
         raise OSError(f"{name}: cannot open shared object file")
@@ -57,11 +57,11 @@ def test_preparing_the_renderer_raises_a_workshop_error_when_the_egl_library_can
     monkeypatch.setattr(ctypes, "CDLL", fail_to_load)
 
     with pytest.raises(WorkshopError):
-        drawing.prepare_renderer()
+        drawing_module.prepare_renderer()
 
 
 def test_preparing_the_renderer_raises_a_workshop_error_when_egl_returns_no_display(
-    drawing: ModuleType, monkeypatch: pytest.MonkeyPatch
+    drawing_module: ModuleType, monkeypatch: pytest.MonkeyPatch
 ):
     def no_display(_native_display: object) -> None:
         return None
@@ -70,4 +70,4 @@ def test_preparing_the_renderer_raises_a_workshop_error_when_egl_returns_no_disp
     monkeypatch.setattr(ctypes, "CDLL", lambda _name: SimpleNamespace(eglGetDisplay=no_display))
 
     with pytest.raises(WorkshopError):
-        drawing.prepare_renderer()
+        drawing_module.prepare_renderer()
