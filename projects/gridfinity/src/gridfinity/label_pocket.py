@@ -15,7 +15,6 @@ from .parameters import (
     LABEL_THICKNESS,
     LABEL_WIDTH_CLEARANCE_PER_SIDE,
     MAX_FRONT_RIB_WIDTH,
-    NOTCH_BEHIND_RIB,
     NOTCH_WIDTH,
     RIB_ABOVE_POCKET_FLOOR,
     RIB_HEIGHT,
@@ -81,7 +80,7 @@ def finger_notch(shape: BoxShape) -> Shape:
     """The notch that cuts through the shelf's front between the front ribs."""
     # No further forward than the opening, so that the notch cuts neither the front wall nor the lip.
     front_y = max(shape.shelf_front_y - CUT_OVERSHOOT, shape.opening_front_y)
-    back_y = shape.label_front_y - LABEL_LENGTH_CLEARANCE_PER_SIDE + RIB_REACH + NOTCH_BEHIND_RIB
+    back_y = shape.label_front_y - LABEL_LENGTH_CLEARANCE_PER_SIDE + CUT_OVERSHOOT
     height = LABEL_THICKNESS + CUT_OVERSHOOT
     notch = Box(NOTCH_WIDTH, back_y - front_y, height, align=(Align.CENTER, Align.MIN, Align.MIN))
     return Pos(0, front_y, shape.label_bottom_z) * notch

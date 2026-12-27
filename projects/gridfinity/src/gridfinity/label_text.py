@@ -17,11 +17,12 @@ from OCP.TCollection import TCollection_AsciiString  # pyright: ignore[reportAtt
 from workshop.error import WorkshopError
 from workshop.font import CAP_HEIGHT_RATIO, FONT_PATH
 
-from .box_shape import BoxShape, max_label_width
+from .box_shape import BoxShape
 from .parameters import (
     INSERT_TEXT_DEPTH,
     INSERT_TEXT_FRONT_MARGIN,
     INSERT_TEXT_SIDE_MARGIN,
+    MAX_LABEL_WIDTH,
     MIN_TEXT_HEIGHT,
     SHELF_TEXT_DEPTH,
     SHELF_TEXT_SIDE_MARGIN,
@@ -146,7 +147,7 @@ def check_text(shape: BoxShape, label: str, line: TextLine, area: TextArea) -> N
     """Stops with a message when the label is too wide for the text area, or needs more depth than the area has."""
     width = line.outline.bounding_box().size.X
     if width > area.text_width:
-        has_widest_insert = shape.holds_insert and shape.label_width >= max_label_width()
+        has_widest_insert = shape.holds_insert and shape.label_width >= MAX_LABEL_WIDTH
         advice = "Shorten the label" if has_widest_insert else "Shorten the label or use a wider box"
         raise WorkshopError(
             f'box {shape.number}: label "{label}" is {width:.1f} mm wide at {shape.text_height:g} mm text '

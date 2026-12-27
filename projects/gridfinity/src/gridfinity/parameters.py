@@ -112,7 +112,7 @@ SHELF_COMPARISON_DECIMALS = 6
 # A count of steps per mm, not a length in mm. A message rounds the deepest shelf_depth down to such a step.
 SHELF_DEPTH_STEPS_PER_MM = 10
 # An inlay shelf under the stacking lip needs about 7.3 mm for capitals of MIN_TEXT_HEIGHT, and a shelf for a label
-# insert needs about 8.7 mm for the same text. The one value still decides correctly for both styles: a 2 unit box
+# insert needs about 8.6 mm for the same text. The one value still decides correctly for both styles: a 2 unit box
 # allows a shelf of only 5.2 mm for an inlay and 5.0 mm for an insert, and a 3 unit box allows 12.2 and 12.0 mm, so no
 # height gives a depth between the two needs. The limit applies to the depth that the height of a box allows, not to the
 # shelf_depth option. A box whose height allows only a shallower shelf takes none.
@@ -125,9 +125,6 @@ MIN_SHELF_DEPTH_FOR_TEXT = 7.5
 # but hardly moves up and down. The label fills the finger notch in the shelf's front and is lifted out by that tab.
 LABEL_THICKNESS = 1.2
 LABEL_CORNER_RADIUS = 1.0
-# The width of a box 2 cells wide. Wider boxes take a label of the same width, because a wider label is harder to get
-# in.
-BOX_WIDTH_FOR_WIDEST_LABEL = 2 * CELL_SIZE - 2 * BOX_CLEARANCE_PER_SIDE
 # Not a named fit, because the snap-in label needs its own clearance. Its test print is examples/test_label_insert.toml.
 LABEL_WIDTH_CLEARANCE_PER_SIDE = 0.12
 # Smaller than in the width, because the label is pushed against the back wall when it goes in, and the clearance of
@@ -138,12 +135,18 @@ POCKET_SIDE_WALL_THICKNESS = 1.5
 # Does not follow nozzle_diameter, so that a label insert has the same size for both nozzles. Lines of 0.4 mm are also
 # whole lines of a 0.2 mm nozzle.
 LABEL_LINE_WIDTH = 0.4
+# From both sides of the box, whatever its own wall, so that a label fits boxes of every wall thickness.
+BOX_WIDTH_BESIDE_LABEL = 2 * (DEFAULT_WALL_THICKNESS + POCKET_SIDE_WALL_THICKNESS + LABEL_WIDTH_CLEARANCE_PER_SIDE)
+# The label of a box 2 cells wide, in whole lines. Wider boxes take the same label, because a wider one is harder to get
+# in.
+MAX_LABEL_WIDTH = (
+    round((2 * CELL_SIZE - 2 * BOX_CLEARANCE_PER_SIDE - BOX_WIDTH_BESIDE_LABEL) / LABEL_LINE_WIDTH) * LABEL_LINE_WIDTH
+)
 TAB_WIDTH = 19 * LABEL_LINE_WIDTH
 # Not a named fit, because the snap-in label's tab needs its own clearance. Its test print is
 # examples/test_label_insert.toml.
 TAB_CLEARANCE_PER_SIDE = 0.18
 NOTCH_WIDTH = TAB_WIDTH + 2 * TAB_CLEARANCE_PER_SIDE
-NOTCH_BEHIND_RIB = 0.05  # How far the notch cuts past the front rib's tip.
 RIB_REACH = 0.3  # From the pocket wall, so it includes the clearance.
 RIB_HEIGHT = 0.35  # At the wall.
 RIB_TIP_HEIGHT = 0.25  # Lower than at the wall, because the rib's top slopes down to guide the label over it.

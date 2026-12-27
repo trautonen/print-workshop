@@ -14,7 +14,7 @@ from .cell import Baseplate, Cell, Grid
 from .config import BoxConfig, LabelStyle
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
-    BOX_WIDTH_FOR_WIDEST_LABEL,
+    BOX_WIDTH_BESIDE_LABEL,
     DEFAULT_WALL_THICKNESS,
     FLOOR_TOP_Z,
     HEIGHT_UNIT,
@@ -22,12 +22,11 @@ from .parameters import (
     LABEL_LENGTH_CLEARANCE_PER_SIDE,
     LABEL_LINE_WIDTH,
     LABEL_THICKNESS,
-    LABEL_WIDTH_CLEARANCE_PER_SIDE,
     LEDGE_BELOW_RIM,
     LEDGE_INSET,
     LIP_HEIGHT,
+    MAX_LABEL_WIDTH,
     POCKET_FRONT_WALL_THICKNESS,
-    POCKET_SIDE_WALL_THICKNESS,
     SHELF_BELOW_RIM,
     SHELF_COMPARISON_DECIMALS,
     SHELF_FRONT_HEIGHT,
@@ -169,7 +168,7 @@ class BoxShape:
         It follows the width of the box only up to a box 2 cells wide, so all wider boxes have a label of the same
         width.
         """
-        return min(label_width_for_box(self.width), max_label_width())
+        return min(whole_lines(self.width - BOX_WIDTH_BESIDE_LABEL), MAX_LABEL_WIDTH)
 
     @property
     def label_length(self) -> float:
@@ -187,17 +186,6 @@ class BoxShape:
     @property
     def label_bottom_z(self) -> float:
         return self.shelf_top_z - LABEL_THICKNESS
-
-
-def label_width_for_box(box_width: float) -> float:
-    """The width of a label insert that follows a box of this width, without the upper limit."""
-    walls = 2 * DEFAULT_WALL_THICKNESS + 2 * POCKET_SIDE_WALL_THICKNESS
-    return whole_lines(box_width - walls - 2 * LABEL_WIDTH_CLEARANCE_PER_SIDE)
-
-
-def max_label_width() -> float:
-    """The width of the widest label insert."""
-    return label_width_for_box(BOX_WIDTH_FOR_WIDEST_LABEL)
 
 
 def whole_lines(size: float) -> float:
