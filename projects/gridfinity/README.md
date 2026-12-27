@@ -62,7 +62,7 @@ A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `count
 
 ## Assembly
 
-The tiles lock together with their dovetail connectors. A box stands with its flat feet on the floor of the cells, and the 45 degree chamfers of the feet and the cells do not touch. A label insert snaps into its shelf: put its back edge in first, then press its front down on both sides of the tab. The tab lifts the label out.
+The tiles lock together with their dovetail connectors. Joined tiles have a gap of 0.1 mm between them. The gap is intended: it leaves room for extra width in the print, so the cells stay on the 42 mm grid from one tile to the next. A box stands with its flat feet on the floor of the cells, and the 45 degree chamfers of the feet and the cells do not touch. A label insert snaps into its shelf: put its back edge in first, then press its front down on both sides of the tab. The tab lifts the label out.
 
 Hardware: one magnet per hole when `magnets` is `"corners"` or `"all"`. The magnet is 6 mm in diameter and 2 mm high, as the Gridfinity specification gives it. The hole is 6.5 mm in diameter and 2.4 mm deep, as in Gridfinity Rebuilt. That leaves 0.25 mm of clearance on each side of the magnet and two 0.2 mm layers below it.
 
@@ -85,4 +85,5 @@ On a label insert, capitals, digits, common accented letters, descenders and sym
 - [Gridfinity Rebuilt](https://github.com/kennetek/gridfinity-rebuilt-openscad) by Kenneth Hodson, MIT: the standard's other dimensions
 - [Cullenect Labels](https://github.com/CullenJWebb/Cullenect-Labels) by Cullen J Webb, MIT: the snap-in label
 - [GridFlock](https://github.com/yawkat/GridFlock) by Jonas Konrad, MIT or CC BY 4.0: the connectors between tiles
+- [FusionGridfinityGenerator](https://github.com/Le0Michine/FusionGridfinityGenerator) by Le0Michine, CC BY-NC-SA 4.0: the size of the gap between tiles
 - [Roboto](https://github.com/googlefonts/roboto-2) by Google, Apache License 2.0: the font of the labels

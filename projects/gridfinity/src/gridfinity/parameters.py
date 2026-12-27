@@ -76,13 +76,16 @@ CONNECTOR_NECK_DEPTH = 1.2  # Depth is across the seam, width along it.
 CONNECTOR_NECK_WIDTH = 3.0
 CONNECTOR_HEAD_DEPTH = 2.5
 CONNECTOR_HEAD_WIDTH = 10.0
-CONNECTOR_ROOT_DEPTH = 0.5  # Inside the connector's own tile, to join it.
+CONNECTOR_ROOT_DEPTH = 0.5  # From the grid line into the connector's own tile, to join it.
 MIN_FLOOR_THICKNESS_ABOVE_SLOT = 0.6  # Three 0.2 mm layers.
 CONNECTOR_SLOT_HEIGHT = BASE_HEIGHT - MIN_FLOOR_THICKNESS_ABOVE_SLOT
 # From GridFlock. Not a named fit, because it is a gap on one side only, under the bridged ceiling of the slot.
 CONNECTOR_TOP_GAP = 0.25
 CONNECTOR_HEIGHT = CONNECTOR_SLOT_HEIGHT - CONNECTOR_TOP_GAP
 CONNECTOR_CLEARANCE_PER_SIDE = 0.15  # GridFlock's default, so not a named fit.
+# The default plate edge clearance of FusionGridfinityGenerator. Not a named fit, because it is a gap between tiles
+# that the connectors hold together.
+TILE_SEAM_CLEARANCE_PER_SIDE = 0.05
 
 # Box.
 FINE_NOZZLE_DIAMETER = 0.2
