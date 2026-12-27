@@ -10,7 +10,7 @@ from workshop.model import BrimEars
 from .parameters import (
     BOX_CELLS_STEP,
     CELL_SIZE,
-    DEFAULT_AREA_CLEARANCE,
+    DEFAULT_AREA_MARGIN,
     DEFAULT_CORNERS,
     DEFAULT_FLOOR,
     DEFAULT_WALL_THICKNESS,
@@ -80,7 +80,7 @@ class FrameConfig(BrimEarOptions):
     """Cells in X and Y."""
     widened: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
     """The sides whose outer cells take the leftover space of the area."""
-    clearance: NonNegativeFloat = DEFAULT_AREA_CLEARANCE
+    margin: NonNegativeFloat = DEFAULT_AREA_MARGIN
     """How much smaller than the area the frame is, in mm and in total in each direction."""
     max_piece_cells: PositiveInt | None = None
     """Most cells that a piece of the frame has in X and in Y. Without it, only the size of the printer splits."""
@@ -101,7 +101,7 @@ class FrameConfig(BrimEarOptions):
             return self
         # Each entry is an option of an area and why a grid does not use it.
         options = (
-            ("clearance", "grid already gives the size of the frame"),
+            ("margin", "grid already gives the size of the frame"),
             ("widened", "a grid has no leftover space"),
         )
         for option, reason in options:
@@ -115,10 +115,10 @@ class FrameConfig(BrimEarOptions):
     def check_area(self) -> Self:
         if self.area is None:
             return self
-        smallest = CELL_SIZE + self.clearance
-        if min(self.area) - self.clearance < CELL_SIZE - LEFTOVER_TOLERANCE:
+        smallest = CELL_SIZE + self.margin
+        if min(self.area) - self.margin < CELL_SIZE - LEFTOVER_TOLERANCE:
             raise ValueError(
-                f"area has no room for one cell and the clearance. Make area at least {smallest:g} mm on each side"
+                f"area has no room for one cell and the margin. Make area at least {smallest:g} mm on each side"
             )
         return self
 

@@ -10,7 +10,7 @@ CELL_CORNER_RADIUS = 4.4  # At the lines of an area. An outline inset from them 
 LAYER_HEIGHT = 0.2  # Of the print. Heights that have to fall between two layers are whole multiples of it.
 
 # Frame.
-DEFAULT_AREA_CLEARANCE = 0.5  # How much smaller than its area the frame is, in total.
+DEFAULT_AREA_MARGIN = 0.5  # How much smaller than its area the frame is, in total.
 DEFAULT_CORNERS = "rounded"
 # A size that differs from a whole number of cells by no more than this, above or below, counts as that whole number,
 # because the difference is floating-point noise.

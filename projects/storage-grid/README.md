@@ -14,10 +14,10 @@ A frame either fills a rectangular area or has a given number of 50 mm cells. A 
 
 | Key | Default | Meaning |
 |---|---|---|
-| `area` | none | Width in X and length in Y, in mm, of the space for the frame. It needs room for at least one cell and the clearance. Exactly one of `area` and `grid` must be set |
+| `area` | none | Width in X and length in Y, in mm, of the space for the frame. It needs room for at least one cell and the margin. Exactly one of `area` and `grid` must be set |
 | `grid` | none | Columns in X and rows in Y, as whole numbers of 50 mm cells: `[4, 4]` makes a frame of 200 by 200 mm. Exactly one of `area` and `grid` must be set |
 | `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty. A side that you set in a direction without leftover space is refused. The key is refused with `grid` |
-| `clearance` | `0.5` | Total amount in mm by which the frame is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
+| `margin` | `0.5` | Total amount in mm by which the frame is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
 | `max_piece_cells` | none | Most cells that a piece of the frame has in X and in Y, as a whole number of at least 1. Without it, only the size of the printer splits the frame. The key is refused when it would split nothing, which is when it is at least the number of columns and at least the number of rows |
 | `corners` | `"rounded"` | `"rounded"` or `"square"`. `"square"` makes the four outer corners of the whole frame square, so that the frame fills a rectangular space up to its corners. The openings of the cells keep their rounded corners, so the boxes fit as before. On a split frame, it applies to the outer corners of the whole frame |
 | `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the frame. Without it, the frame has no ears. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
