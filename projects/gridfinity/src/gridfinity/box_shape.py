@@ -15,18 +15,19 @@ from .cell import Baseplate, Cell, Grid
 from .config import BoxConfig, LabelStyle
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
+    BOX_WIDTH_BESIDE_LABEL,
     DEFAULT_WALL_THICKNESS,
     FLOOR_TOP_Z,
     HEIGHT_UNIT,
     INSERT_SHELF_BELOW_LEDGE,
-    LABEL_CLEARANCE_PER_SIDE,
-    LABEL_FRONT_WALL_THICKNESS,
+    LABEL_LENGTH_CLEARANCE_PER_SIDE,
     LABEL_LINE_WIDTH,
-    LABEL_SIDE_WALL_THICKNESS,
     LABEL_THICKNESS,
     LEDGE_BELOW_RIM,
     LEDGE_INSET,
     LIP_HEIGHT,
+    MAX_LABEL_WIDTH,
+    POCKET_FRONT_WALL_THICKNESS,
     SHELF_BELOW_RIM,
     SHELF_COMPARISON_DECIMALS,
     SHELF_FRONT_HEIGHT,
@@ -165,18 +166,21 @@ class BoxShape:
 
     @property
     def label_width(self) -> float:
-        """The width of the label insert, the same for every wall thickness, so a label fits any box of its size."""
-        walls = 2 * DEFAULT_WALL_THICKNESS + 2 * LABEL_SIDE_WALL_THICKNESS
-        return whole_lines(self.width - walls - 2 * LABEL_CLEARANCE_PER_SIDE)
+        """The width of the label insert, the same for every wall thickness.
+
+        It follows the width of the box only up to a box 2 cells wide, so all wider boxes have a label of the same
+        width.
+        """
+        return min(whole_lines(self.width - BOX_WIDTH_BESIDE_LABEL), MAX_LABEL_WIDTH)
 
     @property
     def label_length(self) -> float:
-        room = self.ledge_y - self.shelf_front_y - LABEL_FRONT_WALL_THICKNESS
-        return whole_lines(room - 2 * LABEL_CLEARANCE_PER_SIDE)
+        room = self.ledge_y - self.shelf_front_y - POCKET_FRONT_WALL_THICKNESS
+        return whole_lines(room - 2 * LABEL_LENGTH_CLEARANCE_PER_SIDE)
 
     @property
     def label_back_y(self) -> float:
-        return self.ledge_y - LABEL_CLEARANCE_PER_SIDE
+        return self.ledge_y - LABEL_LENGTH_CLEARANCE_PER_SIDE
 
     @property
     def label_front_y(self) -> float:

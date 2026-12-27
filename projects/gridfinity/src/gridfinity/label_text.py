@@ -19,13 +19,15 @@ from workshop.font import CAP_HEIGHT_RATIO, FONT_PATH
 
 from .box_shape import BoxShape
 from .parameters import (
+    INSERT_TEXT_DEPTH,
     INSERT_TEXT_FRONT_MARGIN,
     INSERT_TEXT_SIDE_MARGIN,
+    MAX_LABEL_WIDTH,
     MIN_TEXT_HEIGHT,
+    SHELF_TEXT_DEPTH,
     SHELF_TEXT_SIDE_MARGIN,
     SYMBOL_GAP_RATIO,
     SYMBOL_HEIGHT_RATIO,
-    TEXT_DEPTH,
     TEXT_MARGIN,
 )
 from .profile import as_sketch
@@ -43,6 +45,7 @@ class TextArea:
     back_y: float
     text_width: float
     """What is left between the side margins."""
+    text_depth: float
     front_margin: float | None = None
     """From the front to the letters. Without it, the text is centred."""
 
@@ -89,8 +92,8 @@ def label_text(shape: BoxShape, label: str) -> Shape:
     else:
         y = area.front_y + area.front_margin - bounds.min.Y
     # Upward whatever way an outline runs: a clockwise symbol face would otherwise extrude down.
-    text = extrude(line.outline, TEXT_DEPTH, dir=(0, 0, 1))
-    return Pos(-centre_x, y, shape.shelf_top_z - TEXT_DEPTH) * text
+    text = extrude(line.outline, area.text_depth, dir=(0, 0, 1))
+    return Pos(-centre_x, y, shape.shelf_top_z - area.text_depth) * text
 
 
 def shelf_text_area(shape: BoxShape) -> TextArea:
@@ -100,6 +103,7 @@ def shelf_text_area(shape: BoxShape) -> TextArea:
         front_y=shape.shelf_front_y,
         back_y=shape.ledge_y if shape.has_lip else shape.cavity_back_y,
         text_width=shape.width - 2 * shape.wall_thickness - 2 * SHELF_TEXT_SIDE_MARGIN,
+        text_depth=SHELF_TEXT_DEPTH,
     )
 
 
@@ -110,6 +114,7 @@ def insert_text_area(shape: BoxShape) -> TextArea:
         front_y=shape.label_front_y,
         back_y=shape.label_back_y,
         text_width=shape.label_width - 2 * INSERT_TEXT_SIDE_MARGIN,
+        text_depth=INSERT_TEXT_DEPTH,
         front_margin=INSERT_TEXT_FRONT_MARGIN,
     )
 
@@ -142,10 +147,11 @@ def check_text(shape: BoxShape, label: str, line: TextLine, area: TextArea) -> N
     """Stops with a message when the label is too wide for the text area, or needs more depth than the area has."""
     width = line.outline.bounding_box().size.X
     if width > area.text_width:
+        has_widest_insert = shape.holds_insert and shape.label_width >= MAX_LABEL_WIDTH
+        advice = "Shorten the label" if has_widest_insert else "Shorten the label or use a wider box"
         raise WorkshopError(
             f'box {shape.number}: label "{label}" is {width:.1f} mm wide at {shape.text_height:g} mm text '
-            f"height, but the {area.name} has room for {area.text_width:.1f} mm. "
-            "Shorten the label or use a wider box"
+            f"height, but the {area.name} has room for {area.text_width:.1f} mm. {advice}"
         )
     if length_needed_on_area(line, area) > area.length:
         fits_smaller = length_needed_on_area(text_line(label, MIN_TEXT_HEIGHT), area) <= area.length

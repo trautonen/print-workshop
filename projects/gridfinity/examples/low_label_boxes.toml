@@ -11,5 +11,5 @@ label = "{washer} M3"
 [[box]]
 name = "1x1x3 label insert"
 size = [1, 1, 3]
-label = "{nut} M3"
+label = "{nut} M4"
 label_style = "insert"
