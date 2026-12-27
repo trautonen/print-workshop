@@ -52,7 +52,7 @@ A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `count
 
 - 0.4 mm nozzle by default. A config whose boxes are printed with a 0.2 mm nozzle sets `nozzle_diameter = 0.2`, and a config without boxes leaves the key out. Walls are whole multiples of the nozzle diameter. Labels are whole numbers of 0.4 mm lines for both nozzles, so a label insert has the same size for both.
 - Boxes print as they stand, labels face down. Neither needs supports.
-- Print boxes at 0.2 mm layers and label inserts at 0.08 mm layers with a first layer of 0.16 mm. The snap of a label insert is made for these layer heights.
+- Print boxes at 0.2 mm layers and label inserts at 0.08 mm layers with a first layer of 0.16 mm. The snap of a label insert is made for these layer heights and a 0.4 mm nozzle. A 0.2 mm nozzle cannot print 0.2 mm layers, and the snap is not set for boxes printed with it.
 - Give the text of a box or label its own filament for a second colour.
 - The seam is painted along the back corners of each box.
 
