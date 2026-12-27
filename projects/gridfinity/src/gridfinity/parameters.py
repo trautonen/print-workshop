@@ -123,7 +123,7 @@ MIN_SHELF_DEPTH_FOR_TEXT = 7.5
 # groove and the lip under it start on a layer. The box prints at 0.2 mm layers, which puts the underside of a rib at
 # 0.4 mm above the pocket floor and leaves the lip 0.08 mm of space. The label can then tilt in with its back edge first
 # but hardly moves up and down. The label fills the finger notch in the shelf's front and is lifted out by that tab.
-LABEL_THICKNESS = 1.2  # From Cullenect Labels.
+LABEL_THICKNESS = 1.2
 LABEL_CORNER_RADIUS = 1.0
 # The width of a box 2 cells wide. Wider boxes take a label of the same width, because a wider label is harder to get
 # in.
