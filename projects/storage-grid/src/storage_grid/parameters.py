@@ -6,7 +6,12 @@ CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin
 CELL_SIZE = 50.0
 HALF_CELL_SIZE = CELL_SIZE / 2
 HEIGHT_UNIT = 20.0
-CELL_CORNER_RADIUS = 4.4  # At the lines of an area. An outline inset from them has this radius minus the inset.
+# At the lines of an area. An outline inset from them has this radius minus the inset, but never less than
+# MIN_OUTLINE_CORNER_RADIUS.
+CELL_CORNER_RADIUS = 4.4
+# It keeps the same eight edges in an outline that is inset further than the cell corner radius, so that a loft to
+# another outline closes. It is too small to matter in print.
+MIN_OUTLINE_CORNER_RADIUS = 0.1
 LAYER_HEIGHT = 0.2  # Of the print. Heights that have to fall between two layers are whole multiples of it.
 
 # Frame.
@@ -76,13 +81,22 @@ FOOT_FLOOR_THICKNESS = 5 * LAYER_HEIGHT  # Below a hollow of a ribbed floor.
 # 5.16 mm.
 FLOOR_TOP_Z = 30 * LAYER_HEIGHT
 DEFAULT_FLOOR = "flat"
-# The width and height of the 45 degree chamfer from a floor up to the walls and, in the hollows of a ribbed floor, also
-# to the ribs. On the flat floor it makes the change to the wall gradual, which is intended to avoid a visible line on
-# the outside where the walls start.
-FLOOR_CHAMFER = 13 * LAYER_HEIGHT
-# The horizontal distance from the outside of a foot to its hollow along the straight sides of the grooves, which is
-# three lines of a 0.4 mm nozzle. The outer sides are thicker. The corners where grooves cross are thinner: 0.91 mm with
-# 1.2 mm walls and 1.08 mm with 0.8 mm walls.
+# A bevel goes from a floor up to the walls and, in the hollows of a ribbed floor, also to the ribs. On the flat floor
+# it makes the change to the wall gradual, which is intended to avoid a visible line on the outside where the walls
+# start.
+DEFAULT_BEVEL = "curved"
+# The width and height of the straight bevel, which is at 45 degrees. It also positions the hollows of a ribbed floor
+# with the curved bevel, so that the faces of the ribs and walls are the same with both.
+FLOOR_STRAIGHT_BEVEL_HEIGHT = 13 * LAYER_HEIGHT
+# Of the quarter circle of the curved bevel. It keeps the plastic along the grooves about as thick as the straight bevel
+# does.
+FLOOR_CURVED_BEVEL_RADIUS = 22 * LAYER_HEIGHT
+# Straight segments that follow the quarter circle. They stay within 0.01 mm of it, on the side of thicker plastic.
+FLOOR_CURVED_BEVEL_SEGMENT_COUNT = 12
+# The horizontal distance from the outside of a foot to its hollow along the straight sides of the grooves. With the
+# straight bevel, this distance is three lines of a 0.4 mm nozzle. The outer sides are thicker. The corners where
+# grooves cross are thinner, also as horizontal distances with the straight bevel: 0.91 mm with 1.2 mm walls and 1.08 mm
+# with 0.8 mm walls.
 FOOT_SIDE_THICKNESS = 1.2
 THIN_WALL_THICKNESS = 0.8
 THICK_WALL_THICKNESS = 1.2

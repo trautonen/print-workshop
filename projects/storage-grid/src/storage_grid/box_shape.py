@@ -11,7 +11,7 @@ from .config import BoxConfig
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
     CELL_SIZE,
-    FLOOR_CHAMFER,
+    FLOOR_STRAIGHT_BEVEL_HEIGHT,
     FOOT_BOTTOM_INSET,
     FOOT_FLOOR_THICKNESS,
     FOOT_SIDE_THICKNESS,
@@ -81,9 +81,10 @@ class BoxShape:
     def hollows(self) -> list[Footprint]:
         """The hollow in each foot of a ribbed floor."""
         # On a groove side, the line of a hollow lies this far outside that of its foot, which keeps the side of the
-        # hollow FOOT_SIDE_THICKNESS from the side of the foot.
-        chamfer_top_z = FOOT_FLOOR_THICKNESS + FLOOR_CHAMFER
-        beyond_foot_line = self.wall_inner_inset + chamfer_top_z - (FOOT_BOTTOM_INSET + FOOT_SIDE_THICKNESS)
+        # hollow FOOT_SIDE_THICKNESS from the side of the foot with the straight bevel. The curved bevel uses the same
+        # line, so that the faces of the ribs and walls do not depend on the bevel.
+        straight_bevel_top_z = FOOT_FLOOR_THICKNESS + FLOOR_STRAIGHT_BEVEL_HEIGHT
+        beyond_foot_line = self.wall_inner_inset + straight_bevel_top_z - (FOOT_BOTTOM_INSET + FOOT_SIDE_THICKNESS)
         return self.footprints(GROOVE_EXTRA_CLEARANCE_PER_SIDE - beyond_foot_line)
 
     def footprints(self, groove_extra_clearance_per_side: float) -> list[Footprint]:

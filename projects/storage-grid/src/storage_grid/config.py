@@ -11,6 +11,7 @@ from .parameters import (
     BOX_CELLS_STEP,
     CELL_SIZE,
     DEFAULT_AREA_MARGIN,
+    DEFAULT_BEVEL,
     DEFAULT_CORNERS,
     DEFAULT_FLOOR,
     DEFAULT_WALL_THICKNESS,
@@ -29,6 +30,13 @@ class Floor(StrEnum):
 
     FLAT = "flat"
     RIBBED = "ribbed"
+
+
+class Bevel(StrEnum):
+    """The shapes of the bevel from a floor of a box up to its walls and ribs."""
+
+    CURVED = "curved"
+    STRAIGHT = "straight"
 
 
 class Corners(StrEnum):
@@ -131,13 +139,14 @@ class FrameConfig(BrimEarConfig):
 
 
 class BoxConfig(BrimEarConfig):
-    """A stackable box, sized in cells and height units, with its floor design and wall thickness."""
+    """A stackable box, sized in cells and height units, with its floor design, bevel and wall thickness."""
 
     size: tuple[BoxCells, BoxCells, PositiveInt]
     """Cells in X, cells in Y, and height in units."""
     widened: WidenedCells | None = None
     """The directions in which the box also covers the leftover space of the frame."""
     floor: Floor = Floor(DEFAULT_FLOOR)
+    bevel: Bevel = Bevel(DEFAULT_BEVEL)
     wall: WallThickness = WallThickness(DEFAULT_WALL_THICKNESS)
     half_pitch_grooves: bool = False
     """Whether the feet have half pitch also in a direction with a whole number of cells."""

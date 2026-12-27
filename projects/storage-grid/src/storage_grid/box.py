@@ -5,15 +5,25 @@ plus the leftover space of the frame in the directions in which the box is widen
 Z points up.
 """
 
+import math
+
 from build123d import Pos
 from build123d.topology import Shape
 
 from .box_shape import BoxShape
 from .cell import Frame
-from .config import BoxConfig, Floor
+from .config import Bevel, BoxConfig, Floor
 from .outline import Profile, profile_stack
 from .outside import box_outside
-from .parameters import CUT_OVERSHOOT, FLOOR_CHAMFER, FLOOR_TOP_Z, FOOT_FLOOR_THICKNESS, RIM_INNER_INSET
+from .parameters import (
+    CUT_OVERSHOOT,
+    FLOOR_CURVED_BEVEL_RADIUS,
+    FLOOR_CURVED_BEVEL_SEGMENT_COUNT,
+    FLOOR_STRAIGHT_BEVEL_HEIGHT,
+    FLOOR_TOP_Z,
+    FOOT_FLOOR_THICKNESS,
+    RIM_INNER_INSET,
+)
 
 
 def build_box(config: BoxConfig, frame: Frame) -> Shape:
@@ -23,13 +33,13 @@ def build_box(config: BoxConfig, frame: Frame) -> Shape:
 
 
 def flat_cavity(shape: BoxShape) -> list[Shape]:
-    """The cavity above a flat floor, with its chamfer up to the walls."""
-    return [wall_cavity(shape, floor_chamfer_profile(shape, FLOOR_TOP_Z))]
+    """The cavity above a flat floor, with its bevel up to the walls."""
+    return [wall_cavity(shape, floor_bevel_profile(shape, FLOOR_TOP_Z))]
 
 
 def ribbed_cavity(shape: BoxShape) -> list[Shape]:
     """One hollow in each foot, which leaves ribs over the grooves, and the cavity above the ribs."""
-    hollow_profile = [*floor_chamfer_profile(shape, FOOT_FLOOR_THICKNESS), (FLOOR_TOP_Z, shape.wall_inner_inset)]
+    hollow_profile = [*floor_bevel_profile(shape, FOOT_FLOOR_THICKNESS), (FLOOR_TOP_Z, shape.wall_inner_inset)]
     hollows = [
         Pos(hollow.centre_x, hollow.centre_y) * profile_stack(hollow.width, hollow.length, hollow_profile)
         for hollow in shape.hollows
@@ -38,12 +48,27 @@ def ribbed_cavity(shape: BoxShape) -> list[Shape]:
     return [above_ribs, *hollows]
 
 
-def floor_chamfer_profile(shape: BoxShape, floor_z: float) -> Profile:
-    """The profile of the 45 degree chamfer round a floor at `floor_z`.
+def floor_bevel_profile(shape: BoxShape, floor_z: float) -> Profile:
+    """The profile of the box's bevel round a floor at `floor_z`.
 
-    It ends at the inner face of the wall, which on the groove sides of a hollow is the face of a rib.
+    It ends at the inner face of the wall, which on the groove sides of a hollow is the face of a rib. The curved bevel
+    starts level with the floor and ends vertical.
     """
-    return [(floor_z, shape.wall_inner_inset + FLOOR_CHAMFER), (floor_z + FLOOR_CHAMFER, shape.wall_inner_inset)]
+    wall_inner_inset = shape.wall_inner_inset
+    if shape.config.bevel == Bevel.STRAIGHT:
+        height = FLOOR_STRAIGHT_BEVEL_HEIGHT
+        return [(floor_z, wall_inner_inset + height), (floor_z + height, wall_inner_inset)]
+    radius = FLOOR_CURVED_BEVEL_RADIUS
+    angles = [
+        math.radians(90) * step / FLOOR_CURVED_BEVEL_SEGMENT_COUNT
+        for step in range(FLOOR_CURVED_BEVEL_SEGMENT_COUNT + 1)
+    ]
+    # The last inset equals the inset of the inner face of the wall exactly, so that the layer above it is extruded
+    # straight.
+    return [
+        (floor_z + radius * (1 - math.cos(angle)), wall_inner_inset + radius * (1 - math.sin(angle)))
+        for angle in angles
+    ]
 
 
 def wall_cavity(shape: BoxShape, floor_profile: Profile) -> Shape:

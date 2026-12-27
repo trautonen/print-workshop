@@ -11,7 +11,7 @@ from itertools import pairwise
 from build123d import Plane, RectangleRounded, Sketch, extrude, loft
 from build123d.topology import Shape
 
-from .parameters import CELL_CORNER_RADIUS
+from .parameters import CELL_CORNER_RADIUS, MIN_OUTLINE_CORNER_RADIUS
 
 type Profile = list[tuple[float, float]]
 """Each point is (z, inset from the lines of the `width` by `length` area), from the bottom up."""
@@ -30,5 +30,10 @@ def profile_stack(width: float, length: float, profile: Profile) -> Shape:
 
 
 def area_outline(width: float, length: float, inset: float) -> Sketch:
-    """A rounded rectangle `inset` inside the lines of a `width` by `length` area, concentric at every inset."""
-    return RectangleRounded(width - 2 * inset, length - 2 * inset, CELL_CORNER_RADIUS - inset)
+    """A rounded rectangle `inset` inside the lines of a `width` by `length` area.
+
+    Its corner radius is never below MIN_OUTLINE_CORNER_RADIUS. The outlines of an area are concentric at every inset
+    that does not need this minimum.
+    """
+    corner_radius = max(CELL_CORNER_RADIUS - inset, MIN_OUTLINE_CORNER_RADIUS)
+    return RectangleRounded(width - 2 * inset, length - 2 * inset, corner_radius)

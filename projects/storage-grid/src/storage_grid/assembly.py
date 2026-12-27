@@ -51,10 +51,10 @@ def frame_parts(frame: Frame, pieces: list[Piece], corners: Corners, brim_ears: 
 
 
 def box_part(number: int, box: BoxConfig, frame: Frame) -> Part:
-    """A box with its floor design and wall thickness in its names."""
+    """A box with its floor design and wall thickness in its part and object names, and its bevel in its object name."""
     cells_x, cells_y, height_units = box.size
     wall = f"{box.wall:g}"
-    object_name = f"box {number} {cells_x:g}x{cells_y:g}x{height_units} {box.floor} {wall}"
+    object_name = f"box {number} {cells_x:g}x{cells_y:g}x{height_units} {box.floor} {wall} {box.bevel} bevel"
     if box.widened is not None:
         object_name += f" widened {box.widened}"
     if box.half_pitch_grooves:

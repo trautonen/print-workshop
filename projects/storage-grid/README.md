@@ -29,7 +29,8 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 |---|---|---|
 | `size` | required | Cells in X, cells in Y, and height in units of 20 mm. X and Y go in steps of 0.5 cells, and the height in whole units. The box must fit the frame in one of its two orientations, but a widened box must fit as it stands |
 | `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner. Needs leftover space in that direction and a side in `frame.widened` for it: `"left"` or `"right"` for x, `"front"` or `"back"` for y. `"both"` needs the two conditions in x and in y. A frame with `grid` has no leftover space |
-| `floor` | `"flat"` | `"flat"` or `"ribbed"`. A ribbed floor has a hollow in each foot, with ribs between the hollows. The flat floor and the rib tops are 6 mm above the underside. Both floors have the same 45 degree chamfer, which is 2.6 mm high. On a flat floor it rises to the walls. In each hollow of a ribbed floor it rises to the walls and ribs, which then stand straight up to the rib tops |
+| `floor` | `"flat"` | `"flat"` or `"ribbed"`. A ribbed floor has a hollow in each foot, with ribs between the hollows. The flat floor and the rib tops are 6 mm above the underside. The ribs stand straight only above the bevel, from the top of the bevel to the rib tops |
+| `bevel` | `"curved"` | `"curved"` or `"straight"`: the shape of the bevel from the floor up to every wall and, in a ribbed box, every rib. `"curved"` is a quarter circle of 4.4 mm radius, from level with the floor to level with the vertical inner face. `"straight"` is a 45 degree bevel, 2.6 mm high |
 | `wall` | `1.2` | Thickness of the walls in mm: `1.2` or `0.8` |
 | `half_pitch_grooves` | `false` | `true` adds grooves at half cell pitch to the feet in a direction with a whole number of cells. The key is refused when neither direction has a whole number of cells. See [Stacking](#stacking) for when a box needs it |
 | `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the box. Without it, the box has no ears. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
@@ -82,7 +83,7 @@ The sides of the feet rise at 45 degrees until those of neighbouring feet meet, 
 
 A box normally rests with its outer edge on the chamfer inside the rim below. The grooves between its feet have more space and then do not touch.
 
-A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and rests one 0.2 mm layer lower, so that stack ends lower. Floor designs and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
+A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and rests one 0.2 mm layer lower, so that stack ends lower. Floor designs, bevels and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
 
 Whether a box needs `half_pitch_grooves` depends on each of its directions:
 
@@ -126,17 +127,17 @@ Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes 
 
 [examples/brim_ears.toml](examples/brim_ears.toml) is a test print for brim ears. It has a 2x2 frame, a ribbed 2x2 box and a 1x1 box, all with 12 mm ears and a gap of 0.05 mm, and a 1x1 box without ears to compare. Before printing, open the `.3mf` files in Bambu Studio and check that an ear sits at each of the four corners of the frame and of each box with ears. After printing, check that the corners stayed on the plate and that the ears come off cleanly.
 
-The exported meshes of the 2x3 boxes of 1 unit have these volumes:
+The exported meshes of the 2x3 boxes of 1 unit, with the default curved bevel, have these volumes:
 
 | Floor and wall | Volume |
 |---|---|
-| Flat, 1.2 mm | 94.8 cm³ |
-| Ribbed, 1.2 mm | 28.3 cm³ |
-| Ribbed, 0.8 mm | 24.4 cm³ |
+| Flat, 1.2 mm | 95.2 cm³ |
+| Ribbed, 1.2 mm | 29.2 cm³ |
+| Ribbed, 0.8 mm | 25.3 cm³ |
 
 The flat box uses less filament than its volume suggests, because its thick floor is printed with infill.
 
-The inner height of a box of 1 unit depends on its floor. Each further unit adds 20 mm.
+The inner height of a box of 1 unit, measured to the level part of its floor, depends on the floor. Each further unit adds 20 mm.
 
 | Floor | To the rim | Under a stacked box |
 |---|---|---|
