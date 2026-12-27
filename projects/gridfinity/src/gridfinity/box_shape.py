@@ -19,15 +19,15 @@ from .parameters import (
     FLOOR_TOP_Z,
     HEIGHT_UNIT,
     INSERT_SHELF_BELOW_LEDGE,
-    LABEL_CLEARANCE_FRONT_AND_BACK,
-    LABEL_CLEARANCE_PER_SIDE,
-    LABEL_FRONT_WALL_THICKNESS,
+    LABEL_LENGTH_CLEARANCE_PER_SIDE,
     LABEL_LINE_WIDTH,
-    LABEL_SIDE_WALL_THICKNESS,
     LABEL_THICKNESS,
+    LABEL_WIDTH_CLEARANCE_PER_SIDE,
     LEDGE_BELOW_RIM,
     LEDGE_INSET,
     LIP_HEIGHT,
+    POCKET_FRONT_WALL_THICKNESS,
+    POCKET_SIDE_WALL_THICKNESS,
     SHELF_BELOW_RIM,
     SHELF_COMPARISON_DECIMALS,
     SHELF_FRONT_HEIGHT,
@@ -173,12 +173,12 @@ class BoxShape:
 
     @property
     def label_length(self) -> float:
-        room = self.ledge_y - self.shelf_front_y - LABEL_FRONT_WALL_THICKNESS
-        return whole_lines(room - 2 * LABEL_CLEARANCE_FRONT_AND_BACK)
+        room = self.ledge_y - self.shelf_front_y - POCKET_FRONT_WALL_THICKNESS
+        return whole_lines(room - 2 * LABEL_LENGTH_CLEARANCE_PER_SIDE)
 
     @property
     def label_back_y(self) -> float:
-        return self.ledge_y - LABEL_CLEARANCE_FRONT_AND_BACK
+        return self.ledge_y - LABEL_LENGTH_CLEARANCE_PER_SIDE
 
     @property
     def label_front_y(self) -> float:
@@ -191,8 +191,8 @@ class BoxShape:
 
 def label_width_for_box(box_width: float) -> float:
     """The width of a label insert that follows a box of this width, without the upper limit."""
-    walls = 2 * DEFAULT_WALL_THICKNESS + 2 * LABEL_SIDE_WALL_THICKNESS
-    return whole_lines(box_width - walls - 2 * LABEL_CLEARANCE_PER_SIDE)
+    walls = 2 * DEFAULT_WALL_THICKNESS + 2 * POCKET_SIDE_WALL_THICKNESS
+    return whole_lines(box_width - walls - 2 * LABEL_WIDTH_CLEARANCE_PER_SIDE)
 
 
 def max_label_width() -> float:

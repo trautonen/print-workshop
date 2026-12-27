@@ -12,12 +12,12 @@ from .label_pocket import label_outline
 from .label_text import label_text
 from .parameters import (
     CUT_OVERSHOOT,
-    GROOVE_BOTTOM_Z,
     GROOVE_DEPTH,
-    GROOVE_TOP_Z,
+    GROOVE_HEIGHT,
     LABEL_CORNER_RADIUS,
+    LABEL_LIP_CHAMFER,
+    LABEL_LIP_THICKNESS,
     LABEL_THICKNESS,
-    LIP_CHAMFER,
     TAB_KEEP_OUT,
     TAB_WIDTH,
 )
@@ -42,12 +42,12 @@ def tab_outline(shape: BoxShape) -> Sketch:
 def rib_groove(outline: Sketch, tab: Sketch) -> Shape:
     """The groove that runs round the label except at its tab."""
     groove = outline - offset(outline, -GROOVE_DEPTH) - offset(tab, TAB_KEEP_OUT)
-    return Pos(0, 0, GROOVE_BOTTOM_Z) * extrude(as_sketch(groove), GROOVE_TOP_Z - GROOVE_BOTTOM_Z)
+    return Pos(0, 0, LABEL_LIP_THICKNESS) * extrude(as_sketch(groove), GROOVE_HEIGHT)
 
 
 def lip_chamfer(outline: Sketch, tab: Sketch) -> Shape:
     """The chamfer along the label's lower edge except at its tab, whose front is part of the shelf's front."""
-    lower_edge = offset(outline, -LIP_CHAMFER)
-    band = extrude(as_sketch(offset(outline, CUT_OVERSHOOT) - lower_edge), LIP_CHAMFER)
-    kept = extrude(as_sketch(lower_edge), LIP_CHAMFER, taper=-45)
-    return band - kept - extrude(as_sketch(offset(tab, TAB_KEEP_OUT)), LIP_CHAMFER)
+    lower_edge = offset(outline, -LABEL_LIP_CHAMFER)
+    band = extrude(as_sketch(offset(outline, CUT_OVERSHOOT) - lower_edge), LABEL_LIP_CHAMFER)
+    kept = extrude(as_sketch(lower_edge), LABEL_LIP_CHAMFER, taper=-45)
+    return band - kept - extrude(as_sketch(offset(tab, TAB_KEEP_OUT)), LABEL_LIP_CHAMFER)

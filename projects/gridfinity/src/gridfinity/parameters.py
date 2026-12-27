@@ -129,12 +129,12 @@ LABEL_CORNER_RADIUS = 1.0
 # in.
 BOX_WIDTH_FOR_WIDEST_LABEL = 2 * CELL_SIZE - 2 * BOX_CLEARANCE_PER_SIDE
 # Not a named fit, because the snap-in label needs its own clearance. Its test print is examples/test_label_insert.toml.
-LABEL_CLEARANCE_PER_SIDE = 0.12  # At the left and right ends.
-# Smaller than at the ends, because the label is pushed against the back wall when it goes in, and all of the clearance
-# is then at the front rib.
-LABEL_CLEARANCE_FRONT_AND_BACK = 0.08  # At the front and again at the back.
-LABEL_FRONT_WALL_THICKNESS = 1.2  # Of the shelf, in front of the pocket.
-LABEL_SIDE_WALL_THICKNESS = 1.5
+LABEL_WIDTH_CLEARANCE_PER_SIDE = 0.12
+# Smaller than in the width, because the label is pushed against the back wall when it goes in, and the clearance of
+# both sides is then at the front ribs.
+LABEL_LENGTH_CLEARANCE_PER_SIDE = 0.08
+POCKET_FRONT_WALL_THICKNESS = 1.2
+POCKET_SIDE_WALL_THICKNESS = 1.5
 # Does not follow nozzle_diameter, so that a label insert has the same size for both nozzles. Lines of 0.4 mm are also
 # whole lines of a 0.2 mm nozzle.
 LABEL_LINE_WIDTH = 0.4
@@ -144,18 +144,16 @@ TAB_WIDTH = 19 * LABEL_LINE_WIDTH
 TAB_CLEARANCE_PER_SIDE = 0.18
 NOTCH_WIDTH = TAB_WIDTH + 2 * TAB_CLEARANCE_PER_SIDE
 NOTCH_BEHIND_RIB = 0.05  # How far the notch cuts past the front rib's tip.
-RIB_REACH = 0.3  # From the pocket wall, 0.22 mm past the label's edge.
+RIB_REACH = 0.3  # From the pocket wall, so it includes the clearance.
 RIB_HEIGHT = 0.35  # At the wall.
-RIB_ABOVE_FLOOR = 0.45
+RIB_TIP_HEIGHT = 0.25  # Lower than at the wall, because the rib's top slopes down to guide the label over it.
+RIB_ABOVE_POCKET_FLOOR = 0.45
 MAX_FRONT_RIB_WIDTH = 18.0  # Of each of the two front ribs, one on each side of the finger notch.
-# The rib's top slopes down this much from the wall to its tip, to guide the label over it. The 0.25 mm that is left at
-# the tip catches the lip.
-RIB_LEAD_IN = 0.1
 RIB_ROOT_DEPTH = 0.1  # Inside the wall, to join it.
-GROOVE_DEPTH = 0.3  # The seated rib's tip stands 0.08 mm clear of the groove bottom.
-GROOVE_BOTTOM_Z = 0.32  # Above the label's underside.
-GROOVE_TOP_Z = 0.88
-LIP_CHAMFER = 0.12  # At 45 degrees on the lip's lower edge, so it slides over the rib. It leaves an edge of 0.2 mm.
+LABEL_LIP_THICKNESS = 0.32  # From the label's underside to the groove.
+LABEL_LIP_CHAMFER = 0.12  # At 45 degrees on the lip's lower edge, so it slides over the rib.
+GROOVE_DEPTH = 0.3
+GROOVE_HEIGHT = 0.56
 TAB_KEEP_OUT = 0.01  # Keeps the groove and the chamfer from leaving a skin on the tab.
 
 # Label text.
