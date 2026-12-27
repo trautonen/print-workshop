@@ -7,7 +7,7 @@ from workshop.error import WorkshopError
 from workshop.printer import Printer
 
 from .cell import Frame
-from .parameters import CELL_SIZE, PIN_LENGTH, REACH_TOLERANCE
+from .parameters import CELL_SIZE, NOZZLE_REACH_TOLERANCE, PIN_REACH
 
 
 @dataclass(frozen=True)
@@ -44,33 +44,33 @@ def frame_pieces(frame: Frame, max_piece_cells: int | None, printer: Printer) ->
     return [Piece(columns, rows) for rows in row_groups for columns in column_groups]
 
 
-def split_cells(sizes: list[float], direction: str, reach: float, max_cells: int | None) -> list[range]:
-    """The fewest groups of neighbouring cells that each fit `reach` and `max_cells`.
+def split_cells(sizes: list[float], direction: str, nozzle_reach: float, max_cells: int | None) -> list[range]:
+    """The fewest groups of neighbouring cells that each fit `nozzle_reach` and `max_cells`.
 
     Of the splits with that many groups, this is the one with the smallest sum of squared group sizes. A group that
-    another one follows is longer by its guidance pins. Stops with a message when a cell does not fit `reach`.
+    another one follows is longer by its guidance pins. Stops with a message when a cell does not fit `nozzle_reach`.
     """
 
     def group_size(start: int, end: int) -> float:
-        pin_length = PIN_LENGTH if end < len(sizes) else 0.0
-        return sum(sizes[start:end]) + pin_length
+        pin_reach = PIN_REACH if end < len(sizes) else 0.0
+        return sum(sizes[start:end]) + pin_reach
 
     def fits(start: int, end: int) -> bool:
         is_few_enough = max_cells is None or end - start <= max_cells
-        return is_few_enough and group_size(start, end) <= reach + REACH_TOLERANCE
+        return is_few_enough and group_size(start, end) <= nozzle_reach + NOZZLE_REACH_TOLERANCE
 
     for index, size in enumerate(sizes):
         if fits(index, index + 1):
             continue
-        pins = f" with its {PIN_LENGTH:g} mm guidance pins" if index < len(sizes) - 1 else ""
+        pins = f" with its {PIN_REACH:g} mm guidance pins" if index < len(sizes) - 1 else ""
         advice = (
             "Use a smaller area or no widened side in that direction"
-            if reach >= CELL_SIZE + PIN_LENGTH
+            if nozzle_reach >= CELL_SIZE + PIN_REACH
             else "Choose a larger printer with --printer or in settings.local.toml"
         )
         raise WorkshopError(
             f"frame: a cell of {size:g} mm in {direction}{pins} does not fit the printer, "
-            f"which has room for {reach:g} mm. {advice}"
+            f"which has room for {nozzle_reach:g} mm. {advice}"
         )
 
     # Without the cache the time grows exponentially with the number of cells.

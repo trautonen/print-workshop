@@ -45,7 +45,7 @@ class WallThickness(float, ReprEnum):
     THICK = THICK_WALL_THICKNESS
 
 
-class BrimEarOptions(BaseModel):
+class BrimEarConfig(BaseModel):
     """The options that paint brim ears on the exported parts of a frame or a box."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
@@ -56,7 +56,7 @@ class BrimEarOptions(BaseModel):
     """Distance between each brim ear and the object in mm. Without it, the process preset decides."""
 
     @model_validator(mode="after")
-    def check_brim_ear_gap_used(self) -> Self:
+    def check_brim_ear_gap(self) -> Self:
         if self.brim_ear_gap is not None and self.brim_ear_diameter is None:
             raise ValueError(
                 "brim_ear_gap has no effect because there are no brim ears. "
@@ -71,7 +71,7 @@ class BrimEarOptions(BaseModel):
         return BrimEars(diameter=self.brim_ear_diameter, gap=self.brim_ear_gap)
 
 
-class FrameConfig(BrimEarOptions):
+class FrameConfig(BrimEarConfig):
     """The open frame that only positions the boxes, sized either as an area in mm or as a grid in cells."""
 
     area: tuple[PositiveFloat, PositiveFloat] | None = None
@@ -130,7 +130,7 @@ class FrameConfig(BrimEarOptions):
         return self
 
 
-class BoxConfig(BrimEarOptions):
+class BoxConfig(BrimEarConfig):
     """A stackable box, sized in cells and height units, with its floor design and wall thickness."""
 
     size: tuple[BoxCells, BoxCells, PositiveInt]

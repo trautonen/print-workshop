@@ -126,17 +126,17 @@ def check_boxes_fit_frame(config: StorageGridConfig, frame: Frame) -> None:
 
     A box that is not widened may also fit after a turn of 90 degrees.
     """
-    frame_x, frame_y = len(frame.column_widths), len(frame.row_lengths)
+    columns, rows = len(frame.column_widths), len(frame.row_lengths)
     for number, box in enumerate(config.box, start=1):
         cells_x, cells_y, _ = box.size
-        if cells_x <= frame_x and cells_y <= frame_y:
+        if cells_x <= columns and cells_y <= rows:
             continue
-        problem = f"box {number}: {cells_x:g}x{cells_y:g} cells do not fit the {frame_x}x{frame_y} frame"
+        problem = f"box {number}: {cells_x:g}x{cells_y:g} cells do not fit the {columns}x{rows} frame"
         if box.widened is not None:
             raise WorkshopError(
                 f"{problem}, and a widened box cannot be turned. Make the box smaller or the frame larger"
             )
-        if not (cells_y <= frame_x and cells_x <= frame_y):
+        if not (cells_y <= columns and cells_x <= rows):
             raise WorkshopError(f"{problem} in either orientation. Make the box smaller or the frame larger")
 
 

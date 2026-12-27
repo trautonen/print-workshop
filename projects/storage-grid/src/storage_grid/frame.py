@@ -14,19 +14,19 @@ from .config import Corners
 from .outline import profile_stack
 from .parameters import (
     CUT_OVERSHOOT,
+    PIN_CENTRE_FROM_JOINT_END,
     PIN_CLEARANCE_PER_SIDE,
-    PIN_FROM_JOINT_END,
     PIN_HEIGHT,
-    PIN_LENGTH,
+    PIN_REACH,
     PIN_ROOT_DEPTH,
+    PIN_SLOT_EXTRA_DEPTH,
+    PIN_SLOT_HEIGHT,
     PIN_TIP_CHAMFER,
     PIN_WIDTH,
-    RIDGE_BOTTOM_INSET,
+    RIDGE_SLOPE_INSET_AT_PLATE,
     RIDGE_TOP_INSET,
     RIDGE_VERTICAL_FACE_HEIGHT,
     RIM_AND_RIDGE_HEIGHT,
-    SLOT_EXTRA_DEPTH,
-    SLOT_HEIGHT,
 )
 from .piece import Piece
 
@@ -37,7 +37,7 @@ def build_frame(frame: Frame, corners: Corners) -> Shape:
         slab = extrude(Rectangle(frame.width, frame.length), RIM_AND_RIDGE_HEIGHT)
     else:
         slab = profile_stack(frame.width, frame.length, [(0.0, 0.0), (RIM_AND_RIDGE_HEIGHT, 0.0)])
-    vertical_face_inset = RIDGE_BOTTOM_INSET - RIDGE_VERTICAL_FACE_HEIGHT
+    vertical_face_inset = RIDGE_SLOPE_INSET_AT_PLATE - RIDGE_VERTICAL_FACE_HEIGHT
     # The sides of an opening are vertical at the plate and keep their 45 degrees past the top of the frame.
     opening_profile = [
         (-CUT_OVERSHOOT, vertical_face_inset),
@@ -59,8 +59,8 @@ def build_frame_piece(frame: Frame, whole_frame: Shape, piece: Piece) -> Shape:
     body = (Pos(left_x, front_y) * share) & whole_frame
 
     pin = extrude(pin_outline(PIN_ROOT_DEPTH), PIN_HEIGHT)
-    slot_outline = pin_outline(CUT_OVERSHOOT, PIN_CLEARANCE_PER_SIDE, SLOT_EXTRA_DEPTH)
-    slot = Pos(0, 0, -CUT_OVERSHOOT) * extrude(slot_outline, SLOT_HEIGHT + CUT_OVERSHOOT)
+    slot_outline = pin_outline(CUT_OVERSHOOT, PIN_CLEARANCE_PER_SIDE, PIN_SLOT_EXTRA_DEPTH)
+    slot = Pos(0, 0, -CUT_OVERSHOOT) * extrude(slot_outline, PIN_SLOT_HEIGHT + CUT_OVERSHOOT)
     pin_places, slot_places = [], []
     if piece.columns.stop < len(frame.column_widths):
         pin_places += x_face_pin_places(right_x, front_y, back_y)
@@ -80,7 +80,7 @@ def pin_outline(root_depth: float, clearance_per_side: float = 0.0, extra_depth:
     depth.
     """
     half_width = PIN_WIDTH / 2 + clearance_per_side
-    tip_x = PIN_LENGTH + extra_depth
+    tip_x = PIN_REACH + extra_depth
     return Polygon(
         (-root_depth, -half_width),
         (tip_x - PIN_TIP_CHAMFER, -half_width),
@@ -93,9 +93,12 @@ def pin_outline(root_depth: float, clearance_per_side: float = 0.0, extra_depth:
 
 def x_face_pin_places(face_x: float, front_y: float, back_y: float) -> list[Location]:
     """Where the two pins stand on a joint face that runs along Y, pointing right."""
-    return [Pos(face_x, y) for y in (front_y + PIN_FROM_JOINT_END, back_y - PIN_FROM_JOINT_END)]
+    return [Pos(face_x, y) for y in (front_y + PIN_CENTRE_FROM_JOINT_END, back_y - PIN_CENTRE_FROM_JOINT_END)]
 
 
 def y_face_pin_places(face_y: float, left_x: float, right_x: float) -> list[Location]:
     """Where the two pins stand on a joint face that runs along X, pointing back."""
-    return [Pos(x, face_y) * Rot(0, 0, 90) for x in (left_x + PIN_FROM_JOINT_END, right_x - PIN_FROM_JOINT_END)]
+    return [
+        Pos(x, face_y) * Rot(0, 0, 90)
+        for x in (left_x + PIN_CENTRE_FROM_JOINT_END, right_x - PIN_CENTRE_FROM_JOINT_END)
+    ]

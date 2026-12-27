@@ -17,19 +17,19 @@ DEFAULT_CORNERS = "rounded"
 LEFTOVER_TOLERANCE = 1e-6
 # A piece that is longer than the reach of the nozzle by no more than this still fits, because the difference is
 # floating-point noise.
-REACH_TOLERANCE = 1e-6
+NOZZLE_REACH_TOLERANCE = 1e-6
 # The guidance pins of a joint between two pieces of the frame, and the slots that they go into.
 PIN_WIDTH = 5.0  # Along the joint.
 PIN_HEIGHT = 3 * LAYER_HEIGHT
-# Past the joint face. A longer pin needs a slot that nearly breaks through the side of the ridge.
-PIN_LENGTH = 0.9
+# A longer pin needs a slot that nearly breaks through the side of the ridge.
+PIN_REACH = 0.9
 PIN_ROOT_DEPTH = 0.5  # How far a pin runs back into its own ridge, so that the two join into one body.
 PIN_TIP_CHAMFER = 0.4  # Of the two tip corners, in plan.
-PIN_FROM_JOINT_END = CELL_SIZE / 4  # To the middle of the pin.
+PIN_CENTRE_FROM_JOINT_END = CELL_SIZE / 4
 # Not a named fit, because it leaves room for glue.
 PIN_CLEARANCE_PER_SIDE = 0.15
-SLOT_EXTRA_DEPTH = 0.3  # How much deeper a slot is than its pin reaches, so that the joint faces close.
-SLOT_HEIGHT = PIN_HEIGHT + 2 * LAYER_HEIGHT  # Two layers stay free above a pin.
+PIN_SLOT_EXTRA_DEPTH = 0.3  # How much deeper a slot is than its pin reaches, so that the joint faces close.
+PIN_SLOT_HEIGHT = PIN_HEIGHT + 2 * LAYER_HEIGHT  # Two layers stay free above a pin.
 
 # The fit of a box in the frame and on another box. Insets are horizontal distances from the lines of an area: the cell
 # lines for the outer edge and walls of a box and for the frame, and the lines of a Footprint for a foot or a hollow. A
@@ -50,7 +50,7 @@ FRAME_CLEARANCE_PER_SIDE = 0.35
 # Added to both clearances above on a side of a foot in a groove. The outer edge normally positions and carries a box,
 # so the middle keeps more space. Where no rim or ridge is at the outer edge, the grooves do so, and this value then
 # affects how low the box sits in a stack and how far it can shift in the frame.
-GROOVE_MARGIN_PER_SIDE = 0.2
+GROOVE_EXTRA_CLEARANCE_PER_SIDE = 0.2
 # Of a ridge of the frame, and of a rim above the height units of its box. Both go into the grooves of a box.
 RIM_AND_RIDGE_HEIGHT = 12 * LAYER_HEIGHT
 # Added to the height of a rim. A positive value raises the box above. Only multiples of the 0.2 mm layer height keep
@@ -58,9 +58,10 @@ RIM_AND_RIDGE_HEIGHT = 12 * LAYER_HEIGHT
 SEAT_HEIGHT_CORRECTION = 0.0
 # The outer edge of a box is one 45 degree chamfer from the flat underside to the body.
 FOOT_BOTTOM_INSET = RIM_INNER_INSET + SEAT_CLEARANCE_PER_SIDE + RIM_AND_RIDGE_HEIGHT
-BODY_BOTTOM_Z = FOOT_BOTTOM_INSET - BOX_CLEARANCE_PER_SIDE  # Where the chamfer of the outer edge ends.
-RIDGE_BOTTOM_INSET = FOOT_BOTTOM_INSET - FRAME_CLEARANCE_PER_SIDE  # Where the 45 degree side would reach the plate.
-RIDGE_TOP_INSET = RIDGE_BOTTOM_INSET - RIM_AND_RIDGE_HEIGHT
+BOX_BODY_BOTTOM_Z = FOOT_BOTTOM_INSET - BOX_CLEARANCE_PER_SIDE  # Where the chamfer of the outer edge ends.
+# Where the 45 degree side would reach the plate.
+RIDGE_SLOPE_INSET_AT_PLATE = FOOT_BOTTOM_INSET - FRAME_CLEARANCE_PER_SIDE
+RIDGE_TOP_INSET = RIDGE_SLOPE_INSET_AT_PLATE - RIM_AND_RIDGE_HEIGHT
 # Of each side of a ridge, from the plate up to the 45 degree side. It leaves no thin edge at the plate, which would
 # print badly and lift.
 RIDGE_VERTICAL_FACE_HEIGHT = 2 * LAYER_HEIGHT

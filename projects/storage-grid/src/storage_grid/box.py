@@ -29,12 +29,12 @@ def flat_cavity(shape: BoxShape) -> list[Shape]:
 
 def ribbed_cavity(shape: BoxShape) -> list[Shape]:
     """One hollow in each foot, which leaves ribs over the grooves, and the cavity above the ribs."""
-    hollow_profile = [*floor_chamfer_profile(shape, FOOT_FLOOR_THICKNESS), (FLOOR_TOP_Z, shape.inner_inset)]
+    hollow_profile = [*floor_chamfer_profile(shape, FOOT_FLOOR_THICKNESS), (FLOOR_TOP_Z, shape.wall_inner_inset)]
     hollows = [
         Pos(hollow.centre_x, hollow.centre_y) * profile_stack(hollow.width, hollow.length, hollow_profile)
         for hollow in shape.hollows
     ]
-    above_ribs = wall_cavity(shape, [(FLOOR_TOP_Z, shape.inner_inset)])
+    above_ribs = wall_cavity(shape, [(FLOOR_TOP_Z, shape.wall_inner_inset)])
     return [above_ribs, *hollows]
 
 
@@ -43,14 +43,14 @@ def floor_chamfer_profile(shape: BoxShape, floor_z: float) -> Profile:
 
     It ends at the inner face of the wall, which on the groove sides of a hollow is the face of a rib.
     """
-    return [(floor_z, shape.inner_inset + FLOOR_CHAMFER), (floor_z + FLOOR_CHAMFER, shape.inner_inset)]
+    return [(floor_z, shape.wall_inner_inset + FLOOR_CHAMFER), (floor_z + FLOOR_CHAMFER, shape.wall_inner_inset)]
 
 
 def wall_cavity(shape: BoxShape, floor_profile: Profile) -> Shape:
     """The cavity from the floor profile up: straight inner faces and the chamfer at the rim."""
     # The chamfer keeps its 45 degrees past the rim.
     rim_profile = [
-        (shape.rim_chamfer_bottom_z, shape.inner_inset),
+        (shape.rim_chamfer_bottom_z, shape.wall_inner_inset),
         (shape.rim_z + CUT_OVERSHOOT, RIM_INNER_INSET - CUT_OVERSHOOT),
     ]
     return profile_stack(shape.cells_width, shape.cells_length, [*floor_profile, *rim_profile])

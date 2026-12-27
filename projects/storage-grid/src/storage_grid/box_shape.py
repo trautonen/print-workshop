@@ -15,7 +15,7 @@ from .parameters import (
     FOOT_BOTTOM_INSET,
     FOOT_FLOOR_THICKNESS,
     FOOT_SIDE_THICKNESS,
-    GROOVE_MARGIN_PER_SIDE,
+    GROOVE_EXTRA_CLEARANCE_PER_SIDE,
     HALF_CELL_SIZE,
     HEIGHT_UNIT,
     RIM_AND_RIDGE_HEIGHT,
@@ -75,7 +75,7 @@ class BoxShape:
 
         A direction has half pitch feet when requested, or when its cells are not a whole number.
         """
-        return self.footprints(GROOVE_MARGIN_PER_SIDE)
+        return self.footprints(GROOVE_EXTRA_CLEARANCE_PER_SIDE)
 
     @property
     def hollows(self) -> list[Footprint]:
@@ -83,26 +83,27 @@ class BoxShape:
         # On a groove side, the line of a hollow lies this far outside that of its foot, which keeps the side of the
         # hollow FOOT_SIDE_THICKNESS from the side of the foot.
         chamfer_top_z = FOOT_FLOOR_THICKNESS + FLOOR_CHAMFER
-        beyond_foot_line = self.inner_inset + chamfer_top_z - (FOOT_BOTTOM_INSET + FOOT_SIDE_THICKNESS)
-        return self.footprints(GROOVE_MARGIN_PER_SIDE - beyond_foot_line)
+        beyond_foot_line = self.wall_inner_inset + chamfer_top_z - (FOOT_BOTTOM_INSET + FOOT_SIDE_THICKNESS)
+        return self.footprints(GROOVE_EXTRA_CLEARANCE_PER_SIDE - beyond_foot_line)
 
-    def footprints(self, groove_margin_per_side: float) -> list[Footprint]:
+    def footprints(self, groove_extra_clearance_per_side: float) -> list[Footprint]:
         """The footprint of each foot of the box, or of the hollow in each foot.
 
-        `groove_margin_per_side` is the distance from the middle of a groove to each footprint line on that groove.
+        `groove_extra_clearance_per_side` is the distance from the middle of a groove to each footprint line on that
+        groove.
         """
         cells_x, cells_y, _ = self.config.size
         is_half_pitch_requested = self.config.half_pitch_grooves
         row_x = footprint_row(
             cells_x,
-            groove_margin_per_side,
+            groove_extra_clearance_per_side,
             is_half_pitch_requested=is_half_pitch_requested,
             extra=self.extra_width,
             is_last_widened=self.frame.is_right_column_widened,
         )
         row_y = footprint_row(
             cells_y,
-            groove_margin_per_side,
+            groove_extra_clearance_per_side,
             is_half_pitch_requested=is_half_pitch_requested,
             extra=self.extra_length,
             is_last_widened=self.frame.is_back_row_widened,
@@ -115,26 +116,31 @@ class BoxShape:
         return self.config.size[2] * HEIGHT_UNIT + RIM_AND_RIDGE_HEIGHT + SEAT_HEIGHT_CORRECTION
 
     @property
-    def inner_inset(self) -> float:
+    def wall_inner_inset(self) -> float:
         """From the cell line to the inner face of the wall."""
         return BOX_CLEARANCE_PER_SIDE + self.config.wall
 
     @property
     def rim_chamfer_bottom_z(self) -> float:
         """Where the 45 degree chamfer from the inner face to the top of the rim starts."""
-        return self.rim_z - (self.inner_inset - RIM_INNER_INSET)
+        return self.rim_z - (self.wall_inner_inset - RIM_INNER_INSET)
 
 
 def footprint_row(
-    cells: float, groove_margin_per_side: float, *, is_half_pitch_requested: bool, extra: float, is_last_widened: bool
+    cells: float,
+    groove_extra_clearance_per_side: float,
+    *,
+    is_half_pitch_requested: bool,
+    extra: float,
+    is_last_widened: bool,
 ) -> list[tuple[float, float]]:
     """For each foot in one direction, the centre of its two lines and the distance between them.
 
     The outlines of the foot or of its hollow are inset from these lines. The last foot, or else the first, is longer by
-    `extra`. A line on an outer edge of the box's area stays there. A line on a groove is `groove_margin_per_side` from
-    the middle of the groove, which lies on a cell line of the frame or, with half pitch grooves, also on a half cell
-    line. A positive margin puts the line inside the cell or half cell of its foot or hollow, and a negative margin puts
-    it beyond the middle of the groove.
+    `extra`. A line on an outer edge of the box's area stays there. A line on a groove is
+    `groove_extra_clearance_per_side` from the middle of the groove, which lies on a cell line of the frame or, with
+    half pitch grooves, also on a half cell line. A positive value of `groove_extra_clearance_per_side` puts the line
+    inside the cell or half cell of its foot or hollow, and a negative value puts it beyond the middle of the groove.
     """
     pitch = HALF_CELL_SIZE if is_half_pitch_requested or not cells.is_integer() else CELL_SIZE
     count = round(cells * CELL_SIZE / pitch)
@@ -144,8 +150,8 @@ def footprint_row(
         low = centre - size / 2
         high = centre + size / 2
         if index > 0:
-            low += groove_margin_per_side
+            low += groove_extra_clearance_per_side
         if index < count - 1:
-            high -= groove_margin_per_side
+            high -= groove_extra_clearance_per_side
         row.append(((low + high) / 2, high - low))
     return row

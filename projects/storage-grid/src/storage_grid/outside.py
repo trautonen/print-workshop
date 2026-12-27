@@ -11,7 +11,7 @@ from build123d.topology import Shape
 from .box_shape import BoxShape
 from .outline import profile_stack
 from .parameters import (
-    BODY_BOTTOM_Z,
+    BOX_BODY_BOTTOM_Z,
     BOX_CLEARANCE_PER_SIDE,
     CUT_OVERSHOOT,
     FLOOR_TOP_Z,
@@ -25,7 +25,7 @@ def box_outside(shape: BoxShape) -> Shape:
     # which build123d cannot merge.
     edge_profile = [
         (0.0, FOOT_BOTTOM_INSET),
-        (BODY_BOTTOM_Z, BOX_CLEARANCE_PER_SIDE),
+        (BOX_BODY_BOTTOM_Z, BOX_CLEARANCE_PER_SIDE),
         (shape.rim_z, BOX_CLEARANCE_PER_SIDE),
     ]
     below_floor_top = profile_stack(shape.cells_width, shape.cells_length, [(-CUT_OVERSHOOT, 0.0), (FLOOR_TOP_Z, 0.0)])
