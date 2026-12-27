@@ -152,6 +152,12 @@ RIB_HEIGHT = 0.35  # At the wall.
 RIB_TIP_HEIGHT = 0.25  # Lower than at the wall, because the rib's top slopes down to guide the label over it.
 RIB_ABOVE_POCKET_FLOOR = 0.45
 MAX_FRONT_RIB_WIDTH = 18.0  # Of each of the two front ribs, one on each side of the finger notch.
+# From the end of a rib to the nearest corner of the pocket or the finger notch. The inside seam is painted in the back
+# right corner, and the overhang of a rib can sag next to it.
+MIN_RIB_END_MARGIN = 0.5
+# The reach of a rib grows from nothing to RIB_REACH over this much of its width at each end, so that the overhang
+# starts gradually.
+RIB_TAPER_WIDTH = 1.0
 RIB_ROOT_DEPTH = 0.1  # Inside the wall, to join it.
 LABEL_LIP_THICKNESS = 0.32  # From the label's underside to the groove.
 LABEL_LIP_CHAMFER = 0.12  # At 45 degrees on the lip's lower edge, so it slides over the rib.

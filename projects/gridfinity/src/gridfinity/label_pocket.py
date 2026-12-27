@@ -15,11 +15,13 @@ from .parameters import (
     LABEL_THICKNESS,
     LABEL_WIDTH_CLEARANCE_PER_SIDE,
     MAX_FRONT_RIB_WIDTH,
+    MIN_RIB_END_MARGIN,
     NOTCH_WIDTH,
     RIB_ABOVE_POCKET_FLOOR,
     RIB_HEIGHT,
     RIB_REACH,
     RIB_ROOT_DEPTH,
+    RIB_TAPER_WIDTH,
     RIB_TIP_HEIGHT,
 )
 
@@ -46,26 +48,26 @@ def pocket_ribs(shape: BoxShape) -> list[Shape]:
     """The ribs that hold the label: one on the back wall of the pocket and two on its front wall.
 
     The label goes in with its back edge first, under the back rib, and its front is then pressed down on both sides of
-    the tab. The back rib has the full straight width of the label. Each front rib is centred between the finger notch
+    the tab. The back rib ends just before the corners of the pocket. Each front rib is centred between the finger notch
     and the end of the straight front wall.
     """
     front_wall_y = shape.label_front_y - LABEL_LENGTH_CLEARANCE_PER_SIDE
     back_wall_y = shape.label_back_y + LABEL_LENGTH_CLEARANCE_PER_SIDE
     straight_width = shape.label_width - 2 * LABEL_CORNER_RADIUS
-    front_width = min((straight_width - NOTCH_WIDTH) / 2, MAX_FRONT_RIB_WIDTH)
+    front_width = min((straight_width - NOTCH_WIDTH) / 2 - 2 * MIN_RIB_END_MARGIN, MAX_FRONT_RIB_WIDTH)
     front_centre_x = (straight_width + NOTCH_WIDTH) / 4
     front_rib = pocket_rib(shape, front_wall_y, front_width, inward=1)
     return [
         Pos(-front_centre_x, 0, 0) * front_rib,
         Pos(front_centre_x, 0, 0) * front_rib,
-        pocket_rib(shape, back_wall_y, straight_width, inward=-1),
+        pocket_rib(shape, back_wall_y, straight_width - 2 * MIN_RIB_END_MARGIN, inward=-1),
     ]
 
 
 def pocket_rib(shape: BoxShape, wall_y: float, width: float, *, inward: int) -> Shape:
     """A rib of this width, centred on X = 0, with a flat underside that the label's lip catches on and a sloped top.
 
-    `inward` is the sign of Y off the wall.
+    Its reach tapers to nothing at both ends. `inward` is the sign of Y off the wall.
     """
     root_y, tip_y = wall_y - inward * RIB_ROOT_DEPTH, wall_y + inward * RIB_REACH
     bottom_z = shape.label_bottom_z + RIB_ABOVE_POCKET_FLOOR
@@ -73,7 +75,13 @@ def pocket_rib(shape: BoxShape, wall_y: float, width: float, *, inward: int) -> 
     profile = Polygon(
         (root_y, bottom_z), (tip_y, bottom_z), (tip_y, bottom_z + RIB_TIP_HEIGHT), (wall_y, top_z), (root_y, top_z)
     )
-    return extrude(Plane.YZ * profile, width / 2, both=True)
+    end_x, tip_x = width / 2, width / 2 - RIB_TAPER_WIDTH
+    outline = Polygon(
+        (-end_x, root_y), (-end_x, wall_y), (-tip_x, tip_y), (tip_x, tip_y), (end_x, wall_y), (end_x, root_y)
+    )
+    # Upward whatever way the outline runs, which depends on `inward`.
+    tapered = Pos(0, 0, bottom_z) * extrude(outline, RIB_HEIGHT, dir=(0, 0, 1))
+    return tapered & extrude(Plane.YZ * profile, width / 2, both=True)
 
 
 def finger_notch(shape: BoxShape) -> Shape:
