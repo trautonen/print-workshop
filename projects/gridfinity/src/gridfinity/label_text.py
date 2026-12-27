@@ -19,13 +19,14 @@ from workshop.font import CAP_HEIGHT_RATIO, FONT_PATH
 
 from .box_shape import BoxShape, max_label_width
 from .parameters import (
+    INSERT_TEXT_DEPTH,
     INSERT_TEXT_FRONT_MARGIN,
     INSERT_TEXT_SIDE_MARGIN,
     MIN_TEXT_HEIGHT,
+    SHELF_TEXT_DEPTH,
     SHELF_TEXT_SIDE_MARGIN,
     SYMBOL_GAP_RATIO,
     SYMBOL_HEIGHT_RATIO,
-    TEXT_DEPTH,
     TEXT_MARGIN,
 )
 from .profile import as_sketch
@@ -43,6 +44,7 @@ class TextArea:
     back_y: float
     text_width: float
     """What is left between the side margins."""
+    text_depth: float
     front_margin: float | None = None
     """From the front to the letters. Without it, the text is centred."""
 
@@ -89,8 +91,8 @@ def label_text(shape: BoxShape, label: str) -> Shape:
     else:
         y = area.front_y + area.front_margin - bounds.min.Y
     # Upward whatever way an outline runs: a clockwise symbol face would otherwise extrude down.
-    text = extrude(line.outline, TEXT_DEPTH, dir=(0, 0, 1))
-    return Pos(-centre_x, y, shape.shelf_top_z - TEXT_DEPTH) * text
+    text = extrude(line.outline, area.text_depth, dir=(0, 0, 1))
+    return Pos(-centre_x, y, shape.shelf_top_z - area.text_depth) * text
 
 
 def shelf_text_area(shape: BoxShape) -> TextArea:
@@ -100,6 +102,7 @@ def shelf_text_area(shape: BoxShape) -> TextArea:
         front_y=shape.shelf_front_y,
         back_y=shape.ledge_y if shape.has_lip else shape.cavity_back_y,
         text_width=shape.width - 2 * shape.wall_thickness - 2 * SHELF_TEXT_SIDE_MARGIN,
+        text_depth=SHELF_TEXT_DEPTH,
     )
 
 
@@ -110,6 +113,7 @@ def insert_text_area(shape: BoxShape) -> TextArea:
         front_y=shape.label_front_y,
         back_y=shape.label_back_y,
         text_width=shape.label_width - 2 * INSERT_TEXT_SIDE_MARGIN,
+        text_depth=INSERT_TEXT_DEPTH,
         front_margin=INSERT_TEXT_FRONT_MARGIN,
     )
 

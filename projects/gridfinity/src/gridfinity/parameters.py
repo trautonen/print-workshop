@@ -163,7 +163,8 @@ TAB_KEEP_OUT = 0.01  # Keeps the groove and the chamfer from leaving a skin on t
 DEFAULT_TEXT_HEIGHT = 5.0
 # At 3 mm the font's vertical strokes are 0.6 mm wide and its horizontal strokes about 0.5 mm.
 MIN_TEXT_HEIGHT = 3.0
-TEXT_DEPTH = 0.6  # Three layers of 0.2 mm.
+SHELF_TEXT_DEPTH = 0.6  # Three layers of 0.2 mm.
+INSERT_TEXT_DEPTH = 0.32  # Three layers: the first of 0.16 mm and two of 0.08 mm.
 SHELF_TEXT_SIDE_MARGIN = 2.0  # From the box walls.
 # Two lines, between the text and the groove at an end of the label insert.
 MIN_BODY_WIDTH_BESIDE_GROOVE = 2 * LABEL_LINE_WIDTH
