@@ -11,7 +11,7 @@ from workshop.filament import Filament
 
 from .parameters import (
     CELL_SIZE,
-    DEFAULT_AREA_CLEARANCE,
+    DEFAULT_AREA_MARGIN,
     DEFAULT_NOZZLE_DIAMETER,
     DEFAULT_SHELF_DEPTH,
     DEFAULT_TEXT_HEIGHT,
@@ -52,7 +52,7 @@ class BaseplateConfig(BaseModel):
     area: tuple[PositiveFloat, PositiveFloat] | None = None
     grid: tuple[PositiveInt, PositiveInt] | None = None
     widened: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
-    clearance: NonNegativeFloat = DEFAULT_AREA_CLEARANCE
+    margin: NonNegativeFloat = DEFAULT_AREA_MARGIN
     magnets: Magnets = Magnets.NONE
     filament: Filament = Filament.PLA
 
@@ -70,7 +70,7 @@ class BaseplateConfig(BaseModel):
             return self
         # Each entry is an option of an area and why a grid does not use it.
         options = (
-            ("clearance", "grid already gives the size of the baseplate"),
+            ("margin", "grid already gives the size of the baseplate"),
             ("widened", "a grid has no leftover space"),
         )
         for option, reason in options:
@@ -84,10 +84,10 @@ class BaseplateConfig(BaseModel):
     def check_area(self) -> Self:
         if self.area is None:
             return self
-        smallest = CELL_SIZE + self.clearance
-        if min(self.area) - self.clearance < CELL_SIZE - LEFTOVER_TOLERANCE:
+        smallest = CELL_SIZE + self.margin
+        if min(self.area) - self.margin < CELL_SIZE - LEFTOVER_TOLERANCE:
             raise ValueError(
-                f"area has no room for one cell and the clearance. Make area at least {smallest:g} mm on each side"
+                f"area has no room for one cell and the margin. Make area at least {smallest:g} mm on each side"
             )
         return self
 

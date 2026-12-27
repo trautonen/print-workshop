@@ -25,7 +25,7 @@ One key applies to the whole config. Put it above `[baseplate]`, because TOML as
 | `area` | none | Width in X and length in Y, in mm, of the space for the baseplate, such as the inside of a drawer or a box. Exactly one of `area` and `grid` must be set |
 | `grid` | none | Columns in X and rows in Y, as whole numbers of 42 mm cells: `[3, 3]` makes a baseplate of 126 by 126 mm. Exactly one of `area` and `grid` must be set |
 | `widened` | `["right", "back"]` | Sides where the cells are widened by the leftover space: `"left"` or `"right"`, and `"front"` or `"back"`. Without a side in one direction, the leftover space there stays empty. A side that you set in a direction without leftover space is refused. The key is refused with `grid` |
-| `clearance` | `0.5` | Total amount in mm by which the baseplate is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
+| `margin` | `0.5` | Total amount in mm by which the baseplate is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
 | `magnets` | `"none"` | `"corners"` makes magnet holes in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box |
 | `filament` | `"pla"` | `"pla"` or `"petg"`. It is the filament of the boxes that set none of their own, and it is refused when there is no such box. PETG boxes and labels are made 0.8 % larger in X and Y, because PETG shrinks more than PLA. The baseplate tiles are not scaled. The 0.8 % is a published starting value that no print has measured yet |
 

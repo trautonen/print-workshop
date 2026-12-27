@@ -114,7 +114,7 @@ class Baseplate:
     def from_config(cls, config: BaseplateConfig) -> Self:
         if config.grid is None:
             assert config.area is not None
-            width, length = (size - config.clearance for size in config.area)
+            width, length = (size - config.margin for size in config.area)
             columns, leftover_width = cell_count_and_leftover(width)
             rows, leftover_length = cell_count_and_leftover(length)
         else:

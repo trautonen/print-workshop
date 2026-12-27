@@ -56,7 +56,7 @@ MAGNET_HOLE_DEPTH = MAGNET_HEIGHT + MAGNET_HOLE_EXTRA_DEPTH
 MAGNET_FROM_CELL_EDGE = 8.0  # To the magnet's centre, as Gridfinity Rebuilt places the hole from the side.
 
 # Baseplate. The connectors follow GridFlock's edge puzzle defaults.
-DEFAULT_AREA_CLEARANCE = 0.5  # How much smaller than its area the baseplate is, in total.
+DEFAULT_AREA_MARGIN = 0.5  # How much smaller than its area the baseplate is, in total.
 PRINTER_MARGIN_PER_SIDE = 2.0  # Also holds the connectors, which stick out on one side.
 # A size that differs from a whole number of cells by no more than this, above or below, counts as that whole number,
 # because the difference is floating-point noise.
