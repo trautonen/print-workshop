@@ -6,7 +6,7 @@ CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin
 CELL_SIZE = 50.0
 HALF_CELL_SIZE = CELL_SIZE / 2
 HEIGHT_UNIT = 20.0
-CELL_CORNER_RADIUS = 5.0  # At the lines of an area. An outline inset from them has this radius minus the inset.
+CELL_CORNER_RADIUS = 4.4  # At the lines of an area. An outline inset from them has this radius minus the inset.
 LAYER_HEIGHT = 0.2  # Of the print. Heights that have to fall between two layers are whole multiples of it.
 
 # Frame.
@@ -21,7 +21,8 @@ REACH_TOLERANCE = 1e-6
 # The guidance pins of a joint between two pieces of the frame, and the slots that they go into.
 PIN_WIDTH = 5.0  # Along the joint.
 PIN_HEIGHT = 3 * LAYER_HEIGHT
-PIN_LENGTH = 1.2  # Past the joint face.
+# Past the joint face. A longer pin needs a slot that nearly breaks through the side of the ridge.
+PIN_LENGTH = 0.9
 PIN_ROOT_DEPTH = 0.5  # How far a pin runs back into its own ridge, so that the two join into one body.
 PIN_TIP_CHAMFER = 0.4  # Of the two tip corners, in plan.
 PIN_FROM_JOINT_END = CELL_SIZE / 4  # To the middle of the pin.
@@ -51,14 +52,12 @@ FRAME_CLEARANCE_PER_SIDE = 0.35
 # affects how low the box sits in a stack and how far it can shift in the frame.
 GROOVE_MARGIN_PER_SIDE = 0.2
 # Of a ridge of the frame, and of a rim above the height units of its box. Both go into the grooves of a box.
-RIM_AND_RIDGE_HEIGHT = 3.0
+RIM_AND_RIDGE_HEIGHT = 12 * LAYER_HEIGHT
 # Added to the height of a rim. A positive value raises the box above. Only multiples of the 0.2 mm layer height keep
 # the layers in phase.
 SEAT_HEIGHT_CORRECTION = 0.0
-GROOVE_CEILING_Z = RIM_AND_RIDGE_HEIGHT + 2 * LAYER_HEIGHT  # Two layers stay free above a ridge or a rim.
 # The outer edge of a box is one 45 degree chamfer from the flat underside to the body.
 FOOT_BOTTOM_INSET = RIM_INNER_INSET + SEAT_CLEARANCE_PER_SIDE + RIM_AND_RIDGE_HEIGHT
-FOOT_TOP_INSET = FOOT_BOTTOM_INSET - GROOVE_CEILING_Z
 BODY_BOTTOM_Z = FOOT_BOTTOM_INSET - BOX_CLEARANCE_PER_SIDE  # Where the chamfer of the outer edge ends.
 RIDGE_BOTTOM_INSET = FOOT_BOTTOM_INSET - FRAME_CLEARANCE_PER_SIDE  # Where the 45 degree side would reach the plate.
 RIDGE_TOP_INSET = RIDGE_BOTTOM_INSET - RIM_AND_RIDGE_HEIGHT
@@ -72,13 +71,14 @@ MIN_BOX_CELLS = BOX_CELLS_STEP
 
 # Box floor and walls.
 FOOT_FLOOR_THICKNESS = 5 * LAYER_HEIGHT  # Below a hollow of a ribbed floor.
-GROOVE_FLOOR_THICKNESS = 4 * LAYER_HEIGHT  # From a groove ceiling to the floor top.
-FLOOR_TOP_Z = GROOVE_CEILING_Z + GROOVE_FLOOR_THICKNESS  # Of the flat floor and of the ribs.
+# Of the flat floor and of the ribs. It lies above the highest point of the grooves, which is where they cross, at about
+# 5.16 mm.
+FLOOR_TOP_Z = 30 * LAYER_HEIGHT
 DEFAULT_FLOOR = "flat"
-# The width and height of the 45 degree chamfer from a floor up to the wall. It is the depth of a hollow, so that the
-# chamfer of a hollow ends at the rib tops. On the flat floor the change to the wall is then gradual, which is intended
-# to avoid a visible line on the outside where the walls start.
-FLOOR_CHAMFER = FLOOR_TOP_Z - FOOT_FLOOR_THICKNESS
+# The width and height of the 45 degree chamfer from a floor up to the walls and, in the hollows of a ribbed floor, also
+# to the ribs. On the flat floor it makes the change to the wall gradual, which is intended to avoid a visible line on
+# the outside where the walls start.
+FLOOR_CHAMFER = 13 * LAYER_HEIGHT
 # The horizontal distance from the outside of a foot to its hollow along the straight sides of the grooves, which is
 # three lines of a 0.4 mm nozzle. The outer sides are thicker. The corners where grooves cross are thinner: 0.91 mm with
 # 1.2 mm walls and 1.08 mm with 0.8 mm walls.

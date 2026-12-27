@@ -11,8 +11,9 @@ from .config import BoxConfig
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
     CELL_SIZE,
-    FLOOR_TOP_Z,
+    FLOOR_CHAMFER,
     FOOT_BOTTOM_INSET,
+    FOOT_FLOOR_THICKNESS,
     FOOT_SIDE_THICKNESS,
     GROOVE_MARGIN_PER_SIDE,
     HALF_CELL_SIZE,
@@ -81,7 +82,8 @@ class BoxShape:
         """The hollow in each foot of a ribbed floor."""
         # On a groove side, the line of a hollow lies this far outside that of its foot, which keeps the side of the
         # hollow FOOT_SIDE_THICKNESS from the side of the foot.
-        beyond_foot_line = self.inner_inset + FLOOR_TOP_Z - (FOOT_BOTTOM_INSET + FOOT_SIDE_THICKNESS)
+        chamfer_top_z = FOOT_FLOOR_THICKNESS + FLOOR_CHAMFER
+        beyond_foot_line = self.inner_inset + chamfer_top_z - (FOOT_BOTTOM_INSET + FOOT_SIDE_THICKNESS)
         return self.footprints(GROOVE_MARGIN_PER_SIDE - beyond_foot_line)
 
     def footprints(self, groove_margin_per_side: float) -> list[Footprint]:

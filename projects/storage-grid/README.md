@@ -29,7 +29,7 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 |---|---|---|
 | `size` | required | Cells in X, cells in Y, and height in units of 20 mm. X and Y go in steps of 0.5 cells, and the height in whole units. The box must fit the frame in one of its two orientations, but a widened box must fit as it stands |
 | `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner. Needs leftover space in that direction and a side in `frame.widened` for it: `"left"` or `"right"` for x, `"front"` or `"back"` for y. `"both"` needs the two conditions in x and in y. A frame with `grid` has no leftover space |
-| `floor` | `"flat"` | `"flat"` or `"ribbed"`. A ribbed floor has a hollow in each foot, with ribs between the hollows. Both floors have the same 45 degree chamfer. On a flat floor it rises to the walls. In each hollow of a ribbed floor it rises to the walls at the outer sides and to the rib tops at the grooves |
+| `floor` | `"flat"` | `"flat"` or `"ribbed"`. A ribbed floor has a hollow in each foot, with ribs between the hollows. The flat floor and the rib tops are 6 mm above the underside. Both floors have the same 45 degree chamfer, which is 2.6 mm high. On a flat floor it rises to the walls. In each hollow of a ribbed floor it rises to the walls and ribs, which then stand straight up to the rib tops |
 | `wall` | `1.2` | Thickness of the walls in mm: `1.2` or `0.8` |
 | `half_pitch_grooves` | `false` | `true` adds grooves at half cell pitch to the feet in a direction with a whole number of cells. The key is refused when neither direction has a whole number of cells. See [Stacking](#stacking) for when a box needs it |
 | `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the box. Without it, the box has no ears. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
@@ -52,7 +52,6 @@ Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check
 - The 0.4 mm wide rim on the top layer has no gaps.
 - The chamfers at the rim and round the foot step evenly from layer to layer.
 - The walls of 0.8 or 1.2 mm have no gaps.
-- The ceilings of the grooves, 3.4 mm above the underside, are printed in full.
 
 ## Assembly
 
@@ -79,9 +78,11 @@ The config does not say where a box stands, so the boxes overlap each other and 
 
 ## Stacking
 
+The sides of the feet rise at 45 degrees until those of neighbouring feet meet, so each groove under a box is a V.
+
 A box normally rests with its outer edge on the chamfer inside the rim below. The grooves between its feet have more space and then do not touch.
 
-A box of one unit adds 20 mm, and the rim of the top box is 3.0 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and rests one 0.2 mm layer lower, so that stack ends lower. Floor designs and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
+A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and rests one 0.2 mm layer lower, so that stack ends lower. Floor designs and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
 
 Whether a box needs `half_pitch_grooves` depends on each of its directions:
 
@@ -89,7 +90,7 @@ Whether a box needs `half_pitch_grooves` depends on each of its directions:
 - A direction with a half cell and more than 0.5 cells, such as 1.5 or 2.5, has them without the key.
 - A direction with a whole number of cells needs the key when the box stands half a cell off in the frame, or when a rim of a box below lies on one of its half cell lines, such as a 3x1 box on two 1.5x1 boxes.
 
-A box rests on a ridge, 3 mm above the surface, when it stands half a cell off in the frame in a direction with a whole number of cells and has no grooves at half cell pitch in that direction.
+A box rests on a ridge, 2.4 mm above the surface, when it stands half a cell off in the frame in a direction with a whole number of cells and has no grooves at half cell pitch in that direction.
 
 Examples of empty boxes that do not stay seated, as measured on the meshes:
 
@@ -100,7 +101,7 @@ Examples of empty boxes that do not stay seated, as measured on the meshes:
 
 A 2x1 box in the middle row of a 2x3 box, with rims under two opposite sides only, or at its end, with rims under three sides, stays level but can slide.
 
-When a small box under a corner of a 2x3 box shifts towards the middle of the large box by more than about 0.1 mm, it can lift the large box by one 0.2 mm layer, and by more when it shifts further. This is the worst case for rigid boxes that do not move, and the first print has to show the real behaviour.
+When a small box under a corner of a 2x3 box shifts towards the middle of the large box by more than about 0.1 mm, it can lift the large box by one 0.2 mm layer, and by more when it shifts further. This is the worst case for rigid boxes that do not move. No print has confirmed how this case behaves.
 
 A widened box rests as usual on a box widened in the same way. For a normal 1x1 box on a widened 1x1 box, compare the leftover space that the lower box covers in X and in Y, where a direction that is not widened counts as 0. The normal box sits lower than usual by about half of the smaller value, so it keeps the usual height on a box widened in one direction. When the two values differ, the normal box can slide in the direction of the larger one, by about half of the difference to either side. When the smaller value is above about 2.4 mm with 1.2 mm walls on the lower box, or about 1.6 mm with 0.8 mm walls, the normal box drops in and does not stay seated.
 
@@ -129,9 +130,9 @@ The exported meshes of the 2x3 boxes of 1 unit have these volumes:
 
 | Floor and wall | Volume |
 |---|---|
-| Flat, 1.2 mm | 68.0 cm³ |
-| Ribbed, 1.2 mm | 27.2 cm³ |
-| Ribbed, 0.8 mm | 23.2 cm³ |
+| Flat, 1.2 mm | 94.8 cm³ |
+| Ribbed, 1.2 mm | 28.3 cm³ |
+| Ribbed, 0.8 mm | 24.4 cm³ |
 
 The flat box uses less filament than its volume suggests, because its thick floor is printed with infill.
 
@@ -139,19 +140,22 @@ The inner height of a box of 1 unit depends on its floor. Each further unit adds
 
 | Floor | To the rim | Under a stacked box |
 |---|---|---|
-| Flat | 18.8 mm | 15.8 mm |
-| Ribbed, between the ribs | 22.0 mm | 19.0 mm |
+| Flat | 16.4 mm | 14.0 mm |
+| Ribbed, between the ribs | 21.4 mm | 19.0 mm |
 
 ## Not proven
 
+A print of boxes with earlier dimensions showed two things:
+
+- The corners of the boxes lift from the plate.
+- The boxes stack, but three boxes of 1 unit sat slightly below one box of 3 units.
+
 No print has confirmed the following:
 
-- Whether the corners of the boxes lift from the plate.
 - Whether a line shows on the outside where the walls start.
-- The fit of a box in the frame and on another box.
+- The fit of a box in the frame.
 - The fit of the guidance pins in their slots, and the bridge over each slot.
-- The seat of a box on the rim chamfer of the box below.
-- Possible sag of the groove ceilings. Where grooves cross, a ceiling has room for a 5.2 mm circle. Where a groove meets the outside, the edge of its ceiling is 10.4 mm long.
+- How the grooves print where their two sides meet.
 - How well the brim ears hold these parts and how cleanly they come off.
 
 ## Credits

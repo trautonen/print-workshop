@@ -14,9 +14,8 @@ from .parameters import (
     BODY_BOTTOM_Z,
     BOX_CLEARANCE_PER_SIDE,
     CUT_OVERSHOOT,
+    FLOOR_TOP_Z,
     FOOT_BOTTOM_INSET,
-    FOOT_TOP_INSET,
-    GROOVE_CEILING_Z,
 )
 
 
@@ -29,13 +28,13 @@ def box_outside(shape: BoxShape) -> Shape:
         (BODY_BOTTOM_Z, BOX_CLEARANCE_PER_SIDE),
         (shape.rim_z, BOX_CLEARANCE_PER_SIDE),
     ]
-    below_ceiling = profile_stack(
-        shape.cells_width, shape.cells_length, [(-CUT_OVERSHOOT, 0.0), (GROOVE_CEILING_Z, 0.0)]
-    )
-    # The sides of a foot keep their 45 degrees past the groove ceiling.
-    foot_profile = [(0.0, FOOT_BOTTOM_INSET), (GROOVE_CEILING_Z + CUT_OVERSHOOT, FOOT_TOP_INSET - CUT_OVERSHOOT)]
+    below_floor_top = profile_stack(shape.cells_width, shape.cells_length, [(-CUT_OVERSHOOT, 0.0), (FLOOR_TOP_Z, 0.0)])
+    # Neighbouring feet meet below the floor top, which closes each groove as a V. The feet run past the floor top,
+    # where their block ends, so that the cut leaves no skin there.
+    foot_top_z = FLOOR_TOP_Z + CUT_OVERSHOOT
+    foot_profile = [(0.0, FOOT_BOTTOM_INSET), (foot_top_z, FOOT_BOTTOM_INSET - foot_top_z)]
     feet = [
         Pos(foot.centre_x, foot.centre_y) * profile_stack(foot.width, foot.length, foot_profile) for foot in shape.feet
     ]
-    grooves = below_ceiling - feet
+    grooves = below_floor_top - feet
     return profile_stack(shape.cells_width, shape.cells_length, edge_profile) - grooves
