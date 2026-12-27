@@ -119,16 +119,20 @@ SHELF_DEPTH_STEPS_PER_MM = 10
 MIN_SHELF_DEPTH_FOR_TEXT = 7.5
 
 # Label insert. It goes into a pocket that ends at the lip's ledge. Ribs on the pocket's front and back walls click
-# into a groove round the label. The label prints face down, so the lip under its groove is printed last: it is two
-# 0.2 mm layers thick. The ribs stand three layers above the floor, which leaves one layer (0.2 mm) of space between
-# the lip and a rib. The label fills the finger notch in the shelf's front and is lifted out by that tab.
+# into a groove round the label. The label prints face down at 0.08 mm layers with a first layer of 0.16 mm, so the
+# groove and the lip under it start on a layer. The box prints at 0.2 mm layers, which puts the underside of a rib at
+# 0.4 mm above the pocket floor and leaves the lip 0.08 mm of space. The label can then tilt in with its back edge first
+# but hardly moves up and down. The label fills the finger notch in the shelf's front and is lifted out by that tab.
 LABEL_THICKNESS = 1.2  # From Cullenect Labels.
 LABEL_CORNER_RADIUS = 1.0
 # The width of a box 2 cells wide. Wider boxes take a label of the same width, because a wider label is harder to get
 # in.
 BOX_WIDTH_FOR_WIDEST_LABEL = 2 * CELL_SIZE - 2 * BOX_CLEARANCE_PER_SIDE
 # Not a named fit, because the snap-in label needs its own clearance. Its test print is examples/test_label_insert.toml.
-LABEL_CLEARANCE_PER_SIDE = 0.12
+LABEL_CLEARANCE_PER_SIDE = 0.12  # At the left and right ends.
+# Smaller than at the ends, because the label is pushed against the back wall when it goes in, and all of the clearance
+# is then at the front rib.
+LABEL_CLEARANCE_FRONT_AND_BACK = 0.08  # At the front and again at the back.
 LABEL_FRONT_WALL_THICKNESS = 1.2  # Of the shelf, in front of the pocket.
 LABEL_SIDE_WALL_THICKNESS = 1.5
 # Does not follow nozzle_diameter, so that a label insert has the same size for both nozzles. Lines of 0.4 mm are also
@@ -140,19 +144,18 @@ TAB_WIDTH = 19 * LABEL_LINE_WIDTH
 TAB_CLEARANCE_PER_SIDE = 0.18
 NOTCH_WIDTH = TAB_WIDTH + 2 * TAB_CLEARANCE_PER_SIDE
 NOTCH_BEHIND_RIB = 0.05  # How far the notch cuts past the front rib's tip.
-RIB_REACH = 0.3  # From the pocket wall, 0.18 mm past the label's edge.
-RIB_HEIGHT = 0.4  # From Cullenect Labels. At the wall.
-RIB_ABOVE_FLOOR = 0.6
-MAX_RIB_WIDTH_BESIDE_NOTCH = 18.0  # Of the front rib, on each side of the finger notch.
-# The rib's top slopes down this much from the wall to its tip, at 45 degrees, to guide the label over it. At 0.2 mm
-# layers the rib's upper layer then stays outside the label's edge, so it does not touch the ceiling of the groove, and
-# the lower layer keeps the full reach.
-RIB_LEAD_IN = RIB_REACH
+RIB_REACH = 0.3  # From the pocket wall, 0.22 mm past the label's edge.
+RIB_HEIGHT = 0.35  # At the wall.
+RIB_ABOVE_FLOOR = 0.45
+MAX_FRONT_RIB_WIDTH = 18.0  # Of each of the two front ribs, one on each side of the finger notch.
+# The rib's top slopes down this much from the wall to its tip, to guide the label over it. The 0.25 mm that is left at
+# the tip catches the lip.
+RIB_LEAD_IN = 0.1
 RIB_ROOT_DEPTH = 0.1  # Inside the wall, to join it.
-GROOVE_DEPTH = 0.3  # The seated rib's tip stands 0.12 mm clear of the groove bottom.
-GROOVE_BOTTOM_Z = 0.4  # Above the label's underside.
-GROOVE_TOP_Z = 1.0
-LIP_CHAMFER = 0.3  # At 45 degrees on the lip's lower edge, so it slides over the rib.
+GROOVE_DEPTH = 0.3  # The seated rib's tip stands 0.08 mm clear of the groove bottom.
+GROOVE_BOTTOM_Z = 0.32  # Above the label's underside.
+GROOVE_TOP_Z = 0.88
+LIP_CHAMFER = 0.12  # At 45 degrees on the lip's lower edge, so it slides over the rib. It leaves an edge of 0.2 mm.
 TAB_KEEP_OUT = 0.01  # Keeps the groove and the chamfer from leaving a skin on the tab.
 
 # Label text.

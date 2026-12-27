@@ -10,10 +10,11 @@ from build123d.topology import Shape
 from .box_shape import BoxShape
 from .parameters import (
     CUT_OVERSHOOT,
+    LABEL_CLEARANCE_FRONT_AND_BACK,
     LABEL_CLEARANCE_PER_SIDE,
     LABEL_CORNER_RADIUS,
     LABEL_THICKNESS,
-    MAX_RIB_WIDTH_BESIDE_NOTCH,
+    MAX_FRONT_RIB_WIDTH,
     NOTCH_BEHIND_RIB,
     NOTCH_WIDTH,
     RIB_ABOVE_FLOOR,
@@ -26,33 +27,36 @@ from .parameters import (
 
 def label_pocket(shape: BoxShape) -> Shape:
     """The space from the underside of the label up to the ledge, larger than the label by the clearance."""
-    outline = label_outline(shape, LABEL_CLEARANCE_PER_SIDE)
+    outline = label_outline(shape, LABEL_CLEARANCE_PER_SIDE, LABEL_CLEARANCE_FRONT_AND_BACK)
     return Pos(0, 0, shape.label_bottom_z) * extrude(outline, shape.ledge_z - shape.label_bottom_z)
 
 
-def label_outline(shape: BoxShape, clearance_per_side: float = 0.0) -> Sketch:
-    """The outline where the label sits in the box, grown by `clearance_per_side` for its pocket."""
+def label_outline(shape: BoxShape, end_clearance: float = 0.0, front_and_back_clearance: float = 0.0) -> Sketch:
+    """The outline where the label sits in the box, grown by the clearances for its pocket."""
     outline = RectangleRounded(
-        shape.label_width + 2 * clearance_per_side,
-        shape.label_length + 2 * clearance_per_side,
-        LABEL_CORNER_RADIUS + clearance_per_side,
+        shape.label_width + 2 * end_clearance,
+        shape.label_length + 2 * front_and_back_clearance,
+        LABEL_CORNER_RADIUS + front_and_back_clearance,
     )
     return Pos(0, (shape.label_front_y + shape.label_back_y) / 2) * outline
 
 
 def pocket_ribs(shape: BoxShape) -> list[Shape]:
-    """The two ribs that hold the label, one on the front wall of the pocket and one on the back wall.
+    """The ribs that hold the label: one on the back wall of the pocket and two on its front wall.
 
     The label goes in with its back edge first, under the back rib, and its front is then pressed down on both sides of
-    the tab. The back rib has the full straight width of the label. The front rib reaches at most
-    MAX_RIB_WIDTH_BESIDE_NOTCH to each side of the finger notch, which cuts out its middle.
+    the tab. The back rib has the full straight width of the label. Each front rib is centred between the finger notch
+    and the end of the straight front wall.
     """
-    front_wall_y = shape.label_front_y - LABEL_CLEARANCE_PER_SIDE
-    back_wall_y = shape.label_back_y + LABEL_CLEARANCE_PER_SIDE
+    front_wall_y = shape.label_front_y - LABEL_CLEARANCE_FRONT_AND_BACK
+    back_wall_y = shape.label_back_y + LABEL_CLEARANCE_FRONT_AND_BACK
     straight_width = shape.label_width - 2 * LABEL_CORNER_RADIUS
-    front_width = min(straight_width, NOTCH_WIDTH + 2 * MAX_RIB_WIDTH_BESIDE_NOTCH)
+    front_width = min((straight_width - NOTCH_WIDTH) / 2, MAX_FRONT_RIB_WIDTH)
+    front_centre_x = (straight_width + NOTCH_WIDTH) / 4
+    front_rib = pocket_rib(shape, front_wall_y, front_width, inward=1)
     return [
-        pocket_rib(shape, front_wall_y, front_width, inward=1),
+        Pos(-front_centre_x, 0, 0) * front_rib,
+        Pos(front_centre_x, 0, 0) * front_rib,
         pocket_rib(shape, back_wall_y, straight_width, inward=-1),
     ]
 
@@ -72,10 +76,10 @@ def pocket_rib(shape: BoxShape, wall_y: float, width: float, *, inward: int) -> 
 
 
 def finger_notch(shape: BoxShape) -> Shape:
-    """The notch that cuts through the shelf's front and the front rib."""
+    """The notch that cuts through the shelf's front between the front ribs."""
     # No further forward than the opening, so that the notch cuts neither the front wall nor the lip.
     front_y = max(shape.shelf_front_y - CUT_OVERSHOOT, shape.opening_front_y)
-    back_y = shape.label_front_y - LABEL_CLEARANCE_PER_SIDE + RIB_REACH + NOTCH_BEHIND_RIB
+    back_y = shape.label_front_y - LABEL_CLEARANCE_FRONT_AND_BACK + RIB_REACH + NOTCH_BEHIND_RIB
     height = LABEL_THICKNESS + CUT_OVERSHOOT
     notch = Box(NOTCH_WIDTH, back_y - front_y, height, align=(Align.CENTER, Align.MIN, Align.MIN))
     return Pos(0, front_y, shape.label_bottom_z) * notch

@@ -19,6 +19,7 @@ from .parameters import (
     FLOOR_TOP_Z,
     HEIGHT_UNIT,
     INSERT_SHELF_BELOW_LEDGE,
+    LABEL_CLEARANCE_FRONT_AND_BACK,
     LABEL_CLEARANCE_PER_SIDE,
     LABEL_FRONT_WALL_THICKNESS,
     LABEL_LINE_WIDTH,
@@ -173,11 +174,11 @@ class BoxShape:
     @property
     def label_length(self) -> float:
         room = self.ledge_y - self.shelf_front_y - LABEL_FRONT_WALL_THICKNESS
-        return whole_lines(room - 2 * LABEL_CLEARANCE_PER_SIDE)
+        return whole_lines(room - 2 * LABEL_CLEARANCE_FRONT_AND_BACK)
 
     @property
     def label_back_y(self) -> float:
-        return self.ledge_y - LABEL_CLEARANCE_PER_SIDE
+        return self.ledge_y - LABEL_CLEARANCE_FRONT_AND_BACK
 
     @property
     def label_front_y(self) -> float:
