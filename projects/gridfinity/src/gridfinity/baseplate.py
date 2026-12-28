@@ -15,7 +15,7 @@ from workshop.error import WorkshopError
 from workshop.printer import Printer
 
 from .cell import Baseplate, Cell, Grid
-from .config import Magnets
+from .config import Floor, Magnets
 from .parameters import (
     BASE_HEIGHT,
     CELL_SIZE,
@@ -84,7 +84,7 @@ def check_baseplate(baseplate: Baseplate) -> None:
 
     A shallow baseplate has neither dovetail slots nor a floor, so it always passes.
     """
-    if baseplate.is_shallow:
+    if baseplate.floor == Floor.OPEN:
         return
     if DOVETAIL_HEIGHT <= 0:
         raise WorkshopError(
@@ -153,7 +153,7 @@ def build_tile(baseplate: Baseplate, tile: Tile) -> Shape:
     base_height = baseplate.base_height
     body = tile_slab(tile, base_height + SOCKET_DEPTH)
     cells = [tile.grid.cell(column, row) for column in tile.columns for row in tile.rows]
-    if baseplate.is_shallow:
+    if baseplate.floor == Floor.OPEN:
         frame = body - [cell_socket(cell, base_height, is_open_below=True) for cell in cells]
         pin = extrude(pin_outline(PIN_ROOT_DEPTH), PIN_HEIGHT)
         slot_outline = pin_outline(CUT_OVERSHOOT, PIN_CLEARANCE_PER_SIDE, PIN_SLOT_EXTRA_DEPTH)

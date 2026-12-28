@@ -57,6 +57,7 @@ MAGNET_FROM_CELL_EDGE = 8.0  # To the magnet's centre, as Gridfinity Rebuilt pla
 
 # Baseplate. The dovetail connectors follow GridFlock's edge puzzle defaults.
 DEFAULT_AREA_MARGIN = 0.5  # How much smaller than its area the baseplate is, in total.
+DEFAULT_BASEPLATE_FLOOR = "solid"
 PRINTER_MARGIN_PER_SIDE = 2.0  # Also holds the connectors, which stick out on one side.
 # A size that differs from a whole number of cells by no more than this, above or below, counts as that whole number,
 # because the difference is floating-point noise.

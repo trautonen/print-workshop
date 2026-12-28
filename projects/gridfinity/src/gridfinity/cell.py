@@ -9,7 +9,7 @@ from typing import Self
 
 from workshop.error import WorkshopError
 
-from .config import BaseplateConfig, GridfinityConfig, Magnets, WidenedCells
+from .config import BaseplateConfig, Floor, GridfinityConfig, Magnets, WidenedCells
 from .parameters import (
     BASE_HEIGHT,
     CELL_SIZE,
@@ -109,7 +109,7 @@ class Baseplate:
     is_right_column_widened: bool
     is_back_row_widened: bool
     magnets: Magnets
-    is_shallow: bool
+    floor: Floor
 
     @classmethod
     def from_config(cls, config: BaseplateConfig) -> Self:
@@ -134,13 +134,13 @@ class Baseplate:
             is_right_column_widened=is_right,
             is_back_row_widened=is_back,
             magnets=config.magnets,
-            is_shallow=config.shallow,
+            floor=config.floor,
         )
 
     @property
     def base_height(self) -> float:
         """The height of the socket floor and of the magnet pads. It is 0 for a shallow baseplate, which has neither."""
-        if self.is_shallow:
+        if self.floor == Floor.OPEN:
             return 0.0
         return BASE_HEIGHT if self.magnets == Magnets.NONE else MAGNET_FLOOR_THICKNESS + MAGNET_HOLE_DEPTH
 

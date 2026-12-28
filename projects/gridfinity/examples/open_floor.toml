@@ -1,7 +1,7 @@
 # A shallow baseplate, which is a frame without a floor, and one box that stands in it.
 [baseplate]
 grid = [2, 2]
-shallow = true
+floor = "open"
 
 [[box]]
 name = "1x2x4 pozidriv M6x12"

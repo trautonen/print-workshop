@@ -13,6 +13,7 @@ from workshop.model import BrimEars
 from .parameters import (
     CELL_SIZE,
     DEFAULT_AREA_MARGIN,
+    DEFAULT_BASEPLATE_FLOOR,
     DEFAULT_NOZZLE_DIAMETER,
     DEFAULT_SHELF_DEPTH,
     DEFAULT_TEXT_HEIGHT,
@@ -36,6 +37,17 @@ class Magnets(StrEnum):
     NONE = "none"
     CORNERS = "corners"
     ALL = "all"
+
+
+class Floor(StrEnum):
+    """Which floor the baseplate has.
+
+    A solid floor is the normal baseplate. It has an opening in the middle of every cell, which saves filament.
+    An open floor makes a shallow baseplate, which is a frame of the ridges only, without a floor.
+    """
+
+    SOLID = "solid"
+    OPEN = "open"
 
 
 class NozzleDiameter(float, ReprEnum):
@@ -78,8 +90,7 @@ class BaseplateConfig(BrimEarConfig):
     widened: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
     margin: NonNegativeFloat = DEFAULT_AREA_MARGIN
     magnets: Magnets = Magnets.NONE
-    shallow: bool = False
-    """Whether the baseplate is a frame of the ridges only, without a floor."""
+    floor: Floor = Floor(DEFAULT_BASEPLATE_FLOOR)
     filament: Filament = Filament.PLA
 
     @model_validator(mode="after")
@@ -118,11 +129,10 @@ class BaseplateConfig(BrimEarConfig):
         return self
 
     @model_validator(mode="after")
-    def check_shallow_magnets(self) -> Self:
-        if self.shallow and self.magnets != Magnets.NONE:
+    def check_magnets_floor(self) -> Self:
+        if self.floor != Floor.SOLID and self.magnets != Magnets.NONE:
             raise ValueError(
-                f'magnets = "{self.magnets}" needs a floor, which a shallow baseplate does not have. '
-                "Remove magnets or shallow"
+                f'magnets = "{self.magnets}" needs a solid floor. Remove magnets or set floor = "{Floor.SOLID}"'
             )
         return self
 
