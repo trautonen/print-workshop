@@ -19,9 +19,9 @@ BOX_CLEARANCE_PER_SIDE = 0.25  # Between a box and the edge of its cells. Fixed 
 BOX_CORNER_RADIUS = 3.75
 STANDARD_FOOT_HEIGHT = 4.75
 # A straight on top of every foot. gridfinity_extended_openscad and cq-gridfinity start the underside of a box at
-# 5.0 mm, Gridfinity Rebuilt at 4.75 mm. A box stands with its feet on the socket floor, so the gap between its
-# underside and the ridges is 0.6 mm: this 0.25 mm straight, the 0.1 mm by which the standard foot is higher than the
-# standard socket, and the 0.25 mm of RIDGE_CUT_DEPTH.
+# 5.0 mm, Gridfinity Rebuilt at 4.75 mm. A box stands with its feet on the socket floor or, in a shallow baseplate, on
+# the surface below. In both, the gap between its underside and the ridges is 0.6 mm: this 0.25 mm straight, the 0.1 mm
+# by which the standard foot is higher than the standard socket, and the 0.25 mm of RIDGE_CUT_DEPTH.
 FOOT_STRAIGHT_HEIGHT = 0.25
 FOOT_PROFILE: Profile = [
     (0.0, 2.95),
@@ -30,9 +30,9 @@ FOOT_PROFILE: Profile = [
     (STANDARD_FOOT_HEIGHT, 0.0),
     (STANDARD_FOOT_HEIGHT + FOOT_STRAIGHT_HEIGHT, 0.0),
 ]
-# From the socket floor up, as in the baseplate profile drawing of github.com/Stu142/Gridfinity-Documentation. At
-# nominal size the feet of a box stand on the floor, and the chamfers of foot and socket stay 0.35 mm apart, measured
-# vertically.
+# As in the baseplate profile drawing of github.com/Stu142/Gridfinity-Documentation. The heights start at the socket
+# floor or, in a shallow baseplate, at the surface below. At nominal size the feet of a box stand on that floor or
+# surface, and the chamfers of foot and socket stay 0.35 mm apart, measured vertically.
 SOCKET_PROFILE: Profile = [(0.0, 2.85), (0.7, 2.15), (2.5, 2.15), (4.65, 0.0)]
 SOCKET_CORNER_RADIUS = 4.0
 # Z is above the rim. The first point is the ledge, the lip's lower edge.
@@ -55,7 +55,7 @@ MAGNET_HOLE_DIAMETER = MAGNET_DIAMETER + 2 * MAGNET_CLEARANCE_PER_SIDE
 MAGNET_HOLE_DEPTH = MAGNET_HEIGHT + MAGNET_HOLE_EXTRA_DEPTH
 MAGNET_FROM_CELL_EDGE = 8.0  # To the magnet's centre, as Gridfinity Rebuilt places the hole from the side.
 
-# Baseplate. The connectors follow GridFlock's edge puzzle defaults.
+# Baseplate. The dovetail connectors follow GridFlock's edge puzzle defaults.
 DEFAULT_AREA_MARGIN = 0.5  # How much smaller than its area the baseplate is, in total.
 PRINTER_MARGIN_PER_SIDE = 2.0  # Also holds the connectors, which stick out on one side.
 # A size that differs from a whole number of cells by no more than this, above or below, counts as that whole number,
@@ -67,25 +67,40 @@ MAGNET_FLOOR_THICKNESS = 1.0
 # takes one extrusion line. Deeper than the 0.10 mm of cq-gridfinity. FOOT_STRAIGHT_HEIGHT explains the gap above the
 # ridges.
 RIDGE_CUT_DEPTH = 0.25
-SOCKET_DEPTH = SOCKET_PROFILE[-1][0] - RIDGE_CUT_DEPTH  # From the socket floor to the top of a tile.
+# To the top of a tile, from the socket floor or, in a shallow baseplate, from the surface below. So it is also the full
+# height of the shallow frame.
+SOCKET_DEPTH = SOCKET_PROFILE[-1][0] - RIDGE_CUT_DEPTH
 # The socket floor starts 2.85 mm from the cell edge, so this leaves a 3.15 mm wide ring of floor. A foot rests on
 # 2.8 mm of it.
 OPENING_FROM_CELL_EDGE = 6.0
 MAGNET_PAD_SIZE = 13.0  # Solid square in each corner of a cell.
-CONNECTOR_NECK_DEPTH = 1.2  # Depth is across the seam, width along it.
-CONNECTOR_NECK_WIDTH = 3.0
-CONNECTOR_HEAD_DEPTH = 2.5
-CONNECTOR_HEAD_WIDTH = 10.0
-CONNECTOR_ROOT_DEPTH = 0.5  # From the grid line into the connector's own tile, to join it.
+DOVETAIL_NECK_DEPTH = 1.2  # Depth is across the seam, width along it.
+DOVETAIL_NECK_WIDTH = 3.0
+DOVETAIL_HEAD_DEPTH = 2.5
+DOVETAIL_HEAD_WIDTH = 10.0
+DOVETAIL_ROOT_DEPTH = 0.5  # From the grid line into the dovetail's own tile, to join it.
 MIN_FLOOR_THICKNESS_ABOVE_SLOT = 0.6  # Three 0.2 mm layers.
-CONNECTOR_SLOT_HEIGHT = BASE_HEIGHT - MIN_FLOOR_THICKNESS_ABOVE_SLOT
+DOVETAIL_SLOT_HEIGHT = BASE_HEIGHT - MIN_FLOOR_THICKNESS_ABOVE_SLOT
 # From GridFlock. Not a named fit, because it is a gap on one side only, under the bridged ceiling of the slot.
-CONNECTOR_TOP_GAP = 0.25
-CONNECTOR_HEIGHT = CONNECTOR_SLOT_HEIGHT - CONNECTOR_TOP_GAP
-CONNECTOR_CLEARANCE_PER_SIDE = 0.15  # GridFlock's default, so not a named fit.
-# The default plate edge clearance of FusionGridfinityGenerator. Not a named fit, because it is a gap between tiles
-# that the connectors hold together.
+DOVETAIL_TOP_GAP = 0.25
+DOVETAIL_HEIGHT = DOVETAIL_SLOT_HEIGHT - DOVETAIL_TOP_GAP
+DOVETAIL_CLEARANCE_PER_SIDE = 0.15  # GridFlock's default, so not a named fit.
+# The default plate edge clearance of FusionGridfinityGenerator. Not a named fit, because it sets a gap between the
+# facing edges of joined tiles, not the clearance of one part that goes into another.
 TILE_SEAM_CLEARANCE_PER_SIDE = 0.05
+# The guidance pins on a seam between two shallow tiles, and the slots that they go into. Half a ridge is too narrow
+# for a dovetail.
+PIN_WIDTH = 5.0  # Along the seam.
+PIN_HEIGHT = 0.6  # Three 0.2 mm layers.
+PIN_REACH = 1.0  # Past the grid line. It leaves 0.85 mm, about two lines, beside a slot.
+PIN_ROOT_DEPTH = 0.5  # From the grid line into the pin's own tile, to join it.
+PIN_TIP_CHAMFER = 0.4  # Of the two tip corners, in plan.
+# Not the push_together fit, because all pins of a seam go in at once.
+PIN_CLEARANCE_PER_SIDE = 0.15
+PIN_SLOT_EXTRA_DEPTH = 0.3  # So that a pin's tip never holds the tiles further apart than the gap between them.
+# Not a named fit, because it is a gap on one side only, under the bridged ceiling of the slot.
+PIN_TOP_GAP = 0.4
+PIN_SLOT_HEIGHT = PIN_HEIGHT + PIN_TOP_GAP
 
 # Box.
 FINE_NOZZLE_DIAMETER = 0.2

@@ -78,6 +78,8 @@ class BaseplateConfig(BrimEarConfig):
     widened: tuple[Literal["left", "right", "front", "back"], ...] = ("right", "back")
     margin: NonNegativeFloat = DEFAULT_AREA_MARGIN
     magnets: Magnets = Magnets.NONE
+    shallow: bool = False
+    """Whether the baseplate is a frame of the ridges only, without a floor."""
     filament: Filament = Filament.PLA
 
     @model_validator(mode="after")
@@ -112,6 +114,15 @@ class BaseplateConfig(BrimEarConfig):
         if min(self.area) - self.margin < CELL_SIZE - LEFTOVER_TOLERANCE:
             raise ValueError(
                 f"area has no room for one cell and the margin. Make area at least {smallest:g} mm on each side"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def check_shallow_magnets(self) -> Self:
+        if self.shallow and self.magnets != Magnets.NONE:
+            raise ValueError(
+                f'magnets = "{self.magnets}" needs a floor, which a shallow baseplate does not have. '
+                "Remove magnets or shallow"
             )
         return self
 

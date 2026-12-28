@@ -19,20 +19,28 @@ from .config import Magnets
 from .parameters import (
     BASE_HEIGHT,
     CELL_SIZE,
-    CONNECTOR_CLEARANCE_PER_SIDE,
-    CONNECTOR_HEAD_DEPTH,
-    CONNECTOR_HEAD_WIDTH,
-    CONNECTOR_HEIGHT,
-    CONNECTOR_NECK_DEPTH,
-    CONNECTOR_NECK_WIDTH,
-    CONNECTOR_ROOT_DEPTH,
-    CONNECTOR_SLOT_HEIGHT,
     CUT_OVERSHOOT,
+    DOVETAIL_CLEARANCE_PER_SIDE,
+    DOVETAIL_HEAD_DEPTH,
+    DOVETAIL_HEAD_WIDTH,
+    DOVETAIL_HEIGHT,
+    DOVETAIL_NECK_DEPTH,
+    DOVETAIL_NECK_WIDTH,
+    DOVETAIL_ROOT_DEPTH,
+    DOVETAIL_SLOT_HEIGHT,
     MAGNET_HOLE_DEPTH,
     MAGNET_HOLE_DIAMETER,
     MAGNET_PAD_SIZE,
     MIN_FLOOR_THICKNESS_ABOVE_SLOT,
     OPENING_FROM_CELL_EDGE,
+    PIN_CLEARANCE_PER_SIDE,
+    PIN_HEIGHT,
+    PIN_REACH,
+    PIN_ROOT_DEPTH,
+    PIN_SLOT_EXTRA_DEPTH,
+    PIN_SLOT_HEIGHT,
+    PIN_TIP_CHAMFER,
+    PIN_WIDTH,
     PRINTER_MARGIN_PER_SIDE,
     SOCKET_CORNER_RADIUS,
     SOCKET_DEPTH,
@@ -72,16 +80,21 @@ class Tile:
 
 
 def check_baseplate(baseplate: Baseplate) -> None:
-    """Stops with a message when the base is too low for a connector slot or the floor above the slots is too thin."""
-    if CONNECTOR_HEIGHT <= 0:
+    """Stops with a message when the base is too low for a dovetail slot or the floor above the slots is too thin.
+
+    A shallow baseplate has neither dovetail slots nor a floor, so it always passes.
+    """
+    if baseplate.is_shallow:
+        return
+    if DOVETAIL_HEIGHT <= 0:
         raise WorkshopError(
-            f"baseplate: a BASE_HEIGHT of {BASE_HEIGHT:g} mm is too low for a connector slot, its top gap and "
+            f"baseplate: a BASE_HEIGHT of {BASE_HEIGHT:g} mm is too low for a dovetail slot, its top gap and "
             f"{MIN_FLOOR_THICKNESS_ABOVE_SLOT:g} mm of floor above it. Raise BASE_HEIGHT in parameters.py"
         )
-    if baseplate.base_height - MIN_FLOOR_THICKNESS_ABOVE_SLOT < CONNECTOR_SLOT_HEIGHT:
+    if baseplate.base_height - MIN_FLOOR_THICKNESS_ABOVE_SLOT < DOVETAIL_SLOT_HEIGHT:
         raise WorkshopError(
             f"baseplate: the {baseplate.base_height:g} mm socket floor leaves less than "
-            f"{MIN_FLOOR_THICKNESS_ABOVE_SLOT:g} mm above the {CONNECTOR_SLOT_HEIGHT:g} mm connector slots. "
+            f"{MIN_FLOOR_THICKNESS_ABOVE_SLOT:g} mm above the {DOVETAIL_SLOT_HEIGHT:g} mm dovetail slots. "
             "Raise MAGNET_FLOOR_THICKNESS in parameters.py"
         )
 
@@ -133,17 +146,28 @@ def split_evenly(sizes: list[float], limit: float) -> list[range]:
 def build_tile(baseplate: Baseplate, tile: Tile) -> Shape:
     """The tile where it lies in the plate, with a socket per cell.
 
-    Where another tile meets it, it has connectors on the right and back and slots on the left and front.
+    Where another tile meets it, it has connectors on the right and back and slots on the left and front. The
+    connectors are dovetails, or guidance pins on a shallow tile, which has no floor.
     """
     has_magnets = baseplate.magnets != Magnets.NONE
     base_height = baseplate.base_height
     body = tile_slab(tile, base_height + SOCKET_DEPTH)
-    for cell in (tile.grid.cell(column, row) for column in tile.columns for row in tile.rows):
+    cells = [tile.grid.cell(column, row) for column in tile.columns for row in tile.rows]
+    if baseplate.is_shallow:
+        frame = body - [cell_socket(cell, base_height, is_open_below=True) for cell in cells]
+        pin = extrude(pin_outline(PIN_ROOT_DEPTH), PIN_HEIGHT)
+        slot_outline = pin_outline(CUT_OVERSHOOT, PIN_CLEARANCE_PER_SIDE, PIN_SLOT_EXTRA_DEPTH)
+        slot = Pos(0, 0, -CUT_OVERSHOOT) * extrude(slot_outline, PIN_SLOT_HEIGHT + CUT_OVERSHOOT)
+        return frame + connectors(tile, pin) - connector_slots(tile, slot)
+    for cell in cells:
         body = body - cell_socket(cell, base_height) - cell_opening(cell, base_height, has_magnets=has_magnets)
         if has_magnets:
             # Every cell gets all four, so a box's corner magnets find one wherever it stands.
             body = body - magnet_holes(cell, base_height)
-    return body + connectors(tile) - connector_slots(tile)
+    dovetail = extrude(dovetail_outline(), DOVETAIL_HEIGHT)
+    slot_outline = dovetail_outline(DOVETAIL_CLEARANCE_PER_SIDE)
+    dovetail_slot = Pos(0, 0, -CUT_OVERSHOOT) * extrude(slot_outline, DOVETAIL_SLOT_HEIGHT + CUT_OVERSHOOT)
+    return body + connectors(tile, dovetail) - connector_slots(tile, dovetail_slot)
 
 
 def tile_slab(tile: Tile, height: float) -> Shape:
@@ -169,10 +193,13 @@ def tile_slab(tile: Tile, height: float) -> Shape:
     return (Pos(left_x, front_y) * share) & plate
 
 
-def cell_socket(cell: Cell, base_height: float) -> Shape:
-    """The space for a box's foot."""
+def cell_socket(cell: Cell, base_height: float, *, is_open_below: bool = False) -> Shape:
+    """The space for a box's foot. With `is_open_below`, it also goes straight down through the underside."""
+    profile = SOCKET_PROFILE
+    if is_open_below:
+        profile = [(-CUT_OVERSHOOT, SOCKET_PROFILE[0][1]), *SOCKET_PROFILE]
     # The profile passes the top of the tile by RIDGE_CUT_DEPTH, so it also cuts the land on the ridges.
-    socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, SOCKET_PROFILE, base_height)
+    socket = profile_stack(cell.width, cell.length, SOCKET_CORNER_RADIUS, profile, base_height)
     return Pos(cell.centre_x, cell.centre_y) * socket
 
 
@@ -193,9 +220,8 @@ def magnet_holes(cell: Cell, base_height: float) -> list[Shape]:
     return [Pos(x, y, base_height) * hole for x, y in cell.magnet_centres]
 
 
-def connectors(tile: Tile) -> list[Shape]:
-    """Dovetails on the right and back, which reach into the next tiles."""
-    connector = extrude(connector_outline(), CONNECTOR_HEIGHT)
+def connectors(tile: Tile, connector: Shape) -> list[Shape]:
+    """Copies of `connector` on the right and back, which reach into the next tiles."""
     shapes = []
     if tile.has_tile_on_right:
         shapes += connector_row(tile, tile.columns.stop, RIGHT, connector)
@@ -204,9 +230,8 @@ def connectors(tile: Tile) -> list[Shape]:
     return shapes
 
 
-def connector_slots(tile: Tile) -> list[Shape]:
-    """The space on the left and front for the dovetails of the tiles before this one."""
-    slot = extrude(connector_outline(CONNECTOR_CLEARANCE_PER_SIDE), CONNECTOR_SLOT_HEIGHT)
+def connector_slots(tile: Tile, slot: Shape) -> list[Shape]:
+    """Copies of `slot` on the left and front, for the connectors of the tiles before this one."""
     shapes = []
     if tile.has_tile_on_left:
         shapes += connector_row(tile, tile.columns.start, RIGHT, slot)
@@ -228,19 +253,37 @@ def connector_row(tile: Tile, edge: int, direction: Rot, connector: Shape) -> li
     return [Pos(tile.grid.cell(column, tile.rows.start).centre_x, y) * turned for column in tile.columns]
 
 
-def connector_outline(clearance_per_side: float = 0.0) -> Sketch:
+def dovetail_outline(clearance_per_side: float = 0.0) -> Sketch:
     """A dovetail that points right, from an edge at x = 0."""
-    head_x = CONNECTOR_NECK_DEPTH
-    tip_x = CONNECTOR_NECK_DEPTH + CONNECTOR_HEAD_DEPTH
-    neck_y, head_y = CONNECTOR_NECK_WIDTH / 2, CONNECTOR_HEAD_WIDTH / 2
+    head_x = DOVETAIL_NECK_DEPTH
+    tip_x = DOVETAIL_NECK_DEPTH + DOVETAIL_HEAD_DEPTH
+    neck_y, head_y = DOVETAIL_NECK_WIDTH / 2, DOVETAIL_HEAD_WIDTH / 2
     outline = Polygon(
-        (-CONNECTOR_ROOT_DEPTH, -neck_y),
+        (-DOVETAIL_ROOT_DEPTH, -neck_y),
         (head_x, -neck_y),
         (head_x, -head_y),
         (tip_x, -head_y),
         (tip_x, head_y),
         (head_x, head_y),
         (head_x, neck_y),
-        (-CONNECTOR_ROOT_DEPTH, neck_y),
+        (-DOVETAIL_ROOT_DEPTH, neck_y),
     )
     return as_sketch(offset(outline, clearance_per_side)) if clearance_per_side else outline
+
+
+def pin_outline(root_depth: float, clearance_per_side: float = 0.0, extra_depth: float = 0.0) -> Sketch:
+    """A guidance pin that points right, from an edge at x = 0.
+
+    It starts `root_depth` to the left of the edge. For its slot, it is wider by the clearance on each side and reaches
+    further by the extra depth.
+    """
+    half_width = PIN_WIDTH / 2 + clearance_per_side
+    tip_x = PIN_REACH + extra_depth
+    return Polygon(
+        (-root_depth, -half_width),
+        (tip_x - PIN_TIP_CHAMFER, -half_width),
+        (tip_x, -half_width + PIN_TIP_CHAMFER),
+        (tip_x, half_width - PIN_TIP_CHAMFER),
+        (tip_x - PIN_TIP_CHAMFER, half_width),
+        (-root_depth, half_width),
+    )
