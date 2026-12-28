@@ -1,0 +1,6 @@
+# Test print for the guidance pins of a split frame: two pieces of one cell with one joint. Print it before a large
+# frame. Check that the pins go into the slots by hand, that the joint faces close, that both pieces lie flat and that
+# there is room for glue.
+[frame]
+grid = [2, 1]
+max_piece_cells = 1
