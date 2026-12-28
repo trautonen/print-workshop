@@ -1,6 +1,12 @@
 # Nilfisk adapters
 
-Printed adapters that connect a Nilfisk Attix hose to the dust port of a tool. This command builds the adapter for the DeWalt DWE7492 table saw:
+Printed adapters that connect a Nilfisk Attix hose to the dust port of a tool. This command builds the adapter for the Bosch GCM 8 SJL mitre saw:
+
+```sh
+uv run workshop build nilfisk-adapters --config projects/nilfisk-adapters/examples/bosch_gcm_8_sjl.toml
+```
+
+This command builds the adapter for the DeWalt DWE7492 table saw:
 
 ```sh
 uv run workshop build nilfisk-adapters --config projects/nilfisk-adapters/examples/dewalt_dwe7492.toml
@@ -10,12 +16,25 @@ uv run workshop build nilfisk-adapters --config projects/nilfisk-adapters/exampl
 
 | Key | Default | Meaning |
 |---|---|---|
-| `tool` | required | Tool whose dust port the spigot of the adapter fits. The only value is `"dewalt-dwe7492"`, for the DeWalt DWE7492 |
+| `tool` | required | Tool whose dust port the spigot of the adapter fits. `"bosch-gcm-8-sjl"` is the Bosch GCM 8 SJL, and `"dewalt-dwe7492"` is the DeWalt DWE7492 |
 
 ## Print settings
 
+Both adapters:
+
 - 0.4 mm nozzle and 0.16 mm layers.
 - 5 walls and 25 % gyroid infill.
+
+Bosch GCM 8 SJL:
+
+- PETG.
+- Print the adapter as it is exported, with the hose end on the plate and the spigot up.
+- Support inside the hose socket, under the hose stop and under the mouth step.
+- Support outside, between the collar edge and the flat top of each hook.
+- No support in the channels behind the clips or in the gap under the skin of the collar. Automatic support can be placed there, so check the preview in the slicer.
+
+DeWalt DWE7492:
+
 - An outer brim and no supports.
 - Print the adapter as it is exported, with the tip of the spigot on the plate and the hose socket up.
 
@@ -23,10 +42,24 @@ uv run workshop build nilfisk-adapters --config projects/nilfisk-adapters/exampl
 
 The hose clips into the socket, and the spigot pushes into the dust port. No hardware is needed.
 
+The hooks of the Bosch adapter click into the lock windows of the port. To release the adapter, press both hooks in.
+
+## Bosch GCM 8 SJL spigot
+
+The sleeve is 24.4 mm long from its tip to the edge of the collar. It is 45.2 mm across at the tip and 45.3 mm at the collar. The collar is 49.4 mm across.
+
+Each clip moves in a channel. Dust in the channel falls out at the tip of the sleeve. A closed wall keeps the slits beside the clip apart from the airway.
+
+Limits:
+
+- The fit on the saw is not tested.
+- Dust leaves a channel only by gravity or moving air.
+- The 45 mm inside diameter of the port comes from a web page and is not measured.
+
 ## DeWalt DWE7492 spigot
 
 The spigot is 39 mm long. It is 59 mm across at its root and tapers to 56 mm. A chamfer 0.8 mm high narrows the tip face to 54.4 mm.
 
 ## Credits
 
-- [Bosch GCM 8 Vacuum Adapter to Nilfilsk Attix](https://www.printables.com/model/215941-bosch-gcm-8-vacuum-adapter-to-nilfilsk-attix) by Sam: the hose socket, redrawn from measurements
+- [Bosch GCM 8 Vacuum Adapter to Nilfilsk Attix](https://www.printables.com/model/215941-bosch-gcm-8-vacuum-adapter-to-nilfilsk-attix) by Sam, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the hose socket and the Bosch spigot are redrawn from measurements, with new clips

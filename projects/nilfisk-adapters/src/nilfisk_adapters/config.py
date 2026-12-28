@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 class Tool(StrEnum):
     """The tools that have an adapter."""
 
+    BOSCH_GCM_8_SJL = "bosch-gcm-8-sjl"
     DEWALT_DWE7492 = "dewalt-dwe7492"
 
 
