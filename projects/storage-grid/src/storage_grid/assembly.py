@@ -5,14 +5,18 @@ underside at z = 0, because the config does not say where a box stands. In assem
 therefore overlap. The pieces of a split frame lie where they sit in the frame.
 """
 
+from functools import partial
+
 from workshop.model import BrimEars, Model, Part
 from workshop.printer import Printer
 
 from .box import build_box
+from .box_shape import BoxShape
 from .cell import Frame, check_boxes_fit_frame, check_widened
-from .config import BoxConfig, Corners, StorageGridConfig
+from .config import Corners, StorageGridConfig
 from .frame import build_frame, build_frame_piece
 from .piece import Piece, check_max_piece_cells, frame_pieces
+from .seam import seam_strokes
 
 
 def build(config: StorageGridConfig, printer: Printer) -> Model:
@@ -22,7 +26,7 @@ def build(config: StorageGridConfig, printer: Printer) -> Model:
     check_boxes_fit_frame(config, frame)
     check_max_piece_cells(config.frame.max_piece_cells, frame)
     pieces = frame_pieces(frame, config.frame.max_piece_cells, printer)
-    boxes = [box_part(number, box, frame) for number, box in enumerate(config.box, start=1)]
+    boxes = [box_part(number, BoxShape(box, frame)) for number, box in enumerate(config.box, start=1)]
     return Model(parts=[*frame_parts(frame, pieces, config.frame.corners, config.frame.brim_ears), *boxes])
 
 
@@ -50,8 +54,12 @@ def frame_parts(frame: Frame, pieces: list[Piece], corners: Corners, brim_ears: 
     ]
 
 
-def box_part(number: int, box: BoxConfig, frame: Frame) -> Part:
-    """A box with its floor design and wall thickness in its part and object names, and its bevel in its object name."""
+def box_part(number: int, shape: BoxShape) -> Part:
+    """A box with its painted seams.
+
+    Its part and object names have its floor design and wall thickness, and its object name has its bevel.
+    """
+    box = shape.config
     cells_x, cells_y, height_units = box.size
     wall = f"{box.wall:g}"
     object_name = f"box {number} {cells_x:g}x{cells_y:g}x{height_units} {box.floor} {wall} {box.bevel} bevel"
@@ -61,7 +69,8 @@ def box_part(number: int, box: BoxConfig, frame: Frame) -> Part:
         object_name += " half pitch grooves"
     return Part(
         f"box_{number}_{box.floor}_{wall.replace('.', '_')}",
-        build_box(box, frame),
+        build_box(shape),
         object_name=object_name,
+        seam=partial(seam_strokes, shape=shape),
         brim_ears=box.brim_ears,
     )

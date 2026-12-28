@@ -17,6 +17,7 @@ from OCP.StlAPI import StlAPI_Writer  # pyright: ignore[reportAttributeAccessIss
 from workshop.brim_ear import find_ear_centres
 from workshop.error import WorkshopError
 from workshop.model import Part
+from workshop.seam import find_seam_codes
 
 TOLERANCE = 0.001
 ANGULAR_TOLERANCE = 0.1  # In radians.
@@ -29,31 +30,33 @@ class PartMesh:
     part: Part
     body: trimesh.Trimesh
     inlays: dict[str, trimesh.Trimesh]
-    painted: NDArray[np.bool_]
+    seam_codes: list[str]
+    """Bambu Studio's seam paint code of each triangle of the body. An unpainted triangle has an empty one."""
     ear_centres: NDArray[np.float64] = field(default_factory=lambda: np.empty((0, 2)))
     """X and Y of each brim ear on the plate."""
 
 
 def mesh_part(part: Part) -> PartMesh:
-    """The meshes of the part's body and inlays, the triangles to paint as the seam and the brim ear centres."""
+    """The meshes of the part's body and inlays, the seam paint codes and the brim ear centres."""
     body = mesh_shape(turn(part.shape, part.print_rotation))
     inlays = {inlay_name: mesh_shape(turn(shape, part.print_rotation)) for inlay_name, shape in part.inlays.items()}
     meshes = [body, *inlays.values()]
     lowest = min(mesh.bounds[0][2] for mesh in meshes)
     for mesh in meshes:
         mesh.apply_translation((0.0, 0.0, -lowest))
-    painted = part.seam(body.vertices, body.faces) if part.seam else np.zeros(len(body.faces), dtype=bool)
+    strokes = part.seam(body.vertices, body.faces) if part.seam else []
+    seam_codes = find_seam_codes(body.vertices, body.faces, strokes)
     for mesh in meshes:
         mesh.vertices = mesh.vertices * (part.xy_scale, part.xy_scale, 1.0)
     if part.brim_ears is None:
-        return PartMesh(part, body, inlays, painted)
+        return PartMesh(part, body, inlays, seam_codes)
     ear_centres = find_ear_centres(meshes, TOLERANCE)
     if not len(ear_centres):
         raise WorkshopError(
             f"part {part.name}: the part touches the plate only along an edge or at a point. "
             "Turn it with print_rotation or remove brim_ears"
         )
-    return PartMesh(part, body, inlays, painted, ear_centres)
+    return PartMesh(part, body, inlays, seam_codes, ear_centres)
 
 
 def turn(shape: Shape, rotation: tuple[float, float, float]) -> Shape:

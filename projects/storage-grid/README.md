@@ -48,6 +48,16 @@ Brim ears hold the corners of a part on the plate. They are only in the `.3mf` f
 
 The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs about 259 mm with the default rounded corners and about 262 mm with square corners. Both are more than the 256 mm of the X2D. Set `max_piece_cells` to split the frame and make room.
 
+The seams of every box are always painted, and no config key turns them off or moves them by itself. Their places follow from the feet and the floor of the box, as the list below describes. The paint is only in the `.3mf` file, so open that file in Bambu Studio as a project and keep "Seam position" at "Aligned", its default. Left and right are as seen from the front, and a half pitch foot counts as a foot.
+
+- The seam of the outside wall is at the back, in the middle of the middle foot, or of the left one of the two middle feet.
+- The seam of the inside wall is at the front, at the middle foot, or the right one of the two middle feet.
+- Each foot in the column of feet with the outside wall seam has its seam on the back. Every other foot has it on the side that faces that column. Apart from the back foot under the outside wall seam, these seams are in the grooves and never on two sides that face each other.
+- In a ribbed box, each hollow has one seam, which runs up its bevel and on up the straight face above the bevel, ending just below the rib tops. It is on the side opposite to the seam of its foot: at the front in the column of the outside wall seam, on the left in the columns to the left of it and on the right in the columns to the right. The hollow under the inside wall seam always has it at the front, and there it runs on up the wall as the inside wall seam.
+- On the foot chamfer and the bevel, the seams lean at 45 degrees. In the hollows of a ribbed box, the sliced seam can wander from the painted line by about 0.5 mm, most with the straight bevel. With the straight bevel, the sliced seam of the inside wall can also wander by about 0.4 mm, in flat boxes too.
+
+Bambu Studio chooses the seam of the small closed holes where two grooves cross, near the height where the feet join.
+
 Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check these in the preview:
 
 - The 0.4 mm wide rim on the top layer has no gaps.
@@ -159,6 +169,7 @@ No print has confirmed the following:
 - How the grooves print where their two sides meet.
 - That the straight sides carry a stack while the outer corners stay clear.
 - How well the brim ears hold these parts and how cleanly they come off.
+- How the painted seams look on a printed box, and whether the seams in the grooves leave enough room there.
 
 ## Credits
 

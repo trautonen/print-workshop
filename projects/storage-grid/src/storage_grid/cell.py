@@ -12,6 +12,8 @@ from workshop.error import WorkshopError
 from .config import FrameConfig, StorageGridConfig
 from .parameters import CELL_SIZE, LEFTOVER_TOLERANCE
 
+type CentreAndSize = tuple[float, float]
+
 
 @dataclass(frozen=True)
 class Cell:
@@ -158,7 +160,7 @@ def cell_sizes(count: int, extra: float, *, is_last_widened: bool, size: float =
     return sizes
 
 
-def cell_centres_and_sizes(sizes: list[float]) -> list[tuple[float, float]]:
+def cell_centres_and_sizes(sizes: list[float]) -> list[CentreAndSize]:
     """The centre and size of each cell or half cell in `sizes` along one direction, in a row centred on the origin."""
     low_edges = centred_edges(sizes)[:-1]
     return [(low_edge + size / 2, size) for low_edge, size in zip(low_edges, sizes, strict=True)]

@@ -1,4 +1,6 @@
-"""The measures of a box that the parts of its solid share.
+"""The measures of a box that its solid and its painted seams follow.
+
+They include the columns of feet where the wall seams run.
 
 X and Y are measured from the centre of the area that the box covers: its cells, plus the leftover space of the frame in
 the directions in which the box is widened. Heights are in Z, from the underside of the feet up.
@@ -6,7 +8,7 @@ the directions in which the box is widened. Heights are in Z, from the underside
 
 from dataclasses import dataclass
 
-from .cell import Frame, cell_centres_and_sizes, cell_sizes
+from .cell import CentreAndSize, Frame, cell_centres_and_sizes, cell_sizes
 from .config import BoxConfig
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
@@ -26,17 +28,27 @@ from .parameters import (
 
 @dataclass(frozen=True)
 class Footprint:
-    """The lines that a foot or its hollow is inset from: their centre and the distances between them."""
+    """The lines that a foot or its hollow is inset from: their centre and the distances between them.
+
+    It also holds the column and row of the foot. A hollow has the column and row of the foot that it is in.
+    """
 
     centre_x: float
     centre_y: float
     width: float
     length: float
+    column: int
+    """The column of the foot, counted from the left, starting at zero."""
+    row: int
+    """The row of the foot, counted from the front, starting at zero."""
 
 
 @dataclass(frozen=True)
 class BoxShape:
-    """The measures of a box that follow from its config and, for a widened box, from the frame."""
+    """The measures of a box that follow from its config and, for a widened box, from the frame.
+
+    They include the columns of feet where the wall seams run.
+    """
 
     config: BoxConfig
     frame: Frame
@@ -78,6 +90,34 @@ class BoxShape:
         return self.footprints(GROOVE_EXTRA_CLEARANCE_PER_SIDE)
 
     @property
+    def foot_column_count(self) -> int:
+        """How many columns of feet the box has, where half pitch feet count."""
+        columns, _ = self.footprint_grid(GROOVE_EXTRA_CLEARANCE_PER_SIDE)
+        return len(columns)
+
+    @property
+    def foot_row_count(self) -> int:
+        """How many rows of feet the box has, where half pitch feet count."""
+        _, rows = self.footprint_grid(GROOVE_EXTRA_CLEARANCE_PER_SIDE)
+        return len(rows)
+
+    @property
+    def outside_seam_column(self) -> int:
+        """The column of feet where the seam of the outside wall runs up at the back.
+
+        It is the middle column, or the left one of the two middle ones.
+        """
+        return (self.foot_column_count - 1) // 2
+
+    @property
+    def inside_seam_column(self) -> int:
+        """The column of feet where the seam of the inside wall runs up at the front.
+
+        It is the middle column, or the right one of the two middle ones.
+        """
+        return self.foot_column_count // 2
+
+    @property
     def hollows(self) -> list[Footprint]:
         """The hollow in each foot of a ribbed floor."""
         # On a groove side, the line of a hollow lies this far outside that of its foot, which keeps the side of the
@@ -88,28 +128,37 @@ class BoxShape:
         return self.footprints(GROOVE_EXTRA_CLEARANCE_PER_SIDE - beyond_foot_line)
 
     def footprints(self, groove_extra_clearance_per_side: float) -> list[Footprint]:
-        """The footprint of each foot of the box, or of the hollow in each foot.
+        """The footprint of each foot of the box, or of the hollow in each foot, column by column from the front.
 
         `groove_extra_clearance_per_side` is the distance from the middle of a groove to each footprint line on that
         groove.
         """
+        columns, rows = self.footprint_grid(groove_extra_clearance_per_side)
+        return [
+            Footprint(centre_x, centre_y, width, length, column, row)
+            for column, (centre_x, width) in enumerate(columns)
+            for row, (centre_y, length) in enumerate(rows)
+        ]
+
+    def footprint_grid(self, groove_extra_clearance_per_side: float) -> tuple[list[CentreAndSize], list[CentreAndSize]]:
+        """The `footprint_row` of the columns in X and that of the rows in Y."""
         cells_x, cells_y, _ = self.config.size
         is_half_pitch_requested = self.config.half_pitch_grooves
-        row_x = footprint_row(
+        columns = footprint_row(
             cells_x,
             groove_extra_clearance_per_side,
             is_half_pitch_requested=is_half_pitch_requested,
             extra=self.extra_width,
             is_last_widened=self.frame.is_right_column_widened,
         )
-        row_y = footprint_row(
+        rows = footprint_row(
             cells_y,
             groove_extra_clearance_per_side,
             is_half_pitch_requested=is_half_pitch_requested,
             extra=self.extra_length,
             is_last_widened=self.frame.is_back_row_widened,
         )
-        return [Footprint(centre_x, centre_y, width, length) for centre_x, width in row_x for centre_y, length in row_y]
+        return columns, rows
 
     @property
     def rim_z(self) -> float:
@@ -134,7 +183,7 @@ def footprint_row(
     is_half_pitch_requested: bool,
     extra: float,
     is_last_widened: bool,
-) -> list[tuple[float, float]]:
+) -> list[CentreAndSize]:
     """For each foot in one direction, the centre of its two lines and the distance between them.
 
     The outlines of the foot or of its hollow are inset from these lines. The last foot, or else the first, is longer by

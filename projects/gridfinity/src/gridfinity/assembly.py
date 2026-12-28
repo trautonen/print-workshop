@@ -20,7 +20,7 @@ from .cell import Baseplate, check_widened
 from .config import GridfinityConfig, Magnets
 from .label_insert import build_label
 from .parameters import EXTRA_SHRINKAGE_PERCENT
-from .seam import seam_mask
+from .seam import seam_strokes
 
 
 def build(config: GridfinityConfig, printer: Printer) -> Model:
@@ -55,7 +55,7 @@ def box_part(shape: BoxShape, magnets: Magnets) -> Part:
         object_name=f"{shape.name} {tag}",
         body_name=f"box {tag}",
         xy_scale=filament_scale(filament),
-        seam=partial(seam_mask, width=shape.width, length=shape.length),
+        seam=partial(seam_strokes, width=shape.width, length=shape.length),
         brim_ears=shape.brim_ears,
     )
 

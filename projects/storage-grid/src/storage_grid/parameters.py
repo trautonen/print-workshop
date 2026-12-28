@@ -106,3 +106,17 @@ FOOT_SIDE_THICKNESS = 1.2
 THIN_WALL_THICKNESS = 0.8
 THICK_WALL_THICKNESS = 1.2
 DEFAULT_WALL_THICKNESS = THICK_WALL_THICKNESS
+
+# Painted seam. Bambu Studio also uses paint up to 0.42 mm away, one outer wall line.
+# How far below the rim the lines up the two walls end. The rim is so narrow at its top that paint on one wall also
+# marks the other on the top layer, which moves that wall's seam there. Found by slicing with 0.2 mm layers and 0.42 mm
+# outer wall lines, where 0.05 mm more or less can already move a seam.
+OUTSIDE_WALL_SEAM_END_BELOW_RIM = 0.65
+INSIDE_WALL_SEAM_END_BELOW_RIM = 2 * LAYER_HEIGHT
+# Where the seam of a foot ends when it does not run on up the back wall. Neighbouring feet meet at about 3.25 mm, and
+# paint nearer to that height would also mark the facing foot.
+FOOT_SEAM_END_Z = BOX_BODY_BOTTOM_Z - LAYER_HEIGHT
+# Where the seam of a hollow ends when it does not run on up the front wall. Higher paint would also mark the first
+# layer above the ribs, which has only the seam of the inside wall.
+HOLLOW_SEAM_END_BELOW_RIBS = 0.5
+HOLLOW_SEAM_END_Z = FLOOR_TOP_Z - HOLLOW_SEAM_END_BELOW_RIBS

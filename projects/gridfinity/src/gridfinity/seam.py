@@ -1,6 +1,6 @@
 """Where the seam of a box is painted.
 
-The mask works on the mesh of a box that is centred on the origin in X and Y, with its back at positive Y.
+The painter works on the mesh of a box that is centred on the origin in X and Y, with its back at positive Y.
 """
 
 import math
@@ -8,13 +8,15 @@ import math
 import numpy as np
 from numpy.typing import NDArray
 
+from workshop.model import SeamStroke
+
 from .parameters import SEAM_STRIP_LENGTH, SEAM_STRIP_WIDTH_PER_SIDE
 
 
-def seam_mask(
+def seam_strokes(
     vertices: NDArray[np.float64], triangles: NDArray[np.int64], *, width: float, length: float
-) -> NDArray[np.bool_]:
-    """Triangles to paint as seam enforcers on a box centred on the origin.
+) -> list[SeamStroke]:
+    """The stroke that paints whole triangles as seam enforcers on a box centred on the origin.
 
     The outside is painted down its back left corner and the inside down its back right corner, so the two seams do
     not stack in one corner.
@@ -25,7 +27,7 @@ def seam_mask(
     back_left, back_right = np.array([-1.0, 1.0]), np.array([1.0, 1.0])
     outside = is_at_corner(corners, back_left, width, length) & faces_towards(directions, back_left)
     inside = is_at_corner(corners, back_right, width, length) & faces_towards(directions, -back_right)
-    return outside | inside
+    return [SeamStroke(outside | inside)]
 
 
 def is_at_corner(
