@@ -9,7 +9,7 @@ Run everything through uv.
 ```sh
 uv sync                                               # Set up the environment.
 uv run pytest <file>                                  # Test one file.
-uv run workshop check <project>                       # Check one project.
+uv run workshop check <project>                       # Check one project, with its thinnest walls and largest overhangs.
 uv run workshop check <project> --config <file.toml>  # Check one parametric project.
 uv run pre-commit run --all-files                     # Run all local checks.
 uv run workshop check --all --printer x2d             # Check every example, as CI does.

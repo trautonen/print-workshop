@@ -6,6 +6,9 @@ from typing import Literal
 
 import numpy as np
 
+from workshop.measure.overhang import LAYER_HEIGHT, SAMPLING_ERROR, find_largest_overhang
+from workshop.measure.solid import join_solid
+from workshop.measure.wall import MAX_MEASURED_THICKNESS, find_thinnest_wall
 from workshop.mesh import PartMesh
 from workshop.printer import Printer
 
@@ -17,11 +20,12 @@ class Level(StrEnum):
 
     WARNING = "warning"
     PROBLEM = "problem"
+    INFORMATION = "information"
 
 
 @dataclass(frozen=True)
 class CheckResult:
-    """A warning or problem that a check found in a part or joint."""
+    """A warning, problem or piece of information that a check found in a part or joint."""
 
     kind: Literal["part", "joint"]
     name: str
@@ -70,3 +74,31 @@ def part_results(mesh: PartMesh, printer: Printer) -> list[CheckResult]:
             "Make the part smaller to print it with every nozzle",
         )
     return results
+
+
+def measure_results(mesh: PartMesh) -> list[CheckResult]:
+    """The part's thinnest wall and largest overhang, as information. None of them for a mesh that is not closed."""
+    solid = join_solid(mesh)
+    if solid is None:
+        return []
+
+    wall = find_thinnest_wall(solid)
+    if wall is None:
+        wall_message = f"no wall with nearly parallel sides is thinner than {MAX_MEASURED_THICKNESS:g} mm"
+    else:
+        x, y, z = wall.position
+        wall_message = f"thinnest wall is {wall.thickness:.2f} mm at height {z:z.1f} mm, x {x:z.1f}, y {y:z.1f}"
+
+    overhang = find_largest_overhang(solid)
+    if overhang is None:
+        overhang_message = f"no {LAYER_HEIGHT:g} mm layer overhangs by more than {SAMPLING_ERROR:g} mm"
+    else:
+        x, y, z = overhang.position
+        overhang_message = (
+            f"largest overhang in one {LAYER_HEIGHT:g} mm layer is {overhang.reach:.2f} mm "
+            f"at height {z:z.1f} mm, x {x:z.1f}, y {y:z.1f}"
+        )
+
+    return [
+        CheckResult("part", mesh.part.name, Level.INFORMATION, message) for message in (wall_message, overhang_message)
+    ]

@@ -37,7 +37,7 @@ def check_command(
     check_all: SelectAll = False,
     printer: PrinterName = None,
 ) -> None:
-    """Check the meshes and screw joints of a project without writing files."""
+    """Check the meshes and screw joints of a project without writing files, and measure walls and overhangs."""
     # Imported here because loading the CAD libraries takes seconds.
     from workshop.build import project_results
 
@@ -45,15 +45,28 @@ def check_command(
     results = []
     for run in select_runs(repository, name, config_file, printer, select_all=check_all):
         typer.echo(f"Checking {describe_run(run)}")
-        results += project_results(repository, run)
-    report(results)
+        run_results = project_results(repository, run)
+        print_results(run_results)
+        results += run_results
+    report_totals(results)
 
 
 def report(results: "list[CheckResult]") -> None:
-    """Prints warnings and problems, and exits with 1 when there is a problem."""
+    """Prints the results and their totals, and exits with 1 when there is a problem."""
+    print_results(results)
+    report_totals(results)
+
+
+def print_results(results: "list[CheckResult]") -> None:
+    """Prints one line for each result."""
     for result in results:
         typer.echo(str(result))
+
+
+def report_totals(results: "list[CheckResult]") -> None:
+    """Prints the number of problems and warnings, and exits with 1 when there is a problem."""
     problems = sum(result.level == "problem" for result in results)
-    typer.echo(f"{count(problems, 'problem')}, {count(len(results) - problems, 'warning')}")
+    warnings = sum(result.level == "warning" for result in results)
+    typer.echo(f"{count(problems, 'problem')}, {count(warnings, 'warning')}")
     if problems:
         raise typer.Exit(1)

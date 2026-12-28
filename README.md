@@ -29,12 +29,42 @@ A `settings.local.toml` in a project's folder overrides it for that project. The
 uv run workshop list
 uv run workshop new cable-clip     # Add --private to create it in private/.
 uv run workshop build cable-clip   # Writes STEP, STL and 3MF files to build/.
-uv run workshop check cable-clip   # Checks the meshes and screw joints without writing files.
+uv run workshop check cable-clip   # Checks meshes and screw joints and measures walls and overhangs, without writing files.
 ```
 
 A parametric project also needs `--config <file.toml>`. `workshop describe <project>` prints the JSON Schema of its config, and its `examples/` folder has files to start from.
 
 Each project is a folder in `projects/` with a `project.toml` that describes it. [docs/modeling-rules.md](docs/modeling-rules.md) explains how its code is laid out.
+
+### Walls and overhangs
+
+`workshop check` prints two measures of every part whose meshes are closed. It takes them from the meshes, so no slicer is needed. They are information and never fail the check.
+
+- The thinnest wall under 3 mm.
+- The largest overhang in one 0.2 mm layer: how far the plastic of a layer reaches out from the layer below.
+
+Each value comes with its height and x and y position. These are coordinates of the part as it prints: turned by `print_rotation`, scaled by `xy_scale`, with its lowest point at height 0.
+
+The measures do not see everything, so a part can print badly although they show nothing wrong.
+
+For walls:
+
+- A wall of 3 mm or more is not measured.
+- A wall whose sides are more than about 8 degrees from parallel is not measured, such as a rib with sloping sides, even when its thin end is flat.
+- An edge that tapers to nothing is not a wall, also when a side is curved. The middle of such a part can still count as a wall with its full thickness where its two sides are parallel.
+- The surface is measured at sample points. A thin spot between two of them can be missed or read slightly too thick.
+- Text cut into a surface can decide the value.
+- A part and its inlays count as one body.
+
+For overhangs:
+
+- A reach of up to 0.025 mm in one layer is left out.
+- Roofs that are supported all round are left out.
+- A supported roof with a hole in it is left out only when a straight line along the edge of the hole reaches support at both ends, such as the roof of a counterbore. Otherwise the edge of the hole is reported, such as in the roof of a slot that is open at one side (a nut trap with a slot).
+- Straight bridges are left out, whatever their length. A bridge may stand out past the sides of its supports by up to 0.2 mm. One that stands out further can be reported as an overhang of half its span.
+- Plastic that starts in mid-air above a completely empty layer is left out.
+- A last layer thinner than 0.2 mm is left out.
+- A part that prints with another layer height gets different steps in the slicer.
 
 ## Renders
 
