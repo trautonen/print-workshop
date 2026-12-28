@@ -5,6 +5,8 @@ underside at z = 0, because the config does not say where a box stands. In assem
 therefore overlap. The pieces of a split frame lie where they sit in the frame.
 """
 
+from functools import partial
+
 from workshop.model import BrimEars, Model, Part
 from workshop.printer import Printer
 
@@ -14,6 +16,7 @@ from .cell import Frame, check_boxes_fit_frame, check_widened
 from .config import Corners, StorageGridConfig
 from .frame import build_frame, build_frame_piece
 from .piece import Piece, check_max_piece_cells, frame_pieces
+from .seam import seam_strokes
 
 
 def build(config: StorageGridConfig, printer: Printer) -> Model:
@@ -52,7 +55,10 @@ def frame_parts(frame: Frame, pieces: list[Piece], corners: Corners, brim_ears: 
 
 
 def box_part(number: int, shape: BoxShape) -> Part:
-    """A box with its floor design and wall thickness in its part and object names, and its bevel in its object name."""
+    """A box with its painted seams.
+
+    Its part and object names have its floor design and wall thickness, and its object name has its bevel.
+    """
     box = shape.config
     cells_x, cells_y, height_units = box.size
     wall = f"{box.wall:g}"
@@ -65,5 +71,6 @@ def box_part(number: int, shape: BoxShape) -> Part:
         f"box_{number}_{box.floor}_{wall.replace('.', '_')}",
         build_box(shape),
         object_name=object_name,
+        seam=partial(seam_strokes, shape=shape),
         brim_ears=box.brim_ears,
     )

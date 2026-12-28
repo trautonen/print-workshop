@@ -1,4 +1,4 @@
-"""The profiles of a box's surfaces.
+"""The profiles of a box's surfaces, which its solid and its painted seams follow.
 
 Heights are in Z, from the underside of the feet up, and insets are horizontal distances from the lines of an area.
 """
