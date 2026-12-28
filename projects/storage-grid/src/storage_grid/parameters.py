@@ -7,7 +7,7 @@ CELL_SIZE = 50.0
 HALF_CELL_SIZE = CELL_SIZE / 2
 HEIGHT_UNIT = 20.0
 # At the lines of an area. An outline inset from them has this radius minus the inset, but never less than
-# MIN_OUTLINE_CORNER_RADIUS.
+# MIN_OUTLINE_CORNER_RADIUS. A ProfilePoint can add an extra radius to it.
 CELL_CORNER_RADIUS = 4.4
 # It keeps the same eight edges in an outline that is inset further than the cell corner radius, so that a loft to
 # another outline closes. It is too small to matter in print.
@@ -52,18 +52,23 @@ SEAT_CLEARANCE_PER_SIDE = 0.1
 # Between a side of a foot at the outer edge of a box and a ridge of the frame. Not a named fit, because it also sets
 # the insets of the ridges, so a corrected fit in hardware/fits.toml must not move it.
 FRAME_CLEARANCE_PER_SIDE = 0.35
-# Added to both clearances above on a side of a foot in a groove. The outer edge normally positions and carries a box,
-# so the middle keeps more space. Where no rim or ridge is at the outer edge, the grooves do so, and this value then
-# affects how low the box sits in a stack and how far it can shift in the frame.
+# Added to both clearances above on a side of a foot in a groove. The straight sides of the outer edge normally
+# position and carry a box, so the grooves in the middle keep more space. Where no rim or ridge is at the outer edge,
+# the grooves do so, and this value then affects how low the box sits in a stack and how far it can shift in the frame.
 GROOVE_EXTRA_CLEARANCE_PER_SIDE = 0.2
 # Of a ridge of the frame, and of a rim above the height units of its box. Both go into the grooves of a box.
 RIM_AND_RIDGE_HEIGHT = 12 * LAYER_HEIGHT
 # Added to the height of a rim. A positive value raises the box above. Only multiples of the 0.2 mm layer height keep
 # the layers in phase.
 SEAT_HEIGHT_CORRECTION = 0.0
-# The outer edge of a box is one 45 degree chamfer from the flat underside to the body.
+# The straight sides of the outer edge of a box are one 45 degree chamfer from the flat underside to the body.
 FOOT_BOTTOM_INSET = RIM_INNER_INSET + SEAT_CLEARANCE_PER_SIDE + RIM_AND_RIDGE_HEIGHT
 BOX_BODY_BOTTOM_Z = FOOT_BOTTOM_INSET - BOX_CLEARANCE_PER_SIDE  # Where the chamfer of the outer edge ends.
+# Added to the corner radius of the outer edge at the four outer corners of a box, from the underside of the box up to
+# RIM_AND_RIDGE_HEIGHT above it. One sloped step above that returns to the corner of the body. Straight sides print more
+# accurately than rounded corners, so the sides must carry a stack and the corners must not touch the rim below. This
+# adds about 0.2 mm of clearance along the diagonal, which makes 0.3 mm to the rim chamfer below.
+FOOT_OUTER_CORNER_EXTRA_RADIUS = 0.5
 # Where the 45 degree side would reach the plate.
 RIDGE_SLOPE_INSET_AT_PLATE = FOOT_BOTTOM_INSET - FRAME_CLEARANCE_PER_SIDE
 RIDGE_TOP_INSET = RIDGE_SLOPE_INSET_AT_PLATE - RIM_AND_RIDGE_HEIGHT

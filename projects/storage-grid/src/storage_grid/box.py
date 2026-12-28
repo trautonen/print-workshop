@@ -13,7 +13,7 @@ from build123d.topology import Shape
 from .box_shape import BoxShape
 from .cell import Frame
 from .config import Bevel, BoxConfig, Floor
-from .outline import Profile, profile_stack
+from .outline import Profile, ProfilePoint, profile_stack
 from .outside import box_outside
 from .parameters import (
     CUT_OVERSHOOT,
@@ -39,12 +39,15 @@ def flat_cavity(shape: BoxShape) -> list[Shape]:
 
 def ribbed_cavity(shape: BoxShape) -> list[Shape]:
     """One hollow in each foot, which leaves ribs over the grooves, and the cavity above the ribs."""
-    hollow_profile = [*floor_bevel_profile(shape, FOOT_FLOOR_THICKNESS), (FLOOR_TOP_Z, shape.wall_inner_inset)]
+    hollow_profile = [
+        *floor_bevel_profile(shape, FOOT_FLOOR_THICKNESS),
+        ProfilePoint(FLOOR_TOP_Z, shape.wall_inner_inset),
+    ]
     hollows = [
         Pos(hollow.centre_x, hollow.centre_y) * profile_stack(hollow.width, hollow.length, hollow_profile)
         for hollow in shape.hollows
     ]
-    above_ribs = wall_cavity(shape, [(FLOOR_TOP_Z, shape.wall_inner_inset)])
+    above_ribs = wall_cavity(shape, [ProfilePoint(FLOOR_TOP_Z, shape.wall_inner_inset)])
     return [above_ribs, *hollows]
 
 
@@ -57,7 +60,7 @@ def floor_bevel_profile(shape: BoxShape, floor_z: float) -> Profile:
     wall_inner_inset = shape.wall_inner_inset
     if shape.config.bevel == Bevel.STRAIGHT:
         height = FLOOR_STRAIGHT_BEVEL_HEIGHT
-        return [(floor_z, wall_inner_inset + height), (floor_z + height, wall_inner_inset)]
+        return [ProfilePoint(floor_z, wall_inner_inset + height), ProfilePoint(floor_z + height, wall_inner_inset)]
     radius = FLOOR_CURVED_BEVEL_RADIUS
     angles = [
         math.radians(90) * step / FLOOR_CURVED_BEVEL_SEGMENT_COUNT
@@ -66,7 +69,7 @@ def floor_bevel_profile(shape: BoxShape, floor_z: float) -> Profile:
     # The last inset equals the inset of the inner face of the wall exactly, so that the layer above it is extruded
     # straight.
     return [
-        (floor_z + radius * (1 - math.cos(angle)), wall_inner_inset + radius * (1 - math.sin(angle)))
+        ProfilePoint(floor_z + radius * (1 - math.cos(angle)), wall_inner_inset + radius * (1 - math.sin(angle)))
         for angle in angles
     ]
 
@@ -75,8 +78,8 @@ def wall_cavity(shape: BoxShape, floor_profile: Profile) -> Shape:
     """The cavity from the floor profile up: straight inner faces and the chamfer at the rim."""
     # The chamfer keeps its 45 degrees past the rim.
     rim_profile = [
-        (shape.rim_chamfer_bottom_z, shape.wall_inner_inset),
-        (shape.rim_z + CUT_OVERSHOOT, RIM_INNER_INSET - CUT_OVERSHOOT),
+        ProfilePoint(shape.rim_chamfer_bottom_z, shape.wall_inner_inset),
+        ProfilePoint(shape.rim_z + CUT_OVERSHOOT, RIM_INNER_INSET - CUT_OVERSHOOT),
     ]
     return profile_stack(shape.cells_width, shape.cells_length, [*floor_profile, *rim_profile])
 

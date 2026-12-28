@@ -20,8 +20,8 @@ A frame either fills a rectangular area or has a given number of 50 mm cells. A 
 | `margin` | `0.5` | Total amount in mm by which the frame is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
 | `max_piece_cells` | none | Most cells that a piece of the frame has in X and in Y, as a whole number of at least 1. Without it, only the size of the printer splits the frame. The key is refused when it would split nothing, which is when it is at least the number of columns and at least the number of rows |
 | `corners` | `"rounded"` | `"rounded"` or `"square"`. `"square"` makes the four outer corners of the whole frame square, so that the frame fills a rectangular space up to its corners. The openings of the cells keep their rounded corners, so the boxes fit as before. On a split frame, it applies to the outer corners of the whole frame |
-| `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the frame. Without it, the frame has no ears. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
-| `brim_ear_gap` | none | Distance in mm between each ear and the outline of the first layer of the frame. The key is refused without `brim_ear_diameter`. Without a gap, the process preset of Bambu Studio decides. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
+| `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the frame, from 5 to 20. Without it, the frame has no ears |
+| `brim_ear_gap` | none | Distance in mm between each ear and the outline of the first layer of the frame, from 0 to 2. The key is refused without `brim_ear_diameter`. Without a gap, the process preset of Bambu Studio decides |
 
 Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
@@ -33,8 +33,8 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 | `bevel` | `"curved"` | `"curved"` or `"straight"`: the shape of the bevel from the floor up to every wall and, in a ribbed box, every rib. `"curved"` is a quarter circle of 4.4 mm radius, from level with the floor to level with the vertical inner face. `"straight"` is a 45 degree bevel, 2.6 mm high |
 | `wall` | `1.2` | Thickness of the walls in mm: `1.2` or `0.8` |
 | `half_pitch_grooves` | `false` | `true` adds grooves at half cell pitch to the feet in a direction with a whole number of cells. The key is refused when neither direction has a whole number of cells. See [Stacking](#stacking) for when a box needs it |
-| `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the box. Without it, the box has no ears. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
-| `brim_ear_gap` | none | Distance in mm between each ear and the outline of the first layer of the box. The key is refused without `brim_ear_diameter`. Without a gap, the process preset of Bambu Studio decides. For the allowed range, see [What build returns](../../docs/modeling-rules.md#what-build-returns) |
+| `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the box, from 5 to 20. Without it, the box has no ears |
+| `brim_ear_gap` | none | Distance in mm between each ear and the outline of the first layer of the box, from 0 to 2. The key is refused without `brim_ear_diameter`. Without a gap, the process preset of Bambu Studio decides |
 
 ## Print settings
 
@@ -51,7 +51,7 @@ The check of the printer size and the splitting of the frame do not count the ea
 Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check these in the preview:
 
 - The 0.4 mm wide rim on the top layer has no gaps.
-- The chamfers at the rim and round the foot step evenly from layer to layer.
+- The chamfers at the rim and round the foot step evenly from layer to layer. At the four outer corners of the box, the steps are slightly wider near the underside of the box, between 2.4 and 2.9 mm above it.
 - The walls of 0.8 or 1.2 mm have no gaps.
 
 ## Assembly
@@ -73,7 +73,7 @@ A widened box is larger than its `size` by the leftover space. Every foot along 
 
 A widened box fits at the widened side. When it has half pitch feet in the widened direction, from a half cell in its size or from `half_pitch_grooves`, it can also stand in other places. These include cells that are not widened, if the leftover space in that direction is 25 mm or less.
 
-In each direction, a box that stands within one cell can shift by the size of that cell minus its own size, where a widened cell and a widened box include the leftover space. For example, a normal 1x1 box in a widened cell shifts by the leftover space. A box half a cell wide or long shifts by 25 mm in a normal cell, because the frame has no ridge on half cell lines. A box that crosses a cell line with a groove over the ridge is held in that direction. Where a box fills its cell, 0.35 mm is left between each ridge and the outer edge of the box.
+In each direction, a box that stands within one cell can shift by the size of that cell minus its own size, where a widened cell and a widened box include the leftover space. For example, a normal 1x1 box in a widened cell shifts by the leftover space. A box half a cell wide or long shifts by 25 mm in a normal cell, because the frame has no ridge on half cell lines. A box that crosses a cell line with a groove over the ridge is held in that direction. Where a box fills its cell, 0.35 mm is left between each ridge and the straight sides of the outer edge of the box. The corners have more.
 
 The config does not say where a box stands, so the boxes overlap each other and the frame in `assembly.step`. The pieces of a split frame lie there where they are used.
 
@@ -81,7 +81,7 @@ The config does not say where a box stands, so the boxes overlap each other and 
 
 The sides of the feet rise at 45 degrees until those of neighbouring feet meet, so each groove under a box is a V.
 
-A box normally rests with its outer edge on the chamfer inside the rim below. The grooves between its feet have more space and then do not touch.
+A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. For this, its four outer corners are rounded more from the underside up to 2.4 mm above it, which is the height of a rim. This leaves 0.3 mm to that chamfer along the diagonal instead of the 0.1 mm along the sides. The grooves between its feet also have more space and normally do not touch.
 
 A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and rests one 0.2 mm layer lower, so that stack ends lower. Floor designs, bevels and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
 
@@ -117,7 +117,7 @@ A widened box rests as usual on a box widened in the same way. For a normal 1x1 
 
 Check that the boxes drop into the frame freely, stand flat and keep their corners down. Compare the floor designs and the wall thicknesses. Stack 1+1 units against the 2 unit box, and 1+2 against the 3 unit box. Check that each upper box rests on the rim without rocking and that the stacks end at the same height.
 
-Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes of 1 unit under its corners. See whether the 2x3 boxes need more clearance in the frame. If they do, make the ridge of the frame narrower and keep the foot of the box, because the outer edge of a box also sets its height in a stack.
+Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes of 1 unit under its corners. See whether the 2x3 boxes need more clearance in the frame. If they do, make the ridge of the frame narrower and keep the foot of the box, because the straight sides of the outer edge of a box also set its height in a stack.
 
 [examples/full_set.toml](examples/full_set.toml) is a fuller set to try the stack. It has a 4x4 frame, 1x1 boxes of 1, 2, 3 and 4 units, and boxes of other sizes: 0.5x1, 1.5x1, 2x1 and 3x2. Compare the heights of the stacks listed in [Stacking](#stacking).
 
@@ -133,7 +133,7 @@ The exported meshes of the 2x3 boxes of 1 unit, with the default curved bevel, h
 |---|---|
 | Flat, 1.2 mm | 95.2 cm³ |
 | Ribbed, 1.2 mm | 29.2 cm³ |
-| Ribbed, 0.8 mm | 25.3 cm³ |
+| Ribbed, 0.8 mm | 25.2 cm³ |
 
 The flat box uses less filament than its volume suggests, because its thick floor is printed with infill.
 
@@ -157,6 +157,7 @@ No print has confirmed the following:
 - The fit of a box in the frame.
 - The fit of the guidance pins in their slots, and the bridge over each slot.
 - How the grooves print where their two sides meet.
+- That the straight sides carry a stack while the outer corners stay clear.
 - How well the brim ears hold these parts and how cleanly they come off.
 
 ## Credits
