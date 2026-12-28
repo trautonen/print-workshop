@@ -136,6 +136,16 @@ Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes 
 
 [examples/joint_test.toml](examples/joint_test.toml) is a test print for the guidance pins. Print it before a large frame. It makes two frame pieces of one cell with one joint. Check that the pins go into the slots by hand, that the joint faces close, that both pieces lie flat and that there is room for glue.
 
+[examples/groove_test.toml](examples/groove_test.toml) is a small and quick test print for the grooves and the fit. Print it before a larger set. It has a 2x2 frame and two 1x1 boxes of 1 unit with half pitch grooves, so each box has four feet with one crossing of grooves, groove ends and outer corners. One box is ribbed with 0.8 mm walls, and the other is flat with 1.2 mm walls. Before printing, open the `.3mf` files in Bambu Studio as a project, because importing only the geometry loses the bridge direction and the painted seams. Keep 0.2 mm layers, because the height of the groove roofs is made for them.
+
+On the printed boxes, check these places:
+
+- The middle of the four feet, where the longest bridge lines are, 3.8 mm long.
+- The 2 lines at each groove end, which hold only to the wall.
+- The lower edge of the walls across the groove ends, which must be level.
+
+Then check that each box drops freely into a cell of the frame, and also over the crossing of the frame, half a cell off in both directions. Check that it stands flat and that the two boxes stack in both orders without rocking.
+
 [examples/brim_ears.toml](examples/brim_ears.toml) is a test print for brim ears. It has a 2x2 frame, a ribbed 2x2 box and a 1x1 box, all with 12 mm ears and a gap of 0.05 mm, and a 1x1 box without ears to compare. Before printing, open the `.3mf` files in Bambu Studio and check that an ear sits at each of the four corners of the frame and of each box with ears. After printing, check that the corners stayed on the plate and that the ears come off cleanly.
 
 The exported meshes of the 2x3 boxes of 1 unit, each with the default bevel of its floor, have these volumes:

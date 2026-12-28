@@ -1,0 +1,17 @@
+# Test print for the grooves and the fit. Print it before a larger set. Check that the flat roofs of the grooves bridge
+# cleanly, that the lower edge of the walls is level, that each box drops into a cell of the frame and also stands over
+# the middle of the frame, half a cell off in both directions, and that the two boxes stack in both orders.
+[frame]
+grid = [2, 2]
+
+[[box]]
+size = [1, 1, 1]
+floor = "ribbed"
+wall = 0.8
+half_pitch_grooves = true
+
+[[box]]
+size = [1, 1, 1]
+floor = "flat"
+wall = 1.2
+half_pitch_grooves = true
