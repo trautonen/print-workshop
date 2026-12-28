@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from enum import ReprEnum
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -58,6 +59,12 @@ class BrimEars:
     """
 
 
+class BridgeDirection(float, ReprEnum):
+    """The directions that the lines in the external bridges of a part can have, in degrees from X on the plate."""
+
+    DIAGONAL = 45
+
+
 @dataclass(frozen=True)
 class Part:
     """A printed part, modelled where it sits in the assembly."""
@@ -75,6 +82,11 @@ class Part:
     xy_scale: float = 1.0
     seam: SeamPainter | None = None
     brim_ears: BrimEars | None = None
+    bridge_direction: BridgeDirection | None = None
+    """The direction of the lines in external bridges, in degrees from X on the plate, after print_rotation.
+
+    None leaves the direction to Bambu Studio.
+    """
     bodies: int = 1
     """Separate bodies expected in the mesh."""
 

@@ -102,6 +102,11 @@ class BoxShape:
         return len(rows)
 
     @property
+    def has_grooves(self) -> bool:
+        """Whether grooves run under the box, between its feet. A box with one foot has none."""
+        return self.foot_column_count * self.foot_row_count > 1
+
+    @property
     def outside_seam_column(self) -> int:
         """The column of feet where the seam of the outside wall runs up at the back.
 

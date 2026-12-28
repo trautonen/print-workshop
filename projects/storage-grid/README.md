@@ -58,6 +58,8 @@ The seams of every box are always painted, and no config key turns them off or m
 
 Bambu Studio chooses the seam of the small closed holes where two grooves cross, near the height where the feet join.
 
+The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file, so open that file in Bambu Studio as a project. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves.
+
 Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check these in the preview:
 
 - The 0.4 mm wide rim on the top layer has no gaps.

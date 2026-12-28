@@ -129,11 +129,13 @@ def write_3mf(mesh: PartMesh, path: Path) -> None:
 
 def object_settings(part: Part) -> dict[str, str]:
     """The slicer settings of the part's object, by the key that Bambu Studio reads."""
-    if part.brim_ears is None:
-        return {}
-    settings = {"brim_type": "brim_ears"}
-    if part.brim_ears.gap is not None:
-        settings["brim_object_gap"] = f"{part.brim_ears.gap:g}"
+    settings: dict[str, str] = {}
+    if part.brim_ears is not None:
+        settings["brim_type"] = "brim_ears"
+        if part.brim_ears.gap is not None:
+            settings["brim_object_gap"] = f"{part.brim_ears.gap:g}"
+    if part.bridge_direction is not None:
+        settings["bridge_angle"] = f"{part.bridge_direction:g}"
     return settings
 
 
