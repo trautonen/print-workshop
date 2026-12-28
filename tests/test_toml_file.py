@@ -87,6 +87,18 @@ def test_says_what_is_wrong_and_what_to_change_for_a_pydantic_error():
     assert "colour" in messages[places.index("colour")]
 
 
+def test_reports_only_the_wrong_key_when_another_default_follows_from_it():
+    class Tray(BaseModel):
+        width: float
+        depth: float = Field(default_factory=lambda data: data["width"])
+
+    with pytest.raises(ValidationError) as error:
+        Tray.model_validate({"width": "wide"})
+
+    [line] = describe_validation_error(error.value)
+    assert line.startswith("width: ")
+
+
 def test_lists_the_choices_as_bare_values():
     class Tray(BaseModel):
         style: Literal["inlay", "insert", "glued"]
