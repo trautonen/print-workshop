@@ -23,9 +23,26 @@ MAX_EAR_DIAMETER = 20.0
 MIN_EAR_GAP = 0.0
 MAX_EAR_GAP = 2.0
 
-type SeamPainter = Callable[[NDArray[np.float64], NDArray[np.int64]], NDArray[np.bool_]]
-"""Gets the vertices (n, 3) and triangles (m, 3) of a part's body as it stands on the plate, before scaling.
-Returns which triangles to paint as the seam."""
+
+@dataclass(frozen=True)
+class SeamStroke:
+    """A piece of seam painting on a part's body. The strokes of a part add up, also on one triangle."""
+
+    mask: NDArray[np.bool_]
+    """Which of the body's triangles the stroke may paint."""
+    line: NDArray[np.float64] | None = None
+    """Points (k, 3) of a polyline, at least two. The paint is a narrow strip along it, within the masked triangles.
+
+    None paints every masked triangle whole.
+    """
+
+
+type SeamPainter = Callable[[NDArray[np.float64], NDArray[np.int64]], list[SeamStroke]]
+"""Gets the vertices (n, 3) and triangles (m, 3) of a part's body and returns the strokes of its seam.
+
+The vertices and the lines of the strokes are in millimetres, of the body turned by print_rotation and standing on
+z = 0, before xy_scale.
+"""
 
 
 @dataclass(frozen=True)

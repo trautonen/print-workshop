@@ -6,18 +6,15 @@ from collections.abc import Sequence
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-import numpy as np
 import trimesh
 from build123d import Compound, export_step
 from build123d.topology import Shape
-from numpy.typing import NDArray
 
 from workshop.error import WorkshopError
 from workshop.mesh import PartMesh
 from workshop.model import ASSEMBLY_NAME, BrimEars, Model, Part, inlay_file_name
 
 XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n'
-SEAM_ENFORCER = "4"  # Bambu Studio's paint code for a whole triangle marked "enforce seam".
 EAR_DEPTH_BELOW_PLATE = 0.0001  # In mm. Bambu Studio skips an ear point above the plate.
 CONTENT_TYPES = (
     f"{XML_HEADER}"
@@ -99,11 +96,11 @@ def write_3mf(mesh: PartMesh, path: Path) -> None:
     """
     part = mesh.part
     object_name = attribute(part.object_name or part.name)
-    bodies = [(part.body_name or part.name, mesh.body, mesh.painted)]
-    bodies += [(inlay_name, inlay, np.zeros(len(inlay.faces), dtype=bool)) for inlay_name, inlay in mesh.inlays.items()]
+    bodies = [(part.body_name or part.name, mesh.body, mesh.seam_codes)]
+    bodies += [(inlay_name, inlay, [""] * len(inlay.faces)) for inlay_name, inlay in mesh.inlays.items()]
     assembly_id = len(bodies) + 1
     objects = "".join(
-        object_xml(number, name, body, painted) for number, (name, body, painted) in enumerate(bodies, start=1)
+        object_xml(number, name, body, seam_codes) for number, (name, body, seam_codes) in enumerate(bodies, start=1)
     )
     components = "".join(f'<component objectid="{number}"/>' for number in range(1, assembly_id))
     model = (
@@ -151,12 +148,12 @@ def brim_ear_points(mesh: PartMesh, brim_ears: BrimEars) -> str:
     return f"brim_points_format_version=1\nobject_id=1|{points}\n"
 
 
-def object_xml(number: int, name: str, body: trimesh.Trimesh, painted: NDArray[np.bool_]) -> str:
-    """The 3MF element of one object, with the painted triangles marked as the seam."""
+def object_xml(number: int, name: str, body: trimesh.Trimesh, seam_codes: Sequence[str]) -> str:
+    """The 3MF element of one object, with the seam painted on its triangles."""
     vertices = "".join(f'<vertex x="{x:.6f}" y="{y:.6f}" z="{z:.6f}"/>' for x, y, z in body.vertices)
     triangles = "".join(
-        f'<triangle v1="{a}" v2="{b}" v3="{c}"' + (f' paint_seam="{SEAM_ENFORCER}"/>' if is_painted else "/>")
-        for (a, b, c), is_painted in zip(body.faces, painted, strict=True)
+        f'<triangle v1="{a}" v2="{b}" v3="{c}"' + (f' paint_seam="{code}"/>' if code else "/>")
+        for (a, b, c), code in zip(body.faces, seam_codes, strict=True)
     )
     return (
         f'<object id="{number}" name="{attribute(name)}" type="model"><mesh>'
