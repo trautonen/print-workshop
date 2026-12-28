@@ -1,4 +1,4 @@
-# From Bambu Studio's profile of this printer, in mm. The values are the same for every nozzle size.
+# From Bambu Studio's profile of this printer. The plate and nozzle tables are in mm and the same for every nozzle size.
 # X runs from left to right and Y from front to back, both from the plate's front left corner.
 name = "Bambu Lab X2D"
 
@@ -17,3 +17,9 @@ name = "Bowden"
 reach_x = [20.5, 256]
 reach_y = [0, 256]
 max_height = 256
+
+# System profiles for the 0.4 nozzle and 0.2 mm layers. Bambu Studio and OrcaSlicer use the same names.
+[slicer_profiles]
+machine = "Bambu Lab X2D 0.4 nozzle"
+process = "0.20mm Standard @BBL X2D"
+filament = "Bambu PLA Basic @BBL X2D 0.4 nozzle"

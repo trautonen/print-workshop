@@ -52,12 +52,22 @@ class Nozzle(TomlTable):
         return height <= self.max_height and (stands or turned)
 
 
+class SlicerProfiles(TomlTable):
+    """The names of the system profiles that Bambu Studio and OrcaSlicer slice with."""
+
+    machine: str
+    process: str
+    filament: str
+
+
 class Printer(TomlTable):
-    """A printer in printers/, with its plate and nozzles."""
+    """A printer in printers/, with its plate, nozzles and slicer profiles."""
 
     name: str
     plate: Plate
     nozzles: tuple[Nozzle, ...] = Field(alias="nozzle", min_length=1)
+    slicer_profiles: SlicerProfiles | None = None
+    """None for a printer that `workshop slice` cannot slice for."""
 
     @model_validator(mode="after")
     def check_reach(self) -> Self:
