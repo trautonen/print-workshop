@@ -62,7 +62,7 @@ Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check
 
 - The 0.4 mm wide rim on the top layer has no gaps.
 - The chamfers at the rim and round the foot step evenly from layer to layer.
-- The lines over each groove run diagonally and end on the feet, except at each groove end. There, 2 or 3 lines hold only to the wall, with up to 2 shorter ones beside them.
+- The lines over each groove run diagonally and end on the feet, except at each groove end. There, 1 to 3 lines hold only to the wall, with up to 2 shorter ones beside them.
 - The walls of 0.8 or 1.2 mm have no gaps.
 
 ## Assembly
@@ -84,17 +84,17 @@ A widened box is larger than its `size` by the leftover space. Every foot along 
 
 A widened box fits at the widened side. When it has half pitch feet in the widened direction, from a half cell in its size or from `half_pitch_grooves`, it can also stand in other places. These include cells that are not widened, if the leftover space in that direction is 25 mm or less.
 
-In each direction, a box that stands within one cell can shift by the size of that cell minus its own size, where a widened cell and a widened box include the leftover space. For example, a normal 1x1 box in a widened cell shifts by the leftover space. A box half a cell wide or long shifts by 25 mm in a normal cell, because the frame has no ridge on half cell lines. A box that crosses a cell line with a groove over the ridge is held in that direction. Where a box fills its cell, 0.35 mm is left between each ridge and the straight sides of the outer edge of the box. The corners have more.
+In each direction, a box that stands within one cell can shift by the size of that cell minus its own size, where a widened cell and a widened box include the leftover space. For example, a normal 1x1 box in a widened cell shifts by the leftover space. A box half a cell wide or long shifts by 25 mm in a normal cell, because the frame has no ridge on half cell lines. A box that crosses a cell line with a groove over the ridge is held in that direction. Where a box fills its cell, 0.15 mm is left between each ridge and the straight sides of the outer edge of the box. The corners have more.
 
 The config does not say where a box stands, so the boxes overlap each other and the frame in `assembly.step`. The pieces of a split frame lie there where they are used.
 
 ## Stacking
 
-Each groove under a box has 45 degree sides and closes with a flat roof 0.9 mm wide, 2.8 mm above the underside. The lower edge of the walls is level all round, 2.9 mm above the underside.
+Each groove under a box has 45 degree sides and closes with a flat roof 0.7 mm wide, 2.8 mm above the underside. The lower edge of the walls is level all round, 2.9 mm above the underside.
 
 A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. The outer corners stay clear because the foot has a larger corner radius than the inside of the rim. This leaves about 0.26 mm to that chamfer at the corners and 0.1 mm at the sides. The grooves between its feet also have more space and normally do not touch.
 
-A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and rests one 0.2 mm layer lower, so that stack ends lower. Floor designs, bevels and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
+A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and can rest up to one 0.2 mm layer lower, so that stack can end lower. Floor designs, bevels and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
 
 Whether a box needs `half_pitch_grooves` depends on each of its directions:
 
@@ -140,7 +140,7 @@ Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes 
 
 On the printed boxes, check these places:
 
-- The middle of the four feet, where the longest bridge lines are, 3.8 mm long.
+- The middle of the four feet, where the longest bridge lines are, 2.8 mm long.
 - The 2 lines at each groove end that hold only to the wall, with up to 2 shorter ones beside them at some ends.
 - The lower edge of the walls across the groove ends, which must be level.
 
@@ -152,9 +152,9 @@ The exported meshes of the 2x3 boxes of 1 unit, each with the default bevel of i
 
 | Floor and wall | Bevel | Volume |
 |---|---|---|
-| Flat, 1.2 mm | curved | 63.0 cm³ |
-| Ribbed, 1.2 mm | straight | 31.1 cm³ |
-| Ribbed, 0.8 mm | straight | 27.1 cm³ |
+| Flat, 1.2 mm | curved | 63.2 cm³ |
+| Ribbed, 1.2 mm | straight | 31.3 cm³ |
+| Ribbed, 0.8 mm | straight | 27.3 cm³ |
 
 The flat box uses less filament than its volume suggests, because its thick floor is printed with infill.
 

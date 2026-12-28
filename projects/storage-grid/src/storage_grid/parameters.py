@@ -20,7 +20,7 @@ NOZZLE_REACH_TOLERANCE = 1e-6
 # The guidance pins of a joint between two pieces of the frame, and the slots that they go into.
 PIN_WIDTH = 5.0  # Along the joint.
 PIN_HEIGHT = 3 * LAYER_HEIGHT
-# A longer pin needs a slot that nearly breaks through the side of the ridge.
+# A longer pin needs a deeper slot, which leaves less plastic to the side of the ridge.
 PIN_REACH = 0.9
 PIN_ROOT_DEPTH = 0.5  # How far a pin runs back into its own ridge, so that the two join into one body.
 PIN_TIP_CHAMFER = 0.4  # Of the two tip corners, in plan.
@@ -50,11 +50,11 @@ RIM_INNER_INSET = BOX_CLEARANCE_PER_SIDE + RIM_WIDTH
 SEAT_CLEARANCE_PER_SIDE = 0.1
 # Between a side of a foot at the outer edge of a box and a ridge of the frame. Not a named fit, because it also sets
 # the insets of the ridges, so a corrected fit in hardware/fits.toml must not move it.
-FRAME_CLEARANCE_PER_SIDE = 0.35
+FRAME_CLEARANCE_PER_SIDE = 0.15
 # Added to both clearances above on a side of a foot in a groove. The straight sides of the outer edge normally
 # position and carry a box, so the grooves in the middle keep more space. Where no rim or ridge is at the outer edge,
 # the grooves do so, and this value then affects how low the box sits in a stack and how far it can shift in the frame.
-GROOVE_EXTRA_CLEARANCE_PER_SIDE = 0.2
+GROOVE_EXTRA_CLEARANCE_PER_SIDE = 0.1
 # Of a ridge of the frame, and of a rim above the height units of its box. Both go into the grooves of a box.
 RIM_AND_RIDGE_HEIGHT = 12 * LAYER_HEIGHT
 # Added to the height of a rim. A positive value raises the box above. Only multiples of the 0.2 mm layer height keep
