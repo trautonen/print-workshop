@@ -10,14 +10,10 @@ from dataclasses import dataclass
 
 from .cell import CentreAndSize, Frame, cell_centres_and_sizes, cell_sizes
 from .config import BoxConfig
+from .outline import Side
 from .parameters import (
     BOX_CLEARANCE_PER_SIDE,
     CELL_SIZE,
-    FLOOR_STRAIGHT_BEVEL_HEIGHT,
-    FOOT_BOTTOM_INSET,
-    FOOT_FLOOR_THICKNESS,
-    FOOT_SIDE_THICKNESS,
-    GROOVE_EXTRA_CLEARANCE_PER_SIDE,
     HALF_CELL_SIZE,
     HEIGHT_UNIT,
     RIM_AND_RIDGE_HEIGHT,
@@ -28,9 +24,10 @@ from .parameters import (
 
 @dataclass(frozen=True)
 class Footprint:
-    """The lines that a foot or its hollow is inset from: their centre and the distances between them.
+    """The lines that a foot and its hollow are inset from: their centre and the distances between them.
 
-    It also holds the column and row of the foot. A hollow has the column and row of the foot that it is in.
+    They are cell lines of the frame and, with half pitch grooves, also half cell lines. It also holds the column and
+    row of the foot and which of its sides are at a groove. A hollow has these of the foot that it is in.
     """
 
     centre_x: float
@@ -41,6 +38,8 @@ class Footprint:
     """The column of the foot, counted from the left, starting at zero."""
     row: int
     """The row of the foot, counted from the front, starting at zero."""
+    groove_sides: frozenset[Side]
+    """The sides that have a groove between this foot and the next one."""
 
 
 @dataclass(frozen=True)
@@ -82,23 +81,49 @@ class BoxShape:
         return self.config.size[1] * CELL_SIZE + self.extra_length
 
     @property
-    def feet(self) -> list[Footprint]:
-        """The feet of the box.
+    def footprints(self) -> list[Footprint]:
+        """The footprint of each foot of the box, column by column from the front.
 
         A direction has half pitch feet when requested, or when its cells are not a whole number.
         """
-        return self.footprints(GROOVE_EXTRA_CLEARANCE_PER_SIDE)
+        columns, rows = self.footprint_grid
+        return [
+            Footprint(
+                centre_x, centre_y, width, length, column, row, groove_sides(column, row, len(columns), len(rows))
+            )
+            for column, (centre_x, width) in enumerate(columns)
+            for row, (centre_y, length) in enumerate(rows)
+        ]
+
+    @property
+    def footprint_grid(self) -> tuple[list[CentreAndSize], list[CentreAndSize]]:
+        """The `footprint_row` of the columns in X and that of the rows in Y."""
+        cells_x, cells_y, _ = self.config.size
+        is_half_pitch_requested = self.config.half_pitch_grooves
+        columns = footprint_row(
+            cells_x,
+            is_half_pitch_requested=is_half_pitch_requested,
+            extra=self.extra_width,
+            is_last_widened=self.frame.is_right_column_widened,
+        )
+        rows = footprint_row(
+            cells_y,
+            is_half_pitch_requested=is_half_pitch_requested,
+            extra=self.extra_length,
+            is_last_widened=self.frame.is_back_row_widened,
+        )
+        return columns, rows
 
     @property
     def foot_column_count(self) -> int:
         """How many columns of feet the box has, where half pitch feet count."""
-        columns, _ = self.footprint_grid(GROOVE_EXTRA_CLEARANCE_PER_SIDE)
+        columns, _ = self.footprint_grid
         return len(columns)
 
     @property
     def foot_row_count(self) -> int:
         """How many rows of feet the box has, where half pitch feet count."""
-        _, rows = self.footprint_grid(GROOVE_EXTRA_CLEARANCE_PER_SIDE)
+        _, rows = self.footprint_grid
         return len(rows)
 
     @property
@@ -123,49 +148,6 @@ class BoxShape:
         return self.foot_column_count // 2
 
     @property
-    def hollows(self) -> list[Footprint]:
-        """The hollow in each foot of a ribbed floor."""
-        # On a groove side, the line of a hollow lies this far outside that of its foot, which keeps the side of the
-        # hollow FOOT_SIDE_THICKNESS from the side of the foot with the straight bevel. The curved bevel uses the same
-        # line, so that the faces of the ribs and walls do not depend on the bevel.
-        straight_bevel_top_z = FOOT_FLOOR_THICKNESS + FLOOR_STRAIGHT_BEVEL_HEIGHT
-        beyond_foot_line = self.wall_inner_inset + straight_bevel_top_z - (FOOT_BOTTOM_INSET + FOOT_SIDE_THICKNESS)
-        return self.footprints(GROOVE_EXTRA_CLEARANCE_PER_SIDE - beyond_foot_line)
-
-    def footprints(self, groove_extra_clearance_per_side: float) -> list[Footprint]:
-        """The footprint of each foot of the box, or of the hollow in each foot, column by column from the front.
-
-        `groove_extra_clearance_per_side` is the distance from the middle of a groove to each footprint line on that
-        groove.
-        """
-        columns, rows = self.footprint_grid(groove_extra_clearance_per_side)
-        return [
-            Footprint(centre_x, centre_y, width, length, column, row)
-            for column, (centre_x, width) in enumerate(columns)
-            for row, (centre_y, length) in enumerate(rows)
-        ]
-
-    def footprint_grid(self, groove_extra_clearance_per_side: float) -> tuple[list[CentreAndSize], list[CentreAndSize]]:
-        """The `footprint_row` of the columns in X and that of the rows in Y."""
-        cells_x, cells_y, _ = self.config.size
-        is_half_pitch_requested = self.config.half_pitch_grooves
-        columns = footprint_row(
-            cells_x,
-            groove_extra_clearance_per_side,
-            is_half_pitch_requested=is_half_pitch_requested,
-            extra=self.extra_width,
-            is_last_widened=self.frame.is_right_column_widened,
-        )
-        rows = footprint_row(
-            cells_y,
-            groove_extra_clearance_per_side,
-            is_half_pitch_requested=is_half_pitch_requested,
-            extra=self.extra_length,
-            is_last_widened=self.frame.is_back_row_widened,
-        )
-        return columns, rows
-
-    @property
     def rim_z(self) -> float:
         """The height of the top of the rim."""
         return self.config.size[2] * HEIGHT_UNIT + RIM_AND_RIDGE_HEIGHT + SEAT_HEIGHT_CORRECTION
@@ -182,31 +164,24 @@ class BoxShape:
 
 
 def footprint_row(
-    cells: float,
-    groove_extra_clearance_per_side: float,
-    *,
-    is_half_pitch_requested: bool,
-    extra: float,
-    is_last_widened: bool,
+    cells: float, *, is_half_pitch_requested: bool, extra: float, is_last_widened: bool
 ) -> list[CentreAndSize]:
     """For each foot in one direction, the centre of its two lines and the distance between them.
 
-    The outlines of the foot or of its hollow are inset from these lines. The last foot, or else the first, is longer by
-    `extra`. A line on an outer edge of the box's area stays there. A line on a groove is
-    `groove_extra_clearance_per_side` from the middle of the groove, which lies on a cell line of the frame or, with
-    half pitch grooves, also on a half cell line. A positive value of `groove_extra_clearance_per_side` puts the line
-    inside the cell or half cell of its foot or hollow, and a negative value puts it beyond the middle of the groove.
+    The lines are cell lines of the frame or, with half pitch grooves, also half cell lines. The last foot, or else the
+    first, is longer by `extra`.
     """
     pitch = HALF_CELL_SIZE if is_half_pitch_requested or not cells.is_integer() else CELL_SIZE
     count = round(cells * CELL_SIZE / pitch)
-    sizes = cell_sizes(count, extra, is_last_widened=is_last_widened, size=pitch)
-    row = []
-    for index, (centre, size) in enumerate(cell_centres_and_sizes(sizes)):
-        low = centre - size / 2
-        high = centre + size / 2
-        if index > 0:
-            low += groove_extra_clearance_per_side
-        if index < count - 1:
-            high -= groove_extra_clearance_per_side
-        row.append(((low + high) / 2, high - low))
-    return row
+    return cell_centres_and_sizes(cell_sizes(count, extra, is_last_widened=is_last_widened, size=pitch))
+
+
+def groove_sides(column: int, row: int, column_count: int, row_count: int) -> frozenset[Side]:
+    """The sides of the foot in `column` and `row` that are not at the outer edge of the box."""
+    is_at_groove = {
+        Side.LEFT: column > 0,
+        Side.RIGHT: column < column_count - 1,
+        Side.FRONT: row > 0,
+        Side.BACK: row < row_count - 1,
+    }
+    return frozenset(side for side, is_side_at_groove in is_at_groove.items() if is_side_at_groove)

@@ -6,12 +6,6 @@ CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin
 CELL_SIZE = 50.0
 HALF_CELL_SIZE = CELL_SIZE / 2
 HEIGHT_UNIT = 20.0
-# At the lines of an area. An outline inset from them has this radius minus the inset, but never less than
-# MIN_OUTLINE_CORNER_RADIUS. A ProfilePoint can add an extra radius to it.
-CELL_CORNER_RADIUS = 4.4
-# It keeps the same eight edges in an outline that is inset further than the cell corner radius, so that a loft to
-# another outline closes. It is too small to matter in print.
-MIN_OUTLINE_CORNER_RADIUS = 0.1
 LAYER_HEIGHT = 0.2  # Of the print. Heights that have to fall between two layers are whole multiples of it.
 
 # Frame.
@@ -36,9 +30,14 @@ PIN_CLEARANCE_PER_SIDE = 0.15
 PIN_SLOT_EXTRA_DEPTH = 0.3  # How much deeper a slot is than its pin reaches, so that the joint faces close.
 PIN_SLOT_HEIGHT = PIN_HEIGHT + 2 * LAYER_HEIGHT  # Two layers stay free above a pin.
 
+# The corner radii of the outlines, each the same at every height.
+OUTSIDE_CORNER_RADIUS = 1.1  # Of the outer edge of a box and of the frame.
+INSIDE_CORNER_RADIUS = 0.8  # Of the cavity, rim and hollows of a box and of the openings of the frame.
+FOOT_GROOVE_CORNER_RADIUS = 0.9  # Of a corner of a foot with at least one side at a groove.
+
 # The fit of a box in the frame and on another box. Insets are horizontal distances from the lines of an area: the cell
-# lines for the outer edge and walls of a box and for the frame, and the lines of a Footprint for a foot or a hollow. A
-# footprint line stays on the cell line at the outer edge of a box and is off the middle of the groove on a groove side.
+# lines for the outer edge and walls of a box and for the frame, and the cell lines and half cell lines of a Footprint
+# for a foot or a hollow.
 RIM_WIDTH = 0.4  # Of the blunt top of a rim.
 # The space between the body of a box and its cell line, so two neighbours have twice this between them. Not a named
 # fit, because the insets of the rim and the foot are calculated from it, so a corrected fit in hardware/fits.toml must
@@ -64,11 +63,6 @@ SEAT_HEIGHT_CORRECTION = 0.0
 # The straight sides of the outer edge of a box are one 45 degree chamfer from the flat underside to the body.
 FOOT_BOTTOM_INSET = RIM_INNER_INSET + SEAT_CLEARANCE_PER_SIDE + RIM_AND_RIDGE_HEIGHT
 BOX_BODY_BOTTOM_Z = FOOT_BOTTOM_INSET - BOX_CLEARANCE_PER_SIDE  # Where the chamfer of the outer edge ends.
-# Added to the corner radius of the outer edge at the four outer corners of a box, from the underside of the box up to
-# RIM_AND_RIDGE_HEIGHT above it. One sloped step above that returns to the corner of the body. Straight sides print more
-# accurately than rounded corners, so the sides must carry a stack and the corners must not touch the rim below. This
-# adds about 0.2 mm of clearance along the diagonal, which makes 0.3 mm to the rim chamfer below.
-FOOT_OUTER_CORNER_EXTRA_RADIUS = 0.5
 # Where the 45 degree side would reach the plate.
 RIDGE_SLOPE_INSET_AT_PLATE = FOOT_BOTTOM_INSET - FRAME_CLEARANCE_PER_SIDE
 RIDGE_TOP_INSET = RIDGE_SLOPE_INSET_AT_PLATE - RIM_AND_RIDGE_HEIGHT
@@ -81,28 +75,32 @@ BOX_CELLS_STEP = HALF_CELL_SIZE / CELL_SIZE  # In cells.
 MIN_BOX_CELLS = BOX_CELLS_STEP
 
 # Box floor and walls.
-FOOT_FLOOR_THICKNESS = 5 * LAYER_HEIGHT  # Below a hollow of a ribbed floor.
-# Of the flat floor and of the ribs. It lies above the highest point of the grooves, which is where they cross, at about
-# 5.16 mm.
-FLOOR_TOP_Z = 30 * LAYER_HEIGHT
+GROOVE_ROOF_Z = 14 * LAYER_HEIGHT  # The flat top of a groove, on a layer line so that it prints as a bridge.
+FLAT_FLOOR_TOP_Z = 19 * LAYER_HEIGHT
+FOOT_FLOOR_THICKNESS = 6 * LAYER_HEIGHT  # Below a hollow of a ribbed floor.
 DEFAULT_FLOOR = "flat"
 # A bevel goes from a floor up to the walls and, in the hollows of a ribbed floor, also to the ribs. On the flat floor
 # it makes the change to the wall gradual, which is intended to avoid a visible line on the outside where the walls
 # start.
-DEFAULT_BEVEL = "curved"
-# The width and height of the straight bevel, which is at 45 degrees. It also positions the hollows of a ribbed floor
-# with the curved bevel, so that the faces of the ribs and walls are the same with both.
-FLOOR_STRAIGHT_BEVEL_HEIGHT = 13 * LAYER_HEIGHT
-# Of the quarter circle of the curved bevel. It keeps the plastic along the grooves about as thick as the straight bevel
-# does.
-FLOOR_CURVED_BEVEL_RADIUS = 22 * LAYER_HEIGHT
-# Straight segments that follow the quarter circle. They stay within 0.01 mm of it, on the side of thicker plastic.
-FLOOR_CURVED_BEVEL_SEGMENT_COUNT = 12
-# The horizontal distance from the outside of a foot to its hollow along the straight sides of the grooves. With the
-# straight bevel, this distance is three lines of a 0.4 mm nozzle. The outer sides are thicker. The corners where
-# grooves cross are thinner, also as horizontal distances with the straight bevel: 0.91 mm with 1.2 mm walls and 1.08 mm
-# with 0.8 mm walls.
-FOOT_SIDE_THICKNESS = 1.2
+DEFAULT_FLAT_FLOOR_BEVEL = "curved"
+DEFAULT_RIBBED_FLOOR_BEVEL = "straight"
+# Also the radius of each arc of the curved bevel that starts level with a floor, at a wall or at a rib.
+BEVEL_HEIGHT = 15 * LAYER_HEIGHT
+RIB_TOP_Z = FOOT_FLOOR_THICKNESS + BEVEL_HEIGHT
+# The top of a rib over a groove: flat with the straight bevel and round with the curved one. A narrower rib leaves the
+# bridge lines over the groove without support on the feet.
+STRAIGHT_RIB_TOP_HALF_WIDTH = 0.65
+CURVED_RIB_TOP_RADIUS = 1.55
+# At the very top of a round rib, so that two hollows do not meet in a line of no width.
+MIN_CURVED_RIB_HALF_WIDTH = 0.02
+# Of the plastic between the curved bevel and the outer chamfer of the box, at right angles to the chamfer. Where a
+# quarter circle would leave less, the middle of the curve is a 45 degree line at this distance.
+MIN_CURVED_BEVEL_THICKNESS = 0.85
+# Straight segments that follow a quarter circle of the curved bevel, and other arcs in steps of the same angle. They
+# stay within 0.01 mm of their arc. An even count puts a point at 45 degrees, where an arc meets a 45 degree line.
+CURVED_BEVEL_SEGMENT_COUNT = 10
+# Heights of a hollow that are closer than this would make sliver layers, which are fragile and slow to build.
+HEIGHT_MERGE_TOLERANCE = 0.005
 THIN_WALL_THICKNESS = 0.8
 THICK_WALL_THICKNESS = 1.2
 DEFAULT_WALL_THICKNESS = THICK_WALL_THICKNESS
@@ -113,10 +111,11 @@ DEFAULT_WALL_THICKNESS = THICK_WALL_THICKNESS
 # outer wall lines, where 0.05 mm more or less can already move a seam.
 OUTSIDE_WALL_SEAM_END_BELOW_RIM = 0.65
 INSIDE_WALL_SEAM_END_BELOW_RIM = 2 * LAYER_HEIGHT
-# Where the seam of a foot ends when it does not run on up the back wall. Neighbouring feet meet at about 3.25 mm, and
-# paint nearer to that height would also mark the facing foot.
-FOOT_SEAM_END_Z = BOX_BODY_BOTTOM_Z - LAYER_HEIGHT
-# Where the seam of a hollow ends when it does not run on up the front wall. Higher paint would also mark the first
-# layer above the ribs, which has only the seam of the inside wall.
-HOLLOW_SEAM_END_BELOW_RIBS = 0.5
-HOLLOW_SEAM_END_Z = FLOOR_TOP_Z - HOLLOW_SEAM_END_BELOW_RIBS
+# Where the seam of a foot ends when it does not run on up the back wall. Neighbouring feet join at the groove roof,
+# and paint nearer to it would also mark the facing foot.
+FOOT_SEAM_END_Z = GROOVE_ROOF_Z - LAYER_HEIGHT
+# Where the seam of a hollow ends when it does not run on up the front wall. Lower paint misses the top layer of the
+# hollow, whose seam then jumps to a corner. Higher paint would also mark the first layer above the ribs, which has only
+# the seam of the inside wall.
+HOLLOW_SEAM_END_BELOW_RIBS = 0.3
+HOLLOW_SEAM_END_Z = RIB_TOP_Z - HOLLOW_SEAM_END_BELOW_RIBS

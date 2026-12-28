@@ -8,23 +8,35 @@ Z points up.
 from build123d import Pos
 from build123d.topology import Shape
 
-from .box_profile import foot_side_profile, outer_edge_profile
-from .box_shape import BoxShape
-from .outline import ProfilePoint, profile_stack
-from .parameters import CUT_OVERSHOOT, FLOOR_TOP_Z
+from .box_profile import foot_side_profiles, outer_edge_profile
+from .box_shape import BoxShape, Footprint
+from .outline import CornerRadii, Side, all_sides, profile_stack
+from .parameters import FOOT_GROOVE_CORNER_RADIUS, GROOVE_ROOF_Z, OUTSIDE_CORNER_RADIUS
 
 
 def box_outside(shape: BoxShape) -> Shape:
     """The box without its cavity."""
-    floor_block_profile = [ProfilePoint(-CUT_OVERSHOOT, 0.0), ProfilePoint(FLOOR_TOP_Z, 0.0)]
-    below_floor_top = profile_stack(shape.cells_width, shape.cells_length, floor_block_profile)
-    # Neighbouring feet meet below the floor top, which closes each groove as a V. The feet run past the floor top,
-    # where their block ends, so that the cut leaves no skin there.
-    foot_profile = foot_side_profile(FLOOR_TOP_Z + CUT_OVERSHOOT)
+    # The body starts at the roof of the grooves, so that the lower edge of its walls is level all round.
+    body_profiles = all_sides(outer_edge_profile(shape, GROOVE_ROOF_Z))
+    body_radii = CornerRadii.all_round(OUTSIDE_CORNER_RADIUS)
+    body = profile_stack(shape.cells_width, shape.cells_length, body_profiles, body_radii)
     feet = [
-        Pos(foot.centre_x, foot.centre_y) * profile_stack(foot.width, foot.length, foot_profile) for foot in shape.feet
+        Pos(foot.centre_x, foot.centre_y)
+        * profile_stack(foot.width, foot.length, foot_side_profiles(foot, GROOVE_ROOF_Z), foot_corner_radii(foot))
+        for foot in shape.footprints
     ]
-    grooves = below_floor_top - feet
-    # One stack makes the whole outer edge, on the feet and on the body. Only this stack has the extra corner radius,
-    # because the outlines of the feet also shape the corners at the grooves.
-    return profile_stack(shape.cells_width, shape.cells_length, outer_edge_profile(shape)) - grooves
+    return body + feet
+
+
+def foot_corner_radii(foot: Footprint) -> CornerRadii:
+    """The corner radii of a foot, of which a corner beside a groove has its own."""
+
+    def radius(*sides: Side) -> float:
+        return FOOT_GROOVE_CORNER_RADIUS if foot.groove_sides.intersection(sides) else OUTSIDE_CORNER_RADIUS
+
+    return CornerRadii(
+        front_right=radius(Side.FRONT, Side.RIGHT),
+        back_right=radius(Side.BACK, Side.RIGHT),
+        back_left=radius(Side.BACK, Side.LEFT),
+        front_left=radius(Side.FRONT, Side.LEFT),
+    )

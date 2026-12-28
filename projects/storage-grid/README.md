@@ -29,8 +29,8 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 |---|---|---|
 | `size` | required | Cells in X, cells in Y, and height in units of 20 mm. X and Y go in steps of 0.5 cells, and the height in whole units. The box must fit the frame in one of its two orientations, but a widened box must fit as it stands |
 | `widened` | none | `"x"`, `"y"` or `"both"`: the box covers the widened column, row or corner. Needs leftover space in that direction and a side in `frame.widened` for it: `"left"` or `"right"` for x, `"front"` or `"back"` for y. `"both"` needs the two conditions in x and in y. A frame with `grid` has no leftover space |
-| `floor` | `"flat"` | `"flat"` or `"ribbed"`. A ribbed floor has a hollow in each foot, with ribs between the hollows. The flat floor and the rib tops are 6 mm above the underside. The ribs stand straight only above the bevel, from the top of the bevel to the rib tops |
-| `bevel` | `"curved"` | `"curved"` or `"straight"`: the shape of the bevel from the floor up to every wall and, in a ribbed box, every rib. `"curved"` is a quarter circle of 4.4 mm radius, from level with the floor to level with the vertical inner face. `"straight"` is a 45 degree bevel, 2.6 mm high |
+| `floor` | `"flat"` | `"flat"` or `"ribbed"`. A ribbed floor has a hollow in each foot, with ribs between the hollows. The flat floor is 3.8 mm above the underside, and the rib tops are 4.2 mm above it |
+| `bevel` | `"curved"` with a flat floor, `"straight"` with a ribbed floor | `"curved"` or `"straight"`: the shape of the bevel from the floor up to every wall and, in a ribbed box, every rib. Both are 3.0 mm high. `"straight"` is a 45 degree bevel. At a wall, `"curved"` is a quarter circle of 3.0 mm radius, from level with the floor to level with the vertical inner face. With a ribbed floor and 0.8 mm walls, it is instead an arc of 3.0 mm radius, a 45 degree part and an arc of about 2.2 mm radius. At a rib, it is an arc of 3.0 mm radius, a 45 degree side and a round top of 1.55 mm radius |
 | `wall` | `1.2` | Thickness of the walls in mm: `1.2` or `0.8` |
 | `half_pitch_grooves` | `false` | `true` adds grooves at half cell pitch to the feet in a direction with a whole number of cells. The key is refused when neither direction has a whole number of cells. See [Stacking](#stacking) for when a box needs it |
 | `brim_ear_diameter` | none | Diameter in mm of each brim ear painted on the box, from 5 to 20. Without it, the box has no ears |
@@ -46,24 +46,23 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
 Brim ears hold the corners of a part on the plate. They are only in the `.3mf` file, so open that file in Bambu Studio as a project. A smaller gap makes an ear hold better and makes it harder to remove. Each piece of a split frame gets its own ears.
 
-The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs about 259 mm with the default rounded corners and about 262 mm with square corners. Both are more than the 256 mm of the X2D. Set `max_piece_cells` to split the frame and make room.
+The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs about 261 mm with the default rounded corners and about 262 mm with square corners. Both are more than the 256 mm of the X2D. Set `max_piece_cells` to split the frame and make room.
 
 The seams of every box are always painted, and no config key turns them off or moves them by itself. Their places follow from the feet and the floor of the box, as the list below describes. The paint is only in the `.3mf` file, so open that file in Bambu Studio as a project and keep "Seam position" at "Aligned", its default. Left and right are as seen from the front, and a half pitch foot counts as a foot.
 
 - The seam of the outside wall is at the back, in the middle of the middle foot, or of the left one of the two middle feet.
 - The seam of the inside wall is at the front, at the middle foot, or the right one of the two middle feet.
 - Each foot in the column of feet with the outside wall seam has its seam on the back. Every other foot has it on the side that faces that column. Apart from the back foot under the outside wall seam, these seams are in the grooves and never on two sides that face each other.
-- In a ribbed box, each hollow has one seam, which runs up its bevel and on up the straight face above the bevel, ending just below the rib tops. It is on the side opposite to the seam of its foot: at the front in the column of the outside wall seam, on the left in the columns to the left of it and on the right in the columns to the right. The hollow under the inside wall seam always has it at the front, and there it runs on up the wall as the inside wall seam.
+- In a ribbed box, each hollow has one seam, which runs up its bevel and ends just below the rib tops. It is on the side opposite to the seam of its foot: at the front in the column of the outside wall seam, on the left in the columns to the left of it and on the right in the columns to the right. The hollow under the inside wall seam always has it at the front, and there it runs on up the wall as the inside wall seam.
 - On the foot chamfer and the bevel, the seams lean at 45 degrees. In the hollows of a ribbed box, the sliced seam can wander from the painted line by about 0.5 mm, most with the straight bevel. With the straight bevel, the sliced seam of the inside wall can also wander by about 0.4 mm, in flat boxes too.
 
-Bambu Studio chooses the seam of the small closed holes where two grooves cross, near the height where the feet join.
-
-The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file, so open that file in Bambu Studio as a project. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves.
+The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file, so open that file in Bambu Studio as a project. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves. The height of the flat roof of each groove is made for 0.2 mm layers.
 
 Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check these in the preview:
 
 - The 0.4 mm wide rim on the top layer has no gaps.
-- The chamfers at the rim and round the foot step evenly from layer to layer. At the four outer corners of the box, the steps are slightly wider near the underside of the box, between 2.4 and 2.9 mm above it.
+- The chamfers at the rim and round the foot step evenly from layer to layer.
+- The lines over each groove run diagonally and end on the feet, except the 2 lines at each groove end, which hold only to the wall.
 - The walls of 0.8 or 1.2 mm have no gaps.
 
 ## Assembly
@@ -91,9 +90,9 @@ The config does not say where a box stands, so the boxes overlap each other and 
 
 ## Stacking
 
-The sides of the feet rise at 45 degrees until those of neighbouring feet meet, so each groove under a box is a V.
+Each groove under a box has 45 degree sides and closes with a flat roof 0.9 mm wide, 2.8 mm above the underside. The lower edge of the walls is level all round, 2.9 mm above the underside.
 
-A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. For this, its four outer corners are rounded more from the underside up to 2.4 mm above it, which is the height of a rim. This leaves 0.3 mm to that chamfer along the diagonal instead of the 0.1 mm along the sides. The grooves between its feet also have more space and normally do not touch.
+A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. The outer corners stay clear because the foot has a larger corner radius than the inside of the rim. This leaves about 0.27 mm to that chamfer at the corners and 0.1 mm at the sides. The grooves between its feet also have more space and normally do not touch.
 
 A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and rests one 0.2 mm layer lower, so that stack ends lower. Floor designs, bevels and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
 
@@ -122,12 +121,12 @@ A widened box rests as usual on a box widened in the same way. For a normal 1x1 
 
 [examples/first_test.toml](examples/first_test.toml) is a small first print. It has a 4x4 frame and these boxes:
 
-- 1x1 boxes of 1 unit in all four combinations of floor and wall.
+- 1x1 boxes of 1 unit in all four combinations of floor and wall. The ribbed box with 0.8 mm walls has the curved bevel.
 - A 1x1 box of 2 units with 1.2 mm walls and half pitch grooves, and a 1x1 box of 3 units with 1.2 mm walls.
 - 2x3 boxes of 1 unit: flat 1.2, ribbed 1.2 and ribbed 0.8.
 - A 0.5x1 box of 1 unit.
 
-Check that the boxes drop into the frame freely, stand flat and keep their corners down. Compare the floor designs and the wall thicknesses. Stack 1+1 units against the 2 unit box, and 1+2 against the 3 unit box. Check that each upper box rests on the rim without rocking and that the stacks end at the same height.
+Check that the boxes drop into the frame freely, stand flat and keep their corners down. Compare the floor designs, the two bevels of the ribbed floor and the wall thicknesses. Stack 1+1 units against the 2 unit box, and 1+2 against the 3 unit box. Check that each upper box rests on the rim without rocking and that the stacks end at the same height.
 
 Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes of 1 unit under its corners. See whether the 2x3 boxes need more clearance in the frame. If they do, make the ridge of the frame narrower and keep the foot of the box, because the straight sides of the outer edge of a box also set its height in a stack.
 
@@ -139,13 +138,13 @@ Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes 
 
 [examples/brim_ears.toml](examples/brim_ears.toml) is a test print for brim ears. It has a 2x2 frame, a ribbed 2x2 box and a 1x1 box, all with 12 mm ears and a gap of 0.05 mm, and a 1x1 box without ears to compare. Before printing, open the `.3mf` files in Bambu Studio and check that an ear sits at each of the four corners of the frame and of each box with ears. After printing, check that the corners stayed on the plate and that the ears come off cleanly.
 
-The exported meshes of the 2x3 boxes of 1 unit, with the default curved bevel, have these volumes:
+The exported meshes of the 2x3 boxes of 1 unit, each with the default bevel of its floor, have these volumes:
 
-| Floor and wall | Volume |
-|---|---|
-| Flat, 1.2 mm | 95.2 cm³ |
-| Ribbed, 1.2 mm | 29.2 cm³ |
-| Ribbed, 0.8 mm | 25.2 cm³ |
+| Floor and wall | Bevel | Volume |
+|---|---|---|
+| Flat, 1.2 mm | curved | 63.0 cm³ |
+| Ribbed, 1.2 mm | straight | 31.1 cm³ |
+| Ribbed, 0.8 mm | straight | 27.1 cm³ |
 
 The flat box uses less filament than its volume suggests, because its thick floor is printed with infill.
 
@@ -153,8 +152,8 @@ The inner height of a box of 1 unit, measured to the level part of its floor, de
 
 | Floor | To the rim | Under a stacked box |
 |---|---|---|
-| Flat | 16.4 mm | 14.0 mm |
-| Ribbed, between the ribs | 21.4 mm | 19.0 mm |
+| Flat | 18.6 mm | 16.2 mm |
+| Ribbed, between the ribs | 21.2 mm | 18.8 mm |
 
 ## Not proven
 
@@ -168,7 +167,7 @@ No print has confirmed the following:
 - Whether a line shows on the outside where the walls start.
 - The fit of a box in the frame.
 - The fit of the guidance pins in their slots, and the bridge over each slot.
-- How the grooves print where their two sides meet.
+- How the bridges over the grooves print, most of all where grooves cross and at their ends.
 - That the straight sides carry a stack while the outer corners stay clear.
 - How well the brim ears hold these parts and how cleanly they come off.
 - How the painted seams look on a printed box, and whether the seams in the grooves leave enough room there.

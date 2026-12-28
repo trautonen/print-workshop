@@ -1,5 +1,6 @@
 # First test print. Check that the boxes drop into the frame freely, stand flat and keep their corners down. Compare the
-# two floor designs and wall thicknesses, and stack 1+1 units against 2 and 1+2 against 3.
+# two floor designs, the two bevels of the ribbed floor and the wall thicknesses, and stack 1+1 units against 2 and 1+2
+# against 3.
 [frame]
 grid = [4, 4]
 
@@ -21,6 +22,7 @@ wall = 0.8
 [[box]]
 size = [1, 1, 1]
 floor = "ribbed"
+bevel = "curved"
 wall = 0.8
 
 [[box]]
