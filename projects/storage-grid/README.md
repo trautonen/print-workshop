@@ -54,7 +54,7 @@ The seams of every box are always painted, and no config key turns them off or m
 - The seam of the inside wall is at the front, at the middle foot, or the right one of the two middle feet.
 - Each foot in the column of feet with the outside wall seam has its seam on the back. Every other foot has it on the side that faces that column. Apart from the back foot under the outside wall seam, these seams are in the grooves and never on two sides that face each other.
 - In a ribbed box, each hollow has one seam, which runs up its bevel and ends just below the rib tops. It is on the side opposite to the seam of its foot: at the front in the column of the outside wall seam, on the left in the columns to the left of it and on the right in the columns to the right. The hollow under the inside wall seam always has it at the front, and there it runs on up the wall as the inside wall seam.
-- On the foot chamfer and the bevel, the seams lean at 45 degrees. In the hollows of a ribbed box, the sliced seam can wander from the painted line by about 0.5 mm, most with the straight bevel. With the straight bevel, the sliced seam of the inside wall can also wander by about 0.4 mm, in flat boxes too.
+- On the foot chamfer and the bevel, the seams lean at 45 degrees. In the hollows of a ribbed box, the sliced seam can wander from the painted line by up to about 0.44 mm with the curved bevel and 0.32 mm with the straight one. On the inside wall, it can wander by up to about 0.4 mm with either bevel, in flat boxes too.
 
 The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file, so open that file in Bambu Studio as a project. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves. The height of the flat roof of each groove is made for 0.2 mm layers.
 
@@ -62,7 +62,7 @@ Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check
 
 - The 0.4 mm wide rim on the top layer has no gaps.
 - The chamfers at the rim and round the foot step evenly from layer to layer.
-- The lines over each groove run diagonally and end on the feet, except the 2 lines at each groove end, which hold only to the wall.
+- The lines over each groove run diagonally and end on the feet, except at each groove end. There, 2 or 3 lines hold only to the wall, with up to 2 shorter ones beside them.
 - The walls of 0.8 or 1.2 mm have no gaps.
 
 ## Assembly
@@ -92,7 +92,7 @@ The config does not say where a box stands, so the boxes overlap each other and 
 
 Each groove under a box has 45 degree sides and closes with a flat roof 0.9 mm wide, 2.8 mm above the underside. The lower edge of the walls is level all round, 2.9 mm above the underside.
 
-A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. The outer corners stay clear because the foot has a larger corner radius than the inside of the rim. This leaves about 0.27 mm to that chamfer at the corners and 0.1 mm at the sides. The grooves between its feet also have more space and normally do not touch.
+A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. The outer corners stay clear because the foot has a larger corner radius than the inside of the rim. This leaves about 0.26 mm to that chamfer at the corners and 0.1 mm at the sides. The grooves between its feet also have more space and normally do not touch.
 
 A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and rests one 0.2 mm layer lower, so that stack ends lower. Floor designs, bevels and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
 
@@ -141,7 +141,7 @@ Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes 
 On the printed boxes, check these places:
 
 - The middle of the four feet, where the longest bridge lines are, 3.8 mm long.
-- The 2 lines at each groove end, which hold only to the wall.
+- The 2 lines at each groove end that hold only to the wall, with up to 2 shorter ones beside them at some ends.
 - The lower edge of the walls across the groove ends, which must be level.
 
 Then check that each box drops freely into a cell of the frame, and also over the crossing of the frame, half a cell off in both directions. Check that it stands flat and that the two boxes stack in both orders without rocking.
