@@ -1,7 +1,8 @@
+import pytest
 import shapely
 from slice_helper import line, square
 
-from workshop.slice.layer import Layer, LineKind
+from workshop.slice.layer import Layer, LineKind, layer_at
 
 
 def test_overhang_wall_stays_in_its_loop_and_the_inner_wall_after_it_is_a_loop_of_its_own():
@@ -74,3 +75,12 @@ def test_a_hole_in_an_island_stays_open_when_the_area_around_the_island_is_fille
 
     assert layer.plastic.contains(shapely.Point(5, 25))
     assert not layer.plastic.contains(shapely.Point(15, 15))
+
+
+@pytest.mark.parametrize("z, top_z", [(0.4, 0.4), (0.5, 0.6), (0.7, None)])
+def test_a_height_selects_the_layer_that_fills_it(z: float, top_z: float | None):
+    layers = [Layer(top, 0.2, []) for top in (0.2, 0.4, 0.6)]
+
+    layer = layer_at(layers, z)
+
+    assert (layer and layer.top_z) == top_z

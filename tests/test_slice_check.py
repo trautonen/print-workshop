@@ -1,4 +1,5 @@
 import math
+from collections.abc import Sequence
 
 import numpy as np
 import pytest
@@ -17,7 +18,7 @@ def stack(*layers: list[Extrusion]) -> list[Layer]:
     return [Layer(0.2 * number, 0.2, extrusions) for number, extrusions in enumerate(layers, start=1)]
 
 
-def warnings(results: list[CheckResult]) -> list[CheckResult]:
+def warnings(results: Sequence[CheckResult]) -> list[CheckResult]:
     return [result for result in results if result.level == Level.WARNING]
 
 

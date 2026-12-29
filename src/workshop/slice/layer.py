@@ -3,6 +3,7 @@
 X and Y are in millimetres on the plate, from its front left corner, and Z is the height above the plate.
 """
 
+from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -56,7 +57,9 @@ NON_SUPPORTING_KINDS = frozenset({LineKind.CUSTOM, LineKind.SKIRT, LineKind.BRIM
 # A gap beside a line is half the line's width from it, apart from the rounding of the computed area.
 BORDER_TOLERANCE = 0.001
 
-type SupportingLines = tuple[NDArray[np.object_], NDArray[np.float64]]
+type LineStrings = tuple[NDArray[np.object_], NDArray[np.float64]]
+"""The line string of each of a number of lines, and half of the width of each, in the same order."""
+type SupportingLines = LineStrings
 """The line string of each line that something can rest on, and half of the width of each."""
 
 
@@ -116,6 +119,15 @@ class SlicedPart:
     """From the plate upwards."""
     to_plate: NDArray[np.float64]
     """The 4x4 matrix that moves a point of the object's first body from its 3MF coordinates onto the plate."""
+
+
+def layer_at(layers: Sequence[Layer], z: float) -> Layer | None:
+    """The layer that contains a height above the plate, or None above the part.
+
+    The layers go from the plate upwards. A height at the top of a layer is in that layer.
+    """
+    index = bisect_left(layers, z, key=lambda layer: layer.top_z)
+    return layers[index] if index < len(layers) else None
 
 
 def closed_wall_loops(extrusions: Sequence[Extrusion]) -> list[WallLoop]:
@@ -191,6 +203,10 @@ def enclosed_gaps(pieces: NDArray[np.object_]) -> NDArray[np.object_]:
 
 def supporting_lines(extrusions: Sequence[Extrusion]) -> SupportingLines:
     """The line string of each extrusion that something can rest on, and half of its width."""
-    supporting = [extrusion for extrusion in extrusions if extrusion.kind not in NON_SUPPORTING_KINDS]
-    lines = np.array([shapely.LineString(extrusion.points) for extrusion in supporting], dtype=object)
-    return lines, np.array([extrusion.width / 2 for extrusion in supporting])
+    return line_strings([extrusion for extrusion in extrusions if extrusion.kind not in NON_SUPPORTING_KINDS])
+
+
+def line_strings(extrusions: Sequence[Extrusion]) -> LineStrings:
+    """The line string of each extrusion, and half of the width of each, in the order of the extrusions."""
+    lines = np.array([shapely.LineString(extrusion.points) for extrusion in extrusions], dtype=object)
+    return lines, np.array([extrusion.width / 2 for extrusion in extrusions])

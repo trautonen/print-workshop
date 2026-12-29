@@ -60,7 +60,29 @@ class MeasuredPlace:
         return f"at z {self.z:g}, x {self.point[0]:.1f} y {self.point[1]:.1f}"
 
 
-def bridge_results(part_name: str, layers: Sequence[Layer]) -> list[CheckResult]:
+@dataclass(frozen=True)
+class MeasuredResult(CheckResult):
+    """A result of a slice check, with the places that it is about."""
+
+    places: Sequence[MeasuredPlace]
+    title: str
+    """What an image calls a single one of the places."""
+
+
+@dataclass(frozen=True)
+class Wording:
+    """How the result about one kind of finding is worded."""
+
+    title: str
+    """What an image calls a single one of the places."""
+    message: str
+    """A format string. Its field `worst` is the worst place. Its field `counted` is the number of places with the
+    first of the `subjects` after one and the second after more.
+    """
+    subjects: tuple[str, str] = ("", "")
+
+
+def bridge_results(part_name: str, layers: Sequence[Layer]) -> list[MeasuredResult]:
     """A warning about bridge lines that end over air, and the longest stretch of a bridge over air as information."""
     unsupported: list[MeasuredPlace] = []
     longest: list[MeasuredPlace] = []
@@ -87,20 +109,26 @@ def bridge_results(part_name: str, layers: Sequence[Layer]) -> list[CheckResult]
         part_name,
         Level.WARNING,
         unsupported,
-        "{counted} over air, the worst with {worst.severity:.1f} mm over air {worst}. "
-        "Check the sliced file or support the ends in the shape",
-        ("bridge line ends", "bridge lines end"),
+        Wording(
+            "bridge line ends over air",
+            "{counted} over air, the worst with {worst.severity:.1f} mm over air {worst}. "
+            "Check the sliced file or support the ends in the shape",
+            ("bridge line ends", "bridge lines end"),
+        ),
     )
     return warnings + worst_results(
         part_name,
         Level.INFORMATION,
         longest,
-        "the longest stretch of a bridge over air is {worst.severity:.1f} mm {worst}. "
-        "Check that the filament bridges that far",
+        Wording(
+            "bridge over air",
+            "the longest stretch of a bridge over air is {worst.severity:.1f} mm {worst}. "
+            "Check that the filament bridges that far",
+        ),
     )
 
 
-def wall_results(part_name: str, layers: Sequence[Layer]) -> list[CheckResult]:
+def wall_results(part_name: str, layers: Sequence[Layer]) -> list[MeasuredResult]:
     """A warning about wall loops whose printing starts over air."""
     places = []
     for below, layer in pairwise(layers):
@@ -112,13 +140,16 @@ def wall_results(part_name: str, layers: Sequence[Layer]) -> list[CheckResult]:
         part_name,
         Level.WARNING,
         places,
-        "{counted} over air, the worst {worst.severity:.1f} mm from the plastic below {worst}. "
-        "Check the sliced file or support the wall in the shape",
-        ("wall loop starts", "wall loops start"),
+        Wording(
+            "wall loop starts over air",
+            "{counted} over air, the worst {worst.severity:.1f} mm from the plastic below {worst}. "
+            "Check the sliced file or support the wall in the shape",
+            ("wall loop starts", "wall loops start"),
+        ),
     )
 
 
-def seam_results(mesh: PartMesh, sliced_part: SlicedPart) -> list[CheckResult]:
+def seam_results(mesh: PartMesh, sliced_part: SlicedPart) -> list[MeasuredResult]:
     """A warning about wall loops that pass the painted seam and start away from it."""
     pieces = painted_pieces(mesh.body.vertices, mesh.body.faces, mesh.seam_codes)
     if not len(pieces):
@@ -140,26 +171,26 @@ def seam_results(mesh: PartMesh, sliced_part: SlicedPart) -> list[CheckResult]:
         mesh.part.name,
         Level.WARNING,
         places,
-        "{counted} away from the painted seam, the worst {worst.severity:.1f} mm {worst}. "
-        "Check the sliced file or move the painted seam",
-        ("seam is", "seams are"),
+        Wording(
+            "seam away from the paint",
+            "{counted} away from the painted seam, the worst {worst.severity:.1f} mm {worst}. "
+            "Check the sliced file or move the painted seam",
+            ("seam is", "seams are"),
+        ),
     )
 
 
 def worst_results(
-    part_name: str, level: Level, places: Sequence[MeasuredPlace], message: str, subjects: tuple[str, str] = ("", "")
-) -> list[CheckResult]:
-    """The result about the worst of the measured places of a part, or no result without places.
-
-    `message` is a format string. Its field `worst` is the worst place. Its field `counted` is the number of places
-    with the first of the `subjects` after one and the second after more.
-    """
+    part_name: str, level: Level, places: Sequence[MeasuredPlace], wording: Wording
+) -> list[MeasuredResult]:
+    """The result about the worst of the measured places of a part, or no result without places."""
     if not places:
         return []
     worst = max(places, key=lambda place: place.severity)
-    one, several = subjects
+    one, several = wording.subjects
     counted = f"{len(places)} {one if len(places) == 1 else several}"
-    return [CheckResult("part", part_name, level, message.format(counted=counted, worst=worst))]
+    message = wording.message.format(counted=counted, worst=worst)
+    return [MeasuredResult("part", part_name, level, message, places, wording.title)]
 
 
 def bridge_lines(extrusions: Sequence[Extrusion]) -> Iterator[BridgeLine]:

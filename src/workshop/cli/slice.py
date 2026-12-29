@@ -4,7 +4,7 @@ import signal
 from contextlib import suppress
 from pathlib import Path
 from types import FrameType
-from typing import Annotated, NoReturn
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import typer
 
@@ -18,6 +18,10 @@ from workshop.project import describe_run, find_repository, select_runs
 from workshop.slice.image import Slicer, build_image, slicer_version
 from workshop.slice.run import has_painted_brim_ears, required_profiles, slice_files
 
+if TYPE_CHECKING:
+    from workshop.mesh import PartMesh
+    from workshop.slice.check import MeasuredResult
+
 slice_commands = typer.Typer()
 
 
@@ -29,13 +33,16 @@ def slice_command(
     slice_all: SelectAll = False,
     printer: PrinterName = None,
     slicer: Annotated[Slicer, typer.Option("--slicer", help="Slice with this slicer.")] = Slicer.BAMBU,
+    layer_z: Annotated[
+        float | None,
+        typer.Option("--layer", help="Also draw the whole layer of every part at this height in mm above the plate."),
+    ] = None,
 ) -> None:
-    """Build projects, check them, slice their 3MF files with Docker into build/, and check the slices."""
+    """Build projects, check them, slice their 3MF files with Docker into build/, check and draw the slices."""
     # Imported here because loading the CAD libraries takes seconds.
     from workshop.build import build_project, output_folder
-    from workshop.slice.check import bridge_results, seam_results, wall_results
-    from workshop.slice.gcode import read_sliced_file
 
+    check_layer_z(layer_z)
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config_file, printer, select_all=slice_all)
     check_docker(repository)
@@ -72,18 +79,8 @@ def slice_command(
             meshes = {mesh.part.name: mesh for mesh in built.meshes}
             sliced = slice_files(repository, slicer, run_profiles, built.files, output_folder(repository, run))
             for part_file, sliced_file in sliced:
-                typer.echo(sliced_file.relative_to(repository))
-                if slicer == Slicer.ORCA and has_painted_brim_ears(part_file):
-                    typer.echo(
-                        f"file {part_file.relative_to(repository)}: OrcaSlicer ignores its painted brim ears and may "
-                        "place ears of its own. Slice with --slicer bambu to judge the first layer",
-                        err=True,
-                    )
                 mesh = meshes[part_file.stem]
-                sliced_part = read_sliced_file(sliced_file, slicer)
-                results += bridge_results(mesh.part.name, sliced_part.layers)
-                results += wall_results(mesh.part.name, sliced_part.layers)
-                results += seam_results(mesh, sliced_part)
+                results += sliced_file_results(repository, slicer, part_file, sliced_file, mesh, layer_z)
     except WorkshopError:
         if results:
             # The exit for a problem would replace the error.
@@ -91,6 +88,69 @@ def slice_command(
                 report(results)
         raise
     report(results)
+
+
+def check_layer_z(z: float | None) -> None:
+    """Stops with a message when the height that --layer gives is not above the plate."""
+    if z is not None and not z > 0:
+        raise WorkshopError(f"option --layer: {z:g} mm is not above the plate. Give a height above 0")
+
+
+def sliced_file_results(
+    repository: Path,
+    slicer: Slicer,
+    part_file: Path,
+    sliced_file: Path,
+    mesh: "PartMesh",
+    layer_z: float | None,
+) -> "list[MeasuredResult]":
+    """The results of checking a sliced file. Writes its images next to it and prints the paths of both.
+
+    Every layer with a warning or information is drawn, and with `layer_z` also the whole layer at that height.
+    """
+    # Imported here because loading the CAD libraries takes seconds.
+    from workshop.slice.check import bridge_results, seam_results, wall_results
+    from workshop.slice.drawing import draw_findings, draw_layer
+    from workshop.slice.gcode import read_sliced_file
+    from workshop.slice.layer import layer_at
+
+    typer.echo(sliced_file.relative_to(repository))
+    if slicer == Slicer.ORCA and has_painted_brim_ears(part_file):
+        typer.echo(
+            f"file {part_file.relative_to(repository)}: OrcaSlicer ignores its painted brim ears and may "
+            "place ears of its own. Slice with --slicer bambu to judge the first layer",
+            err=True,
+        )
+    sliced_part = read_sliced_file(sliced_file, slicer)
+    layers = sliced_part.layers
+    results = [
+        *bridge_results(mesh.part.name, layers),
+        *wall_results(mesh.part.name, layers),
+        *seam_results(mesh, sliced_part),
+    ]
+
+    whole_layer = None
+    if layer_z is not None:
+        whole_layer = layer_at(layers, layer_z)
+        if whole_layer is None:
+            typer.echo(
+                f"part {mesh.part.name}: it is {layers[-1].top_z:g} mm tall and has no layer at {layer_z:g} mm. "
+                "Give --layer a lower height to draw it",
+                err=True,
+            )
+    finding_zs = {place.z for result in results for place in result.places}
+    name = f"{part_file.stem}.{slicer}"
+    for below, layer in zip([None, *layers[:-1]], layers, strict=True):
+        images = []
+        if layer.top_z in finding_zs:
+            images.append(("png", draw_findings(layer, below, results)))
+        if layer is whole_layer:
+            images.append(("layer.png", draw_layer(layer, below)))
+        for extension, image in images:
+            image_file = sliced_file.with_name(f"{name}.z{layer.top_z:g}.{extension}")
+            image.save(image_file)
+            typer.echo(image_file.relative_to(repository))
+    return results
 
 
 def exit_on_signal(number: int, frame: FrameType | None) -> NoReturn:
