@@ -21,7 +21,7 @@ uv installs Python 3.13 if it is missing.
 printer = "x2d"
 ```
 
-A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check`, `workshop render` or `workshop slice` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`. A printer needs a `slicer_profiles` table only for [slicing](#slices).
+A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check`, `workshop render` or `workshop slice` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`. A printer needs a `slicer_profile` table only for [slicing](#slices).
 
 ## Projects
 
@@ -98,7 +98,7 @@ A status covers only what the rendered views show. A change that none of them sh
 
 Slicing is optional and runs only when you ask for it, for example to look at bridges, wall starts and painted seams before printing. No other command needs it.
 
-It needs Docker Desktop on macOS or Docker Engine on Linux, and a printer with a `slicer_profiles` table. macOS is not tested. The first use of a slicer builds its image and downloads the slicer, which takes several minutes. The slicer always runs as `linux/amd64`, because Bambu Studio has no Linux build for arm64 and every machine should run the same program. On Apple silicon it is emulated and therefore slower.
+It needs Docker Desktop on macOS or Docker Engine on Linux, and a printer with a `slicer_profile` table. macOS is not tested. The first use of a slicer builds its image and downloads the slicer, which takes several minutes. The slicer always runs as `linux/amd64`, because Bambu Studio has no Linux build for arm64 and every machine should run the same program. On Apple silicon it is emulated and therefore slower.
 
 ```sh
 uv run workshop slice <project>

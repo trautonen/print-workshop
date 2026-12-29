@@ -7,7 +7,7 @@ from pathlib import Path
 
 from workshop.docker import create_container, remove_container, run_docker
 from workshop.error import FIX_CAUSE_ADVICE, WorkshopError
-from workshop.printer import Printer, SlicerProfiles
+from workshop.printer import Printer, SlicerProfile
 from workshop.process import held_signals
 from workshop.slice.container.slice_file import INPUT_FILE, OUTPUT_FILE
 from workshop.slice.image import PLATFORM, Slicer, image_tag
@@ -15,18 +15,18 @@ from workshop.slice.image import PLATFORM, Slicer, image_tag
 SLICED_FOLDER = "sliced"
 
 
-def required_profiles(printer: Printer) -> SlicerProfiles:
-    """The slicer profiles of the printer. A printer without them is an error."""
-    if printer.slicer_profiles is None:
+def required_profile(printer: Printer) -> SlicerProfile:
+    """The slicer profile of the printer. A printer without one is an error."""
+    if printer.slicer_profile is None:
         raise WorkshopError(
-            f"printer {printer.name}: it has no slicer profiles. "
-            "Add the slicer_profiles table to the file of the printer in printers/"
+            f"printer {printer.name}: it has no slicer profile. "
+            "Add the slicer_profile table to the file of the printer in printers/"
         )
-    return printer.slicer_profiles
+    return printer.slicer_profile
 
 
 def slice_files(
-    repository: Path, slicer: Slicer, profiles: SlicerProfiles, files: Sequence[Path], output_folder: Path
+    repository: Path, slicer: Slicer, profile: SlicerProfile, files: Sequence[Path], output_folder: Path
 ) -> Iterator[tuple[Path, Path]]:
     """Slices the 3MF files among `files` into the `sliced` folder of the output folder, one after another.
 
@@ -37,7 +37,7 @@ def slice_files(
     for file in files:
         if file.suffix == ".3mf":
             sliced_file = sliced_folder / f"{file.stem}.{slicer}.gcode.3mf"
-            slice_file(repository, slicer, profiles, file, sliced_file)
+            slice_file(repository, slicer, profile, file, sliced_file)
             yield file, sliced_file
 
 
@@ -47,7 +47,7 @@ def has_painted_brim_ears(part_file: Path) -> bool:
         return "Metadata/brim_ear_points.txt" in archive.namelist()
 
 
-def slice_file(repository: Path, slicer: Slicer, profiles: SlicerProfiles, part_file: Path, sliced_file: Path) -> None:
+def slice_file(repository: Path, slicer: Slicer, profile: SlicerProfile, part_file: Path, sliced_file: Path) -> None:
     """Slices one 3MF file in a new container without network, and removes the container.
 
     The files are copied in and out, so that nothing is mounted and the sliced file belongs to the current user.
@@ -63,9 +63,9 @@ def slice_file(repository: Path, slicer: Slicer, profiles: SlicerProfiles, part_
                 *("--platform", PLATFORM),
                 *("--network", "none"),
                 image_tag(slicer),
-                profiles.machine,
-                profiles.process,
-                profiles.filament,
+                profile.machine,
+                profile.process,
+                profile.filament,
                 advice=advice,
             )
         run_docker(repository, "cp", "--quiet", str(part_file), f"{container}:{INPUT_FILE}", advice=advice)

@@ -32,7 +32,7 @@ def main() -> None:
         profiles = read_profiles(profiles_folder / kind)
         if name not in profiles:
             sys.exit(
-                f'{kind} profile "{name}": there is no such profile. Correct slicer_profiles in the file of the printer'
+                f'{kind} profile "{name}": there is no such profile. Correct slicer_profile in the file of the printer'
             )
         file = work_folder / f"{kind}.json"
         file.write_text(json.dumps(resolve_profile(profiles, name)), encoding="utf-8")

@@ -16,7 +16,7 @@ from workshop.error import WorkshopError
 from workshop.printer import printer_for
 from workshop.project import describe_run, find_repository, select_runs
 from workshop.slice.image import Slicer, build_image, slicer_version
-from workshop.slice.run import has_painted_brim_ears, required_profiles, slice_files
+from workshop.slice.run import has_painted_brim_ears, required_profile, slice_files
 
 if TYPE_CHECKING:
     from workshop.mesh import PartMesh
@@ -46,8 +46,8 @@ def slice_command(
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config_file, printer, select_all=slice_all)
     check_docker(repository)
-    # Read before anything is built, so that a printer without profiles stops the command at once.
-    profiles = [required_profiles(printer_for(repository, run.project.folder, run.printer_name)) for run in runs]
+    # Read before anything is built, so that a printer without a slicer profile stops the command at once.
+    profiles = [required_profile(printer_for(repository, run.project.folder, run.printer_name)) for run in runs]
     version = slicer_version(slicer)
     if version is None:
         typer.echo(f"Building the {slicer} image. This downloads the slicer and takes several minutes")
@@ -65,7 +65,7 @@ def slice_command(
         signal.signal(signal.SIGHUP, exit_on_signal)
     results = []
     try:
-        for run, run_profiles in zip(runs, profiles, strict=True):
+        for run, run_profile in zip(runs, profiles, strict=True):
             typer.echo(f"Slicing {describe_run(run)}")
             built = build_project(repository, run)
             results += built.results
@@ -77,7 +77,7 @@ def slice_command(
                 )
                 continue
             meshes = {mesh.part.name: mesh for mesh in built.meshes}
-            sliced = slice_files(repository, slicer, run_profiles, built.files, output_folder(repository, run))
+            sliced = slice_files(repository, slicer, run_profile, built.files, output_folder(repository, run))
             for part_file, sliced_file in sliced:
                 mesh = meshes[part_file.stem]
                 results += sliced_file_results(repository, slicer, part_file, sliced_file, mesh, layer_z)
