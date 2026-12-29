@@ -40,6 +40,7 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
 - 0.4 mm nozzle and 0.2 mm layers, with adaptive layer height off.
 - The parts print as they stand, without supports.
+- In Bambu Studio, set "Wall generator" in the "Quality" tab to "Arachne". It is an advanced option that the `.3mf` file does not set. The stock setting "Classic" leaves separate short pieces in the middle of 1.2 mm walls and splits the top layer of the rim at the corners. "Arachne" prints the walls above the bevel as whole loops, two in a 0.8 mm wall and three in a 1.2 mm wall, with fewer where the rim narrows.
 - A 4x4 frame with `grid` is 200 mm wide. The largest frame with `grid` that the X2D prints in one piece is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
 - A frame with `area` in one piece can be up to 256 mm wide and long on the X2D. It fits only its Direct Drive nozzle when both its width and its length are above 235.5 mm. When at least one of them is 235.5 mm or less, the frame also fits the Bowden nozzle, if needed turned by 90 degrees on the plate.
 - A larger frame is split along the cell lines, through the middle of a ridge, into the fewest pieces that fit the nozzle with the largest reach, which is Direct Drive on the X2D. The pieces are exported as `frame_1`, `frame_2` and so on, numbered from left to right and then from front to back. A frame in one piece is exported as `frame`.
@@ -55,7 +56,8 @@ The seams of every box are always painted, and no config key turns them off or m
 - The seam of the inside wall runs up the front right corner of the cavity and continues down the bevel. In a ribbed box, it also continues down the front right corner of the hollow under it.
 - In a ribbed box, every other hollow has its seam on its own front right corner. That seam ends just below the rib tops.
 - The inside seams are always at the corner diagonally opposite the outside ones.
-- Each seam is painted along the middle of its rounded corner. In the sliced file, it can be off that middle by up to about 0.27 mm on the outside wall and the feet, and 0.22 mm on the inside wall. In the hollows of a ribbed box, it can be off by up to about 0.45 mm with the curved bevel and 0.19 mm with the straight one.
+- Each seam is painted along the middle of its rounded corner. In the sliced file, it can be off that middle by up to about 0.37 mm on the outside wall and the feet, and 0.29 mm on the inside wall. In the hollows of a ribbed box, it can be off by up to about 0.44 mm with the curved bevel and 0.20 mm with the straight one.
+- On the top layer of a wall or a hollow, a seam can also move to another corner. With "Arachne", the slices show this only on the outside wall of a box of 6 units and in one hollow of a widened ribbed box with 0.8 mm walls and the curved bevel. With "Classic", the top layer of the rim has seam starts at several corners.
 
 The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file, so open that file in Bambu Studio as a project. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves. The height of the flat roof of each groove is made for 0.2 mm layers.
 
@@ -64,7 +66,7 @@ Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check
 - The 0.4 mm wide rim on the top layer has no gaps.
 - The chamfers at the rim and round the foot step evenly from layer to layer.
 - The lines over each groove run diagonally and end on the feet, except at each groove end. There, 1 to 3 lines hold only to the wall, with up to 2 shorter ones beside them.
-- The walls of 0.8 or 1.2 mm have no gaps.
+- The walls of 0.8 or 1.2 mm have no gaps, and their corners have no separate short pieces.
 
 ## Assembly
 
@@ -93,7 +95,7 @@ The config does not say where a box stands, so the boxes overlap each other and 
 
 Each groove under a box has 45 degree sides and closes with a flat roof 0.7 mm wide, 2.8 mm above the underside. The lower edge of the walls is level all round, 2.9 mm above the underside.
 
-A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. The outer corners stay clear because the foot has a larger corner radius than the inside of the rim. This leaves about 0.26 mm to that chamfer at the corners and 0.1 mm at the sides. The grooves between its feet also have more space and normally do not touch.
+A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. The outer corners stay clear because the foot has a larger corner radius than the inside of the rim. This leaves about 0.40 mm to that chamfer at the corners and 0.1 mm at the sides. The grooves between its feet also have more space and normally do not touch.
 
 A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and can rest up to one 0.2 mm layer lower, so that stack can end lower. Floor designs, bevels and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
 
