@@ -88,9 +88,15 @@ def find_layers_with_new_plastic(solid: manifold3d.Manifold, section_z: NDArray[
 
 def outline_edges(section: manifold3d.CrossSection) -> NDArray[np.float64]:
     """The edges (n, 2, 2) of the section's outline. The section lies to the left of each edge."""
-    return np.concatenate(
-        [np.stack([polygon, np.roll(polygon, -1, axis=0)], axis=1) for polygon in section.to_polygons()]
-    )
+    return np.concatenate(outline_polygon_edges(section))
+
+
+def outline_polygon_edges(section: manifold3d.CrossSection) -> list[NDArray[np.float64]]:
+    """The edges (n, 2, 2) of each closed polygon of the section's outline, in their order round the polygon.
+
+    The section lies to the left of each edge.
+    """
+    return [np.stack([polygon, np.roll(polygon, -1, axis=0)], axis=1) for polygon in section.to_polygons()]
 
 
 def sample_edges(edges: NDArray[np.float64], spacing: float) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
@@ -112,9 +118,15 @@ def sample_edges(edges: NDArray[np.float64], spacing: float) -> tuple[NDArray[np
 
 def distance_to_edges(point: NDArray[np.float64], edges: NDArray[np.float64]) -> float:
     """The distance from the point to the nearest edge."""
+    return float(np.linalg.norm(closest_point_on_edges(point, edges) - point))
+
+
+def closest_point_on_edges(point: NDArray[np.float64], edges: NDArray[np.float64]) -> NDArray[np.float64]:
+    """The point of the edges (n, 2, 2) that is closest to the point."""
     vectors = edges[:, 1] - edges[:, 0]
     fractions = np.clip(np.sum((point - edges[:, 0]) * vectors, axis=1) / np.sum(vectors**2, axis=1), 0, 1)
-    return float(np.linalg.norm(edges[:, 0] + vectors * fractions[:, None] - point, axis=1).min())
+    closest = edges[:, 0] + vectors * fractions[:, None]
+    return closest[np.linalg.norm(closest - point, axis=1).argmin()]
 
 
 def is_on_bridge(

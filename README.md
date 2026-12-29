@@ -83,7 +83,7 @@ uv run workshop render --all
 uv run workshop render <project> --views iso,front,right
 ```
 
-The command writes PNGs of every part and the assembly with fixed size, colours, lighting and framing. The default views are `iso`, `iso_under`, `front` and `top`. `right` and `bottom` are also available. The assembly is not rendered when parts of the project overlap.
+The command writes PNGs of every part and the assembly with fixed size, colours, lighting and framing. The default views are `iso`, `iso_under`, `front` and `top`. `right` and `bottom` are also available. A render of views leaves out the assembly when parts of the project overlap, but a cut with `--section` still draws it.
 
 Files go in `build/<project>/renders/`, or `build/<project>/<config>/renders/` with a config file. `<config>` is the name of the config file without `.toml`. The config file is the one given to `--config` or, with `--all`, each file in the `examples/` folder of a parametric project. Each part has a `<part>.<view>.png`, the assembly has an `assembly.<view>.png`, and `renders.json` indexes the output. A run overwrites files by name and leaves the other images of earlier runs in the folder. The folder's `renders.json` lists only the images of the last run that wrote to it.
 
@@ -123,6 +123,41 @@ A status covers only what the rendered views show. A change that none of them sh
 `--against` needs a ref whose `workshop build` has the current command options and whose `project.toml` has the current keys, such as `name`, `entry` and `config`. With an older ref, the base build can fail. The command then stops and shows the error of that build.
 
 `--printer` applies to both the head and the base. For a printer that the ref has in `printers/`, the base uses the file at the ref. For a printer that the ref lacks, it uses the file from the working tree.
+
+### Cuts
+
+```sh
+uv run workshop render <project> --section y=25.3
+# Shows a window 12 mm wide with its centre at x = 50 and z = 3.
+uv run workshop render <project> --section y=25.3 --close-up 50,3,12
+```
+
+`--section <axis>=<position>` cuts the model with a plane and draws the faces of the cut, each part in its own colour. It takes `--config` and `--printer` as other renders do.
+
+| Plane | Seen from | To the right | Up |
+| --- | --- | --- | --- |
+| `x=<position>` | the right | y | z |
+| `y=<position>` | the front | x | z |
+| `z=<position>` | above | x | y |
+
+`--close-up <right>,<up>,<width>` shows only a window of the cut. The first two numbers are its centre on the two axes of the drawing, and the third is its width. The height of the window follows from the proportions of the image.
+
+A drawing is to scale and has rulers in mm in the coordinates of the assembly. The parts are as modelled: they are not turned by `print_rotation` or scaled for shrinkage. Screws, nuts and other hardware are drawn in the assembly only.
+
+For each pair of neighbouring parts, the command prints the gap, or that the parts touch or overlap. Two parts are neighbours when at least one of the shortest lines between them in the cut runs through no third part, even if a third part blocks the others. The drawing of the assembly marks the smallest gap between parts that are apart, and shows overlapping areas in magenta. Touching parts have no mark, so read the printed lines to find them.
+
+- A gap is the shortest distance between the two parts within the cut and the close-up, not within the whole assembly. A cut in another place can show a smaller one.
+- The shortest distance is square to a sloped face, so a clearance that is measured horizontally reads smaller there.
+- The search for neighbours can miss an opening in a third part that is narrower than 0.05 mm.
+- A line up to about 0.003 mm longer than the shortest distance counts as a shortest line too. So two parts can be neighbours when a narrow third part covers only the closest point of a curve. Close to this limit, a line may or may not count.
+- Hardware is not measured.
+- The command does not judge whether a fit is right.
+
+`storage-grid` and `gridfinity` put every box at the origin, because their configs do not say where a box stands. The fit of a box in the frame or baseplate therefore shows only with a config whose box lines up with the cells there, such as a 2x2 box in a 4x4 frame of `storage-grid`. A box of `gridfinity` also stands level with the underside of the baseplate instead of seated in it, so the two overlap. The fits between the pieces of a frame and between the tiles of a baseplate show without a box.
+
+The files go in the same `renders/` folder as other renders. A cut at `y=25.3` writes `<part>.section-y25.3.png` for each part that it meets and `assembly.section-y25.3.png`. With `--close-up 50,3,12`, the names end in `.section-y25.3.close-up_50_3_12.png`, and only the parts inside the window get a file of their own.
+
+`--section` cannot be combined with `--all`, `--views`, `--against`, `--pr` or `--pr-number`.
 
 ## Screws and fits
 

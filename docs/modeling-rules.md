@@ -104,6 +104,7 @@ Bambu Studio keeps these settings when it opens the 3MF file as a project. It dr
 14. *Reference meshes* are for measuring and comparing. A part is not built from one, unless the project's README says so.
 15. *Trust the exported mesh, not only the shape.* build123d has reported a valid solid whose exported mesh had holes.
 16. *Read the measures.* `workshop check` reports the thinnest wall and the largest overhang in one layer of each part, both as information. Compare them with the values the part is meant to have. The [README](../README.md#walls-and-overhangs) lists what the measures cannot see.
+17. *Look at a fit* in a cut with `uv run workshop render <project> --section <axis>=<position>`. Compare the gap with the clearance that the fit is meant to have. The [README](../README.md#cuts) says what the gap covers.
 
 ## Naming variables
 
