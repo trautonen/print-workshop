@@ -27,7 +27,7 @@ COLLINEAR_TOLERANCE = 0.01  # G-code rounds coordinates, so the pieces of one st
 # A loop passes the paint when it comes within half its line width and this of it. An inner wall lies about a line width
 # further in, so it does not come that near.
 PAINT_MARGIN = 0.1
-# Every seam of the painted Gridfinity and storage grid examples starts within 0.75 mm of its paint.
+# In mm. On painted parts, sliced seams start within 0.75 mm of the paint.
 MAX_SEAM_DISTANCE = 1.0
 
 
