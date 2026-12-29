@@ -67,7 +67,7 @@ def build() -> Model:
 
 A parametric project takes its Pydantic model as the first argument: `build(config: SdCardBoxConfig)`.
 
-A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: SdCardBoxConfig, printer: Printer)`. It gets the printer named by `--printer` on `workshop build`, `workshop check` or `workshop render`, or else the one the local settings choose. No project assumes a certain printer.
+A project whose parts depend on the size of the printer adds a parameter named `printer`, for example `build(config: SdCardBoxConfig, printer: Printer)`. It gets the printer named by `--printer` on `workshop build`, `workshop check`, `workshop render` or `workshop slice`, or else the one the local settings choose. No project assumes a certain printer.
 
 - Parts are modelled where they sit in the assembly. `print_rotation` turns each one onto the plate. A part printed separately and fitted afterwards, such as Gridfinity's label insert, may be modelled where it sits and then moved by the assembly to its own origin for printing. Export lowers each part only in Z, so a part left where it sits would also be offset on the plate in X and Y. Such a part therefore does not appear in its fitted position in `assembly.step`.
 - `inlays` are the bodies that can print in a second colour.
@@ -103,6 +103,7 @@ Bambu Studio keeps these settings when it opens the 3MF file as a project. It dr
 13. *Reuse.* Move a helper to `src/workshop/` when a second project needs it, not before.
 14. *Reference meshes* are for measuring and comparing. A part is not built from one, unless the project's README says so.
 15. *Trust the exported mesh, not only the shape.* build123d has reported a valid solid whose exported mesh had holes.
+16. *Look at the sliced layers* of a part with bridges, overhanging walls or painted seams. The check is optional. `workshop slice` needs Docker and uses the system profiles that the printer file names. Look at its images, because a bridge without a warning can still fail in print. [Slices](../README.md#slices) in the README has the details.
 
 ## Naming variables
 

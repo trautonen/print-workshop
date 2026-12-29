@@ -15,9 +15,13 @@ uv run pre-commit run --all-files                     # Run all local checks.
 uv run workshop check --all --printer x2d             # Check every example, as CI does.
 uv run workshop build <project>                       # Build one project.
 uv run workshop build <project> --config <file.toml>  # Build one parametric project.
+uv run workshop slice <project>                       # Draw layers with findings. Needs Docker.
+uv run workshop slice <project> --config <file.toml>  # The same for a parametric project.
 ```
 
-`workshop check` and `workshop build` need a printer. Pass `--printer <name>`, a name from `printers/`, or set one in `settings.local.toml`. Git ignores that file, so a new clone or worktree has none.
+`workshop check`, `workshop build` and `workshop slice` need a printer. Pass `--printer <name>`, a name from `printers/`, or set one in `settings.local.toml`. Git ignores that file, so a new clone or worktree has none.
+
+Slicing is optional: local checks and CI do not run it, and its images are for looking at.
 
 ## Never
 

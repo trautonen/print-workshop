@@ -21,7 +21,7 @@ uv installs Python 3.13 if it is missing.
 printer = "x2d"
 ```
 
-A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check` or `workshop render` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`.
+A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check`, `workshop render` or `workshop slice` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`. A printer needs a `slicer_profiles` table only for [slicing](#slices).
 
 ## Projects
 
@@ -93,6 +93,45 @@ A status covers only what the rendered views show. A change that none of them sh
 `--against` needs a ref whose `workshop build` has the current command options and whose `project.toml` has the current keys, such as `name`, `entry` and `config`. With an older ref, the base build can fail. The command then stops and shows the error of that build.
 
 `--printer` applies to both the head and the base. For a printer that the ref has in `printers/`, the base uses the file at the ref. For a printer that the ref lacks, it uses the file from the working tree.
+
+## Slices
+
+Slicing is optional and runs only when you ask for it, for example to look at bridges, wall starts and painted seams before printing. No other command needs it.
+
+It needs Docker Desktop on macOS or Docker Engine on Linux, and a printer with a `slicer_profiles` table. macOS is not tested. The first use of a slicer builds its image and downloads the slicer, which takes several minutes. The slicer always runs as `linux/amd64`, because Bambu Studio has no Linux build for arm64 and every machine should run the same program. On Apple silicon it is emulated and therefore slower.
+
+```sh
+uv run workshop slice <project>
+uv run workshop slice <project> --config <file.toml>
+uv run workshop slice --all
+uv run workshop slice <project> --slicer orca   # OrcaSlicer in place of Bambu Studio.
+uv run workshop slice <project> --layer <mm>    # Also draws the whole layer at this height.
+```
+
+The command builds and checks each project, then slices its 3MF files. A project whose checks find a problem is not sliced.
+
+Sliced files and images go in `build/<project>/sliced/`, or `build/<project>/<config>/sliced/` with a config file:
+
+- `<part>.<slicer>.gcode.3mf` is the sliced file.
+- `<part>.<slicer>.z<height>.png` is drawn for each layer with a finding. It shows close-ups from above.
+- `<part>.<slicer>.z<height>.layer.png` is the whole layer that `--layer` asks for.
+
+`<height>` is the top of the layer in mm above the plate. `--layer` draws the layer that contains the given height, so the number in the name can differ from the one you type.
+
+The images colour each line by its kind and draw the outline of the layer below. Each kind of finding has a close-up only of its worst place on a layer, so a layer can have more places than its image shows. A run overwrites files by name and leaves the images of earlier runs in the folder.
+
+The command reports these findings, each with its worst place in plate coordinates. A warning also gives the number of cases.
+
+| Finding | Level |
+|---|---|
+| A bridge line ends over air. | Warning |
+| The longest stretch of a bridge over air. | Information |
+| A wall loop starts over air. | Warning |
+| A wall loop passes the painted seam and starts away from it. | Warning |
+
+A run without warnings does not show that a part prints. A bridge line end counts as supported when it touches an earlier line of its own layer that is not itself a bridge line, and both slicers print walls first. A roof can therefore fail in print without any warning, with only the information line to point at it. Look at the image of every long stretch.
+
+Every slice uses the system profiles that the printer file names, with PLA as the filament, whatever filament the part is designed for. Both slicers default to the Cool Plate and heat the bed to 35 degrees, so use the sliced files for inspection and not for printing. OrcaSlicer 2.5.5 ignores painted brim ears.
 
 ## Screws and fits
 
