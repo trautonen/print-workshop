@@ -40,7 +40,7 @@ def find_repository(start: Path) -> Path:
 
 
 def report(results: "list[CheckResult]") -> None:
-    """Prints warnings and problems, and exits with 1 when there is a problem."""
+    """Prints the results and the numbers of problems and warnings, and exits with 1 when there is a problem."""
 ```
 
 ## Comments

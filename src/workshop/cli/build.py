@@ -23,10 +23,10 @@ def build_command(name: ProjectName, config_file: ConfigFile = None, printer: Pr
     from workshop.build import build_project
 
     repository = find_repository(Path.cwd())
-    files, results = build_project(repository, Run(get_project(repository, name), config_file, printer))
-    for file in files:
+    built = build_project(repository, Run(get_project(repository, name), config_file, printer))
+    for file in built.files:
         typer.echo(file.relative_to(repository))
-    report(results)
+    report(built.results)
 
 
 @build_commands.command("check")
@@ -50,10 +50,11 @@ def check_command(
 
 
 def report(results: "list[CheckResult]") -> None:
-    """Prints warnings and problems, and exits with 1 when there is a problem."""
+    """Prints the results and the numbers of problems and warnings, and exits with 1 when there is a problem."""
     for result in results:
         typer.echo(str(result))
     problems = sum(result.level == "problem" for result in results)
-    typer.echo(f"{count(problems, 'problem')}, {count(len(results) - problems, 'warning')}")
+    warnings = sum(result.level == "warning" for result in results)
+    typer.echo(f"{count(problems, 'problem')}, {count(warnings, 'warning')}")
     if problems:
         raise typer.Exit(1)

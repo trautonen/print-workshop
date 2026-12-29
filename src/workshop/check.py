@@ -15,13 +15,14 @@ ROUNDING = 0.001  # In mm, so that a part of exactly the printer's size fits.
 class Level(StrEnum):
     """How serious a check result is."""
 
+    INFORMATION = "information"
     WARNING = "warning"
     PROBLEM = "problem"
 
 
 @dataclass(frozen=True)
 class CheckResult:
-    """A warning or problem that a check found in a part or joint."""
+    """A problem, warning or fact that a check found in a part or joint."""
 
     kind: Literal["part", "joint"]
     name: str

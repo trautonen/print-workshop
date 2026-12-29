@@ -30,9 +30,11 @@ def slice_command(
     printer: PrinterName = None,
     slicer: Annotated[Slicer, typer.Option("--slicer", help="Slice with this slicer.")] = Slicer.BAMBU,
 ) -> None:
-    """Build projects, check them, slice their 3MF files with Docker, and write the sliced files to build/."""
+    """Build projects, check them, slice their 3MF files with Docker into build/, and check the slices."""
     # Imported here because loading the CAD libraries takes seconds.
     from workshop.build import build_project, output_folder
+    from workshop.slice.check import bridge_results, seam_results, wall_results
+    from workshop.slice.gcode import read_sliced_file
 
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config_file, printer, select_all=slice_all)
@@ -58,16 +60,17 @@ def slice_command(
     try:
         for run, run_profiles in zip(runs, profiles, strict=True):
             typer.echo(f"Slicing {describe_run(run)}")
-            files, run_results = build_project(repository, run)
-            results += run_results
-            if any(result.level == "problem" for result in run_results):
+            built = build_project(repository, run)
+            results += built.results
+            if any(result.level == "problem" for result in built.results):
                 typer.echo(
                     f"project {describe_run(run)}: it is not sliced because its checks found a problem. "
                     "Fix the problems listed at the end and run the command again",
                     err=True,
                 )
                 continue
-            sliced = slice_files(repository, slicer, run_profiles, files, output_folder(repository, run))
+            meshes = {mesh.part.name: mesh for mesh in built.meshes}
+            sliced = slice_files(repository, slicer, run_profiles, built.files, output_folder(repository, run))
             for part_file, sliced_file in sliced:
                 typer.echo(sliced_file.relative_to(repository))
                 if slicer == Slicer.ORCA and has_painted_brim_ears(part_file):
@@ -76,6 +79,11 @@ def slice_command(
                         "place ears of its own. Slice with --slicer bambu to judge the first layer",
                         err=True,
                     )
+                mesh = meshes[part_file.stem]
+                sliced_part = read_sliced_file(sliced_file, slicer)
+                results += bridge_results(mesh.part.name, sliced_part.layers)
+                results += wall_results(mesh.part.name, sliced_part.layers)
+                results += seam_results(mesh, sliced_part)
     except WorkshopError:
         if results:
             # The exit for a problem would replace the error.
