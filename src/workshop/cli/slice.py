@@ -1,6 +1,7 @@
 """The command that slices projects with Bambu Studio or OrcaSlicer."""
 
 import signal
+from collections.abc import Sequence
 from contextlib import suppress
 from pathlib import Path
 from types import FrameType
@@ -10,12 +11,13 @@ import typer
 
 from workshop.cli.build import report
 from workshop.cli.option import ConfigFile, OptionalProjectName, PrinterName, SelectAll
-from workshop.cli.output import error_messages
+from workshop.cli.output import count, error_messages
 from workshop.docker import check_docker
 from workshop.error import WorkshopError
 from workshop.printer import printer_for
 from workshop.project import describe_run, find_repository, select_runs
 from workshop.slice.image import Slicer, build_image, slicer_version
+from workshop.slice.layer import Layer, layer_at
 from workshop.slice.run import has_painted_brim_ears, required_profile, slice_files
 
 if TYPE_CHECKING:
@@ -33,9 +35,22 @@ def slice_command(
     slice_all: SelectAll = False,
     printer: PrinterName = None,
     slicer: Annotated[Slicer, typer.Option("--slicer", help="Slice with this slicer.")] = Slicer.BAMBU,
+    layer_number: Annotated[
+        int | None,
+        typer.Option(
+            "--layer",
+            metavar="N",
+            min=1,
+            help="Also draw the whole nth layer of every part, counted from 1 at the plate as in the slicer's preview.",
+        ),
+    ] = None,
     layer_z: Annotated[
         float | None,
-        typer.Option("--layer", help="Also draw the whole layer of every part at this height in mm above the plate."),
+        typer.Option(
+            "--layer-z",
+            metavar="MM",
+            help="Also draw the whole layer of every part at this height in mm above the plate.",
+        ),
     ] = None,
 ) -> None:
     """Build projects, check them, slice their 3MF files with Docker into build/, check and draw the slices."""
@@ -80,7 +95,7 @@ def slice_command(
             sliced = slice_files(repository, slicer, run_profile, built.files, output_folder(repository, run))
             for part_file, sliced_file in sliced:
                 mesh = meshes[part_file.stem]
-                results += sliced_file_results(repository, slicer, part_file, sliced_file, mesh, layer_z)
+                results += sliced_file_results(repository, slicer, part_file, sliced_file, mesh, layer_number, layer_z)
     except WorkshopError:
         if results:
             # The exit for a problem would replace the error.
@@ -91,9 +106,9 @@ def slice_command(
 
 
 def check_layer_z(z: float | None) -> None:
-    """Stops with a message when the height that --layer gives is not above the plate."""
+    """Stops with a message when the height that --layer-z gives is not above the plate."""
     if z is not None and not z > 0:
-        raise WorkshopError(f"option --layer: {z:g} mm is not above the plate. Give a height above 0")
+        raise WorkshopError(f"option --layer-z: {z:g} mm is not above the plate. Give a height above 0")
 
 
 def sliced_file_results(
@@ -102,17 +117,18 @@ def sliced_file_results(
     part_file: Path,
     sliced_file: Path,
     mesh: "PartMesh",
+    layer_number: int | None,
     layer_z: float | None,
 ) -> "list[MeasuredResult]":
     """The results of checking a sliced file. Writes its images next to it and prints the paths of both.
 
-    Every layer with a warning or information is drawn, and with `layer_z` also the whole layer at that height.
+    Every layer with a warning or information is drawn. `layer_number`, the value of --layer, and `layer_z`, the value
+    of --layer-z, each choose a layer that is also drawn whole. The path of an image is followed by its layer number.
     """
     # Imported here because loading the CAD libraries takes seconds.
     from workshop.slice.check import bridge_results, seam_results, wall_results
     from workshop.slice.drawing import draw_findings, draw_layer
     from workshop.slice.gcode import read_sliced_file
-    from workshop.slice.layer import layer_at
 
     typer.echo(sliced_file.relative_to(repository))
     if slicer == Slicer.ORCA and has_painted_brim_ears(part_file):
@@ -129,28 +145,50 @@ def sliced_file_results(
         *seam_results(mesh, sliced_part),
     ]
 
-    whole_layer = None
-    if layer_z is not None:
-        whole_layer = layer_at(layers, layer_z)
-        if whole_layer is None:
-            typer.echo(
-                f"part {mesh.part.name}: it is {layers[-1].top_z:g} mm tall and has no layer at {layer_z:g} mm. "
-                "Give --layer a lower height to draw it",
-                err=True,
-            )
+    whole_layers = chosen_layers(mesh.part.name, layers, layer_number, layer_z)
     finding_zs = {place.z for result in results for place in result.places}
     name = f"{part_file.stem}.{slicer}"
-    for below, layer in zip([None, *layers[:-1]], layers, strict=True):
+    for number, (below, layer) in enumerate(zip([None, *layers[:-1]], layers, strict=True), start=1):
         images = []
         if layer.top_z in finding_zs:
             images.append(("png", draw_findings(layer, below, results)))
-        if layer is whole_layer:
+        if any(layer is whole_layer for whole_layer in whole_layers):
             images.append(("layer.png", draw_layer(layer, below)))
         for extension, image in images:
             image_file = sliced_file.with_name(f"{name}.z{layer.top_z:g}.{extension}")
             image.save(image_file)
-            typer.echo(image_file.relative_to(repository))
+            typer.echo(f"{image_file.relative_to(repository)} (layer {number})")
     return results
+
+
+def chosen_layers(
+    part_name: str, layers: Sequence[Layer], layer_number: int | None, layer_z: float | None
+) -> list[Layer]:
+    """The layers that --layer and --layer-z choose to draw whole. A layer that both choose is in the list twice.
+
+    Layer 1 of --layer is the first layer on the plate. Prints a notice for a choice that the part has no layer for.
+    """
+    chosen = []
+    if layer_number is not None:
+        if layer_number <= len(layers):
+            chosen.append(layers[layer_number - 1])
+        else:
+            typer.echo(
+                f"part {part_name}: it has {count(len(layers), 'layer')} and no layer {layer_number}. "
+                "Give --layer a lower number to draw it",
+                err=True,
+            )
+    if layer_z is not None:
+        found = layer_at(layers, layer_z)
+        if found is None:
+            typer.echo(
+                f"part {part_name}: it is {layers[-1].top_z:g} mm tall and has no layer at {layer_z:g} mm. "
+                "Give --layer-z a lower height to draw it",
+                err=True,
+            )
+        else:
+            chosen.append(found)
+    return chosen
 
 
 def exit_on_signal(number: int, frame: FrameType | None) -> NoReturn:

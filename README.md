@@ -105,7 +105,8 @@ uv run workshop slice <project>
 uv run workshop slice <project> --config <file.toml>
 uv run workshop slice --all
 uv run workshop slice <project> --slicer orca   # OrcaSlicer in place of Bambu Studio.
-uv run workshop slice <project> --layer <mm>    # Also draws the whole layer at this height.
+uv run workshop slice <project> --layer 51      # Also draws the whole 51st layer counted from the plate.
+uv run workshop slice <project> --layer-z 10.2  # Also draws the whole layer at 10.2 mm above the plate.
 ```
 
 The command builds and checks each project, then slices its 3MF files. A project whose checks find a problem is not sliced.
@@ -113,10 +114,10 @@ The command builds and checks each project, then slices its 3MF files. A project
 Sliced files and images go in `build/<project>/sliced/`, or `build/<project>/<config>/sliced/` with a config file:
 
 - `<part>.<slicer>.gcode.3mf` is the sliced file.
-- `<part>.<slicer>.z<height>.png` is drawn for each layer with a finding. It shows close-ups from above.
-- `<part>.<slicer>.z<height>.layer.png` is the whole layer that `--layer` asks for.
+- `<part>.<slicer>.z<z>.png` is drawn for each layer with a finding. It shows close-ups from above.
+- `<part>.<slicer>.z<z>.layer.png` is a whole layer that `--layer` or `--layer-z` asks for.
 
-`<height>` is the top of the layer in mm above the plate. `--layer` draws the layer that contains the given height, so the number in the name can differ from the one you type.
+`<z>` is the top of the layer in mm above the plate. `--layer` takes a layer number, where layer 1 is the first layer on the plate, as in the previews of Bambu Studio and OrcaSlicer. `--layer-z` draws the layer that contains the given height, so `<z>` can differ from the height you type. You can give both options together. The command prints the layer number of each image after its path.
 
 The images colour each line by its kind and draw the outline of the layer below. Each kind of finding has a close-up only of its worst place on a layer, so a layer can have more places than its image shows. A run overwrites files by name and leaves the images of earlier runs in the folder.
 
