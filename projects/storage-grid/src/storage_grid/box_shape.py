@@ -1,7 +1,5 @@
 """The measures of a box that its solid and its painted seams follow.
 
-They include the columns of feet where the wall seams run.
-
 X and Y are measured from the centre of the area that the box covers: its cells, plus the leftover space of the frame in
 the directions in which the box is widened. Heights are in Z, from the underside of the feet up.
 """
@@ -26,28 +24,21 @@ from .parameters import (
 class Footprint:
     """The lines that a foot and its hollow are inset from: their centre and the distances between them.
 
-    They are cell lines of the frame and, with half pitch grooves, also half cell lines. It also holds the column and
-    row of the foot and which of its sides are at a groove. A hollow has these of the foot that it is in.
+    They are cell lines of the frame and, with half pitch grooves, also half cell lines. It also holds which of the
+    foot's sides are at a groove. A hollow has these of the foot that it is in.
     """
 
     centre_x: float
     centre_y: float
     width: float
     length: float
-    column: int
-    """The column of the foot, counted from the left, starting at zero."""
-    row: int
-    """The row of the foot, counted from the front, starting at zero."""
     groove_sides: frozenset[Side]
     """The sides that have a groove between this foot and the next one."""
 
 
 @dataclass(frozen=True)
 class BoxShape:
-    """The measures of a box that follow from its config and, for a widened box, from the frame.
-
-    They include the columns of feet where the wall seams run.
-    """
+    """The measures of a box that follow from its config and, for a widened box, from the frame."""
 
     config: BoxConfig
     frame: Frame
@@ -88,9 +79,7 @@ class BoxShape:
         """
         columns, rows = self.footprint_grid
         return [
-            Footprint(
-                centre_x, centre_y, width, length, column, row, groove_sides(column, row, len(columns), len(rows))
-            )
+            Footprint(centre_x, centre_y, width, length, groove_sides(column, row, len(columns), len(rows)))
             for column, (centre_x, width) in enumerate(columns)
             for row, (centre_y, length) in enumerate(rows)
         ]
@@ -130,22 +119,6 @@ class BoxShape:
     def has_grooves(self) -> bool:
         """Whether grooves run under the box, between its feet. A box with one foot has none."""
         return self.foot_column_count * self.foot_row_count > 1
-
-    @property
-    def outside_seam_column(self) -> int:
-        """The column of feet where the seam of the outside wall runs up at the back.
-
-        It is the middle column, or the left one of the two middle ones.
-        """
-        return (self.foot_column_count - 1) // 2
-
-    @property
-    def inside_seam_column(self) -> int:
-        """The column of feet where the seam of the inside wall runs up at the front.
-
-        It is the middle column, or the right one of the two middle ones.
-        """
-        return self.foot_column_count // 2
 
     @property
     def rim_z(self) -> float:

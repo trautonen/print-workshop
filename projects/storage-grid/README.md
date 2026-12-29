@@ -50,11 +50,12 @@ The check of the printer size and the splitting of the frame do not count the ea
 
 The seams of every box are always painted, and no config key turns them off or moves them by itself. Their places follow from the feet and the floor of the box, as the list below describes. The paint is only in the `.3mf` file, so open that file in Bambu Studio as a project and keep "Seam position" at "Aligned", its default. Left and right are as seen from the front, and a half pitch foot counts as a foot.
 
-- The seam of the outside wall is at the back, in the middle of the middle foot, or of the left one of the two middle feet.
-- The seam of the inside wall is at the front, at the middle foot, or the right one of the two middle feet.
-- Each foot in the column of feet with the outside wall seam has its seam on the back. Every other foot has it on the side that faces that column. Apart from the back foot under the outside wall seam, these seams are in the grooves and never on two sides that face each other.
-- In a ribbed box, each hollow has one seam, which runs up its bevel and ends just below the rib tops. It is on the side opposite to the seam of its foot: at the front in the column of the outside wall seam, on the left in the columns to the left of it and on the right in the columns to the right. The hollow under the inside wall seam always has it at the front, and there it runs on up the wall as the inside wall seam.
-- On the foot chamfer and the bevel, the seams lean at 45 degrees. In the hollows of a ribbed box, the sliced seam can wander from the painted line by up to about 0.44 mm with the curved bevel and 0.32 mm with the straight one. On the inside wall, it can wander by up to about 0.4 mm with either bevel, in flat boxes too.
+- The seam of the outside wall runs up the back left corner of the box and continues down the corner of the back left foot.
+- Every other foot has its seam on its own back left corner, so no two seams face each other across a groove.
+- The seam of the inside wall runs up the front right corner of the cavity and continues down the bevel. In a ribbed box, it also continues down the front right corner of the hollow under it.
+- In a ribbed box, every other hollow has its seam on its own front right corner. That seam ends just below the rib tops.
+- The inside seams are always at the corner diagonally opposite the outside ones.
+- Each seam is painted along the middle of its rounded corner. In the sliced file, it can be off that middle by up to about 0.27 mm on the outside wall and the feet, and 0.22 mm on the inside wall. In the hollows of a ribbed box, it can be off by up to about 0.45 mm with the curved bevel and 0.19 mm with the straight one.
 
 The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file, so open that file in Bambu Studio as a project. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves. The height of the flat roof of each groove is made for 0.2 mm layers.
 
@@ -180,7 +181,7 @@ No print has confirmed the following:
 - How the bridges over the grooves print, most of all where grooves cross and at their ends.
 - That the straight sides carry a stack while the outer corners stay clear.
 - How well the brim ears hold these parts and how cleanly they come off.
-- How the painted seams look on a printed box, and whether the seams in the grooves leave enough room there.
+- How the painted seams look in the corners of a printed box, and whether they leave enough room there, in the grooves and in a stack.
 
 ## Credits
 

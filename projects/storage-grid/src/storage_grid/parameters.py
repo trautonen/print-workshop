@@ -106,16 +106,16 @@ THICK_WALL_THICKNESS = 1.2
 DEFAULT_WALL_THICKNESS = THICK_WALL_THICKNESS
 
 # Painted seam. Bambu Studio also uses paint up to 0.42 mm away, one outer wall line.
-# How far below the rim the lines up the two walls end. The rim is so narrow at its top that paint on one wall also
-# marks the other on the top layer, which moves that wall's seam there. Found by slicing with 0.2 mm layers and 0.42 mm
-# outer wall lines, where 0.05 mm more or less can already move a seam.
+# How far below the rim the lines up the two walls end. The rim is so narrow at its top that paint on one wall can also
+# mark the other: with the line of the inside wall 0.2 mm below the rim, the seam of the outside wall moves on the top
+# two layers. Both values keep every seam at its corner, as sliced with 0.2 mm layers and 0.42 mm outer wall lines.
 OUTSIDE_WALL_SEAM_END_BELOW_RIM = 0.65
 INSIDE_WALL_SEAM_END_BELOW_RIM = 2 * LAYER_HEIGHT
-# Where the seam of a foot ends when it does not run on up the back wall. Neighbouring feet join at the groove roof,
-# and paint nearer to it would also mark the facing foot.
-FOOT_SEAM_END_Z = GROOVE_ROOF_Z - LAYER_HEIGHT
-# Where the seam of a hollow ends when it does not run on up the front wall. Lower paint misses the top layer of the
-# hollow, whose seam then jumps to a corner. Higher paint would also mark the first layer above the ribs, which has only
-# the seam of the inside wall.
-HOLLOW_SEAM_END_BELOW_RIBS = 0.3
-HOLLOW_SEAM_END_Z = RIB_TOP_Z - HOLLOW_SEAM_END_BELOW_RIBS
+# Where the seam of a foot ends when it does not run on up the outside wall. Found by slicing: paint that ends a layer
+# below the groove roof also marks the outside wall near groove ends, and paint that ends 0.8 mm below it leaves the top
+# layer of a foot further from its corner.
+FOOT_SEAM_END_Z = GROOVE_ROOF_Z - 3 * LAYER_HEIGHT
+# Where the seam of a hollow ends when it does not run on up the corner of the cavity. Found by slicing: with the curved
+# bevel, paint that ends 0.1 mm lower leaves the top layer of a hollow at a wall 0.6 mm from its corner. Paint that ends
+# higher also marks the inside wall on the first layer above the ribs, and from 0.3 mm higher it moves that wall's seam.
+HOLLOW_SEAM_END_Z = RIB_TOP_Z - 2 * LAYER_HEIGHT
