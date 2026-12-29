@@ -136,6 +136,8 @@ def object_settings(part: Part) -> dict[str, str]:
             settings["brim_object_gap"] = f"{part.brim_ears.gap:g}"
     if part.bridge_direction is not None:
         settings["bridge_angle"] = f"{part.bridge_direction:g}"
+    if part.wall_generator is not None:
+        settings["wall_generator"] = part.wall_generator
     return settings
 
 

@@ -40,7 +40,7 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
 - 0.4 mm nozzle and 0.2 mm layers, with adaptive layer height off.
 - The parts print as they stand, without supports.
-- In Bambu Studio, set "Wall generator" in the "Quality" tab to "Arachne". It is an advanced option that the `.3mf` file does not set. The stock setting "Classic" leaves separate short pieces in the middle of 1.2 mm walls and splits the top layer of the rim at the corners. "Arachne" prints the walls above the bevel as whole loops, two in a 0.8 mm wall and three in a 1.2 mm wall, with fewer where the rim narrows.
+- The `.3mf` file of every box sets the wall generator to "Arachne". Frames do not have this setting and print with the walls of the process preset. The stock setting "Classic" fills the middle of 1.2 mm walls with separate pieces: a long strip along each side and a piece of about 2 mm in each corner. On boxes with 0.8 mm and with 1.2 mm walls, it splits the top layer of the rim at the corners. Below that layer, it prints 0.8 mm walls as whole loops. "Arachne" prints the walls above the bevel as whole loops, two in a 0.8 mm wall and three in a 1.2 mm wall, with fewer where the rim narrows.
 - A 4x4 frame with `grid` is 200 mm wide. The largest frame with `grid` that the X2D prints in one piece is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
 - A frame with `area` in one piece can be up to 256 mm wide and long on the X2D. It fits only its Direct Drive nozzle when both its width and its length are above 235.5 mm. When at least one of them is 235.5 mm or less, the frame also fits the Bowden nozzle, if needed turned by 90 degrees on the plate.
 - A larger frame is split along the cell lines, through the middle of a ridge, into the fewest pieces that fit the nozzle with the largest reach, which is Direct Drive on the X2D. The pieces are exported as `frame_1`, `frame_2` and so on, numbered from left to right and then from front to back. A frame in one piece is exported as `frame`.
@@ -61,7 +61,13 @@ The seams of every box are always painted, and no config key turns them off or m
 
 The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file, so open that file in Bambu Studio as a project. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves. The height of the flat roof of each groove is made for 0.2 mm layers.
 
-Before printing a box, open its `.3mf` file in Bambu Studio, slice it, and check these in the preview:
+**Warning:** When you add a file to a project that is already open, Bambu Studio drops the wall generator, the bridge direction and the brim settings, and keeps the painted seams. Opening several files at once does the same to all but the first. To set them by hand, select the object, switch the "Process" panel from "Global" to "Objects" and turn on the advanced options. Then set these:
+
+- In the "Quality" tab, "Wall generator" to "Arachne", for every box.
+- In the "Strength" tab, "Bridge direction" to 45, for boxes with more than one foot.
+- In the "Others" tab, "Brim type" to "Painted", for boxes and frames with brim ears. If the config has a `brim_ear_gap`, also set "Brim-object gap" to it.
+
+Before printing a box, open its `.3mf` file on its own in Bambu Studio as a project, then slice it and check these in the preview:
 
 - The 0.4 mm wide rim on the top layer has no gaps.
 - The chamfers at the rim and round the foot step evenly from layer to layer.
@@ -139,7 +145,7 @@ Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes 
 
 [examples/joint_test.toml](examples/joint_test.toml) is a test print for the guidance pins. Print it before a large frame. It makes two frame pieces of one cell with one joint. Check that the pins go into the slots by hand, that the joint faces close, that both pieces lie flat and that there is room for glue.
 
-[examples/groove_test.toml](examples/groove_test.toml) is a small and quick test print for the grooves and the fit. Print it before a larger set. It has a 2x2 frame and two 1x1 boxes of 1 unit with half pitch grooves, so each box has four feet with one crossing of grooves, groove ends and outer corners. One box is ribbed with 0.8 mm walls, and the other is flat with 1.2 mm walls. Before printing, open the `.3mf` files in Bambu Studio as a project, because importing only the geometry loses the bridge direction and the painted seams. Keep 0.2 mm layers, because the height of the groove roofs is made for them.
+[examples/groove_test.toml](examples/groove_test.toml) is a small and quick test print for the grooves and the fit. Print it before a larger set. It has a 2x2 frame and two 1x1 boxes of 1 unit with half pitch grooves, so each box has four feet with one crossing of grooves, groove ends and outer corners. One box is ribbed with 0.8 mm walls, and the other is flat with 1.2 mm walls. Before printing, open each `.3mf` file on its own in Bambu Studio as a project. Adding a file to an open project, or opening several at once, loses the wall generator and the bridge direction, see the warning in [Print settings](#print-settings). Keep 0.2 mm layers, because the height of the groove roofs is made for them.
 
 On the printed boxes, check these places:
 
@@ -149,7 +155,7 @@ On the printed boxes, check these places:
 
 Then check that each box drops freely into a cell of the frame, and also over the crossing of the frame, half a cell off in both directions. Check that it stands flat and that the two boxes stack in both orders without rocking.
 
-[examples/brim_ears.toml](examples/brim_ears.toml) is a test print for brim ears. It has a 2x2 frame, a ribbed 2x2 box and a 1x1 box, all with 12 mm ears and a gap of 0.05 mm, and a 1x1 box without ears to compare. Before printing, open the `.3mf` files in Bambu Studio and check that an ear sits at each of the four corners of the frame and of each box with ears. After printing, check that the corners stayed on the plate and that the ears come off cleanly.
+[examples/brim_ears.toml](examples/brim_ears.toml) is a test print for brim ears. It has a 2x2 frame, a ribbed 2x2 box and a 1x1 box, all with 12 mm ears and a gap of 0.05 mm, and a 1x1 box without ears to compare. Before printing, open each `.3mf` file on its own in Bambu Studio as a project, and then check that an ear sits at each of the four corners of the frame and of each box with ears. After printing, check that the corners stayed on the plate and that the ears come off cleanly.
 
 The exported meshes of the 2x3 boxes of 1 unit, each with the default bevel of its floor, have these volumes:
 

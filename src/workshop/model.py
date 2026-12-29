@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from enum import ReprEnum
+from enum import ReprEnum, StrEnum
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -65,6 +65,12 @@ class BridgeDirection(float, ReprEnum):
     DIAGONAL = 45
 
 
+class WallGenerator(StrEnum):
+    """The wall generators that a part can name, by the value that Bambu Studio reads."""
+
+    ARACHNE = "arachne"
+
+
 @dataclass(frozen=True)
 class Part:
     """A printed part, modelled where it sits in the assembly."""
@@ -86,6 +92,11 @@ class Part:
     """The direction of the lines in external bridges, in degrees from X on the plate, after print_rotation.
 
     None leaves the direction to Bambu Studio.
+    """
+    wall_generator: WallGenerator | None = None
+    """The wall generator that slices the part.
+
+    None leaves the choice to the process preset.
     """
     bodies: int = 1
     """Separate bodies expected in the mesh."""
