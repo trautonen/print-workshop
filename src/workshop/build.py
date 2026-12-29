@@ -111,14 +111,17 @@ def build_project(repository: Path, run: Run) -> tuple[list[Path], list[CheckRes
     return [*files, write_assembly(model, folder)], results
 
 
-def project_results(repository: Path, run: Run) -> list[CheckResult]:
-    """The results of checking a model built in memory, so that they never depend on old files."""
+def project_results(repository: Path, run: Run, layer_height: float | None = None) -> list[CheckResult]:
+    """The results of checking a model built in memory, so that they never depend on old files.
+
+    A `layer_height` replaces the layer heights of every part in the measurement of its largest overhang.
+    """
     printer = printer_for(repository, run.project.folder, run.printer_name)
     model = build_model(run, printer)
     results = []
     for part in model.parts:
         mesh = mesh_part(part)
-        results += part_results(mesh, printer) + measure_results(mesh)
+        results += part_results(mesh, printer) + measure_results(mesh, layer_height)
     return results + joint_results(model)
 
 

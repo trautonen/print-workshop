@@ -6,10 +6,12 @@ import pytest
 from build123d import Align, Box, Cylinder, Polyline, Pos, Torus, extrude, make_face
 from build123d.topology import Shape
 
+from workshop.check import measure_results
+from workshop.error import WorkshopError
 from workshop.measure.overhang import find_largest_overhang
 from workshop.measure.solid import join_solid
 from workshop.measure.wall import find_thinnest_wall
-from workshop.mesh import mesh_part
+from workshop.mesh import TOLERANCE, mesh_part
 from workshop.model import Part
 
 CORNER = (Align.MIN, Align.MIN, Align.MIN)
@@ -25,6 +27,12 @@ def solid_of(shape: Shape, inlays: Mapping[str, Shape] | None = None) -> manifol
     solid = join_solid(mesh_part(Part("part", shape, inlays=inlays or {})))
     assert solid is not None
     return solid
+
+
+def slope_of_45_degrees() -> Shape:
+    """A 4 mm high block with one side that leans out at 45 degrees."""
+    profile = Polyline((0, 0, 0), (5, 0, 0), (9, 0, 4), (0, 0, 4), close=True)
+    return extrude(make_face(profile), 10, dir=(0, 1, 0))
 
 
 def test_a_thin_rib_on_a_plate_is_the_thinnest_wall():
@@ -115,6 +123,28 @@ def test_a_ledge_narrower_than_a_layer_height_is_an_overhang():
 
     assert overhang is not None
     assert overhang.reach == pytest.approx(0.15, abs=0.01)
+
+
+def test_a_slope_of_45_degrees_overhangs_by_one_layer_height():
+    overhang = find_largest_overhang(solid_of(slope_of_45_degrees()), layer_height=0.08)
+
+    assert overhang is not None
+    assert overhang.reach == pytest.approx(0.08, abs=0.001)
+
+
+def test_the_layer_on_a_thicker_first_layer_reaches_out_furthest():
+    overhang = find_largest_overhang(solid_of(slope_of_45_degrees()), layer_height=0.08, first_layer_height=0.16)
+
+    assert overhang is not None
+    assert overhang.reach == pytest.approx(0.12, abs=0.001)
+    assert overhang.position[2] == pytest.approx(0.2)
+
+
+def test_a_layer_height_below_the_mesh_accuracy_stops_the_measurement():
+    mesh = mesh_part(Part("part", block((0, 0, 0), (5, 5, 1)), layer_height=TOLERANCE / 2))
+
+    with pytest.raises(WorkshopError):
+        measure_results(mesh)
 
 
 def test_a_straight_bridge_is_not_an_overhang():

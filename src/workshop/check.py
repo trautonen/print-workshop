@@ -6,10 +6,11 @@ from typing import Literal
 
 import numpy as np
 
-from workshop.measure.overhang import LAYER_HEIGHT, SAMPLING_ERROR, find_largest_overhang
+from workshop.error import WorkshopError
+from workshop.measure.overhang import SAMPLING_ERROR, find_largest_overhang
 from workshop.measure.solid import join_solid
 from workshop.measure.wall import MAX_MEASURED_THICKNESS, find_thinnest_wall
-from workshop.mesh import PartMesh
+from workshop.mesh import TOLERANCE, PartMesh
 from workshop.printer import Printer
 
 ROUNDING = 0.001  # In mm, so that a part of exactly the printer's size fits.
@@ -76,11 +77,26 @@ def part_results(mesh: PartMesh, printer: Printer) -> list[CheckResult]:
     return results
 
 
-def measure_results(mesh: PartMesh) -> list[CheckResult]:
-    """The part's thinnest wall and largest overhang, as information. None of them for a mesh that is not closed."""
+def measure_results(mesh: PartMesh, layer_height: float | None = None) -> list[CheckResult]:
+    """The part's thinnest wall and largest overhang, as information. None of them for a mesh that is not closed.
+
+    The overhang is measured with the part's layer heights. A `layer_height` replaces both of them. Stops with a
+    message when the layer height of the measurement is smaller than TOLERANCE.
+    """
     solid = join_solid(mesh)
     if solid is None:
         return []
+
+    first_layer_height = None
+    height_source, advice = f"part {mesh.part.name}: layer_height", "Change layer_height or leave it out"
+    if layer_height is None:
+        layer_height, first_layer_height = mesh.part.layer_height, mesh.part.first_layer_height
+    else:
+        height_source, advice = "option --layer-height:", "Change --layer-height"
+    if layer_height < TOLERANCE:
+        raise WorkshopError(
+            f"{height_source} {layer_height:g} mm is smaller than the mesh accuracy of {TOLERANCE:g} mm. {advice}"
+        )
 
     wall = find_thinnest_wall(solid)
     if wall is None:
@@ -89,13 +105,13 @@ def measure_results(mesh: PartMesh) -> list[CheckResult]:
         x, y, z = wall.position
         wall_message = f"thinnest wall is {wall.thickness:.2f} mm at height {z:z.1f} mm, x {x:z.1f}, y {y:z.1f}"
 
-    overhang = find_largest_overhang(solid)
+    overhang = find_largest_overhang(solid, layer_height, first_layer_height)
     if overhang is None:
-        overhang_message = f"no {LAYER_HEIGHT:g} mm layer overhangs by more than {SAMPLING_ERROR:g} mm"
+        overhang_message = f"no {layer_height:g} mm layer overhangs by more than {SAMPLING_ERROR:g} mm"
     else:
         x, y, z = overhang.position
         overhang_message = (
-            f"largest overhang in one {LAYER_HEIGHT:g} mm layer is {overhang.reach:.2f} mm "
+            f"largest overhang in one {layer_height:g} mm layer is {overhang.reach:.2f} mm "
             f"at height {z:z.1f} mm, x {x:z.1f}, y {y:z.1f}"
         )
 

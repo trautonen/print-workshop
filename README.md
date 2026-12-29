@@ -41,9 +41,17 @@ Each project is a folder in `projects/` with a `project.toml` that describes it.
 `workshop check` prints two measures of every part whose meshes are closed. It takes them from the meshes, so no slicer is needed. They are information and never fail the check.
 
 - The thinnest wall under 3 mm.
-- The largest overhang in one 0.2 mm layer: how far the plastic of a layer reaches out from the layer below.
+- The largest overhang in one layer: how far the plastic of a layer reaches out from the layer below.
 
-Each value comes with its height and x and y position. These are coordinates of the part as it prints: turned by `print_rotation`, scaled by `xy_scale`, with its lowest point at height 0.
+The overhang is measured in layers of 0.2 mm, unless the part sets `layer_height` and `first_layer_height` in project code. `workshop check --layer-height <mm>` replaces these layer heights in every part for one run, the first layer included. The layer height is at least 0.001 mm, the accuracy of the meshes, and a smaller one is refused. `--layer-height` also works with `--config` and `--all`:
+
+```sh
+uv run workshop check cable-clip --layer-height 0.12
+```
+
+The layer heights affect only the measurement and are not written into the exported files. You still set the layer height in the slicer, and the check cannot see a difference between the two.
+
+Each measure comes with its height and x and y position. These are coordinates of the part as it prints: turned by `print_rotation`, scaled by `xy_scale`, with its lowest point at height 0.
 
 The measures do not see everything, so a part can print badly although they show nothing wrong.
 
@@ -61,10 +69,10 @@ For overhangs:
 - A reach of up to 0.025 mm in one layer is left out.
 - Roofs that are supported all round are left out.
 - A supported roof with a hole in it is left out only when a straight line along the edge of the hole reaches support at both ends, such as the roof of a counterbore. Otherwise the edge of the hole is reported, such as in the roof of a slot that is open at one side (a nut trap with a slot).
-- Straight bridges are left out, whatever their length. A bridge may stand out past the sides of its supports by up to 0.2 mm. One that stands out further can be reported as an overhang of half its span.
+- Straight bridges are left out, whatever their length. A bridge may stand out past the sides of its supports by up to one layer height. One that stands out further can be reported as an overhang of half its span.
 - Plastic that starts in mid-air above a completely empty layer is left out.
-- A last layer thinner than 0.2 mm is left out.
-- A part that prints with another layer height gets different steps in the slicer.
+- A last layer thinner than the layer height is left out.
+- A part that prints with other layer heights than the measured ones gets different steps in the slicer.
 
 ## Renders
 

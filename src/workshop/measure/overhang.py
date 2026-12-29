@@ -9,8 +9,8 @@ from scipy.spatial import KDTree
 
 from workshop.measure.solid import surface_triangles
 from workshop.mesh import TOLERANCE
+from workshop.model import DEFAULT_LAYER_HEIGHT
 
-LAYER_HEIGHT = 0.2  # In mm. Most parts of the projects print with 0.2 mm layers.
 SECTION_SHIFT = 0.00001  # Upwards, so that a section plane never lies exactly in a flat face.
 OUTLINE_SPACING = 0.1
 LOWER_SPACING = 0.05
@@ -32,7 +32,11 @@ class Overhang:
     """X and Y of the point that reaches furthest, and Z of the middle of its layer."""
 
 
-def find_largest_overhang(solid: manifold3d.Manifold) -> Overhang | None:
+def find_largest_overhang(
+    solid: manifold3d.Manifold,
+    layer_height: float = DEFAULT_LAYER_HEIGHT,
+    first_layer_height: float | None = None,
+) -> Overhang | None:
     """The largest overhang of a solid that stands on z = 0. None when no layer reaches out further than SAMPLING_ERROR.
 
     The section of each layer is taken in the middle of the layer's height, as Bambu Studio does in
@@ -40,11 +44,18 @@ def find_largest_overhang(solid: manifold3d.Manifold) -> Overhang | None:
     overhang. So a roof round a hole counts as a bridge only when such a line along the edge of the hole reaches the
     layer below at both ends, as in a counterbore. Otherwise the edge of the hole is an overhang, as in the roof of a
     slot that is open at one side. A layer above an empty layer is skipped, because there is nothing to measure its
-    reach from.
+    reach from. The first layer is `first_layer_height` high, or `layer_height` when that is None, and every later layer
+    is `layer_height` high. An incomplete last layer is left out.
     """
     top_z = solid.bounding_box()[5]
-    count = int((top_z + TOLERANCE) / LAYER_HEIGHT)
-    layer_centres_z = (np.arange(count, dtype=np.float64) + 0.5) * LAYER_HEIGHT
+    if first_layer_height is None:
+        first_layer_height = layer_height
+    # Exactly 0 for equal heights, so that rounding cannot pick another of several points that reach equally far.
+    first_layer_extra_height = first_layer_height - layer_height
+    # A first layer higher than the solid gives no layers. The limit comes before int, which fails on -inf.
+    count = int(max((top_z - first_layer_extra_height + TOLERANCE) / layer_height, 0))
+    layer_centres_z = (np.arange(count, dtype=np.float64) + 0.5) * layer_height + first_layer_extra_height
+    layer_centres_z[:1] = first_layer_height / 2
     section_z = layer_centres_z + SECTION_SHIFT
     largest = None
     for layer in find_layers_with_new_plastic(solid, section_z).tolist():
@@ -63,7 +74,8 @@ def find_largest_overhang(solid: manifold3d.Manifold) -> Overhang | None:
                 break
             point = points[candidate]
             reach = distance_to_edges(point, lower_edges)
-            if reach > best and not is_on_bridge(point, new_edges[edge_indices[candidate]], lower_edges, new_edges):
+            free_edge = new_edges[edge_indices[candidate]]
+            if reach > best and not is_on_bridge(point, free_edge, lower_edges, new_edges, layer_height):
                 x, y = point.tolist()
                 largest = Overhang(reach, (x, y, float(layer_centres_z[layer])))
     return largest
@@ -134,6 +146,7 @@ def is_on_bridge(
     free_edge: NDArray[np.float64],
     lower_edges: NDArray[np.float64],
     new_edges: NDArray[np.float64],
+    layer_height: float,
 ) -> bool:
     """Whether a line through the new plastic, along its free edge at the point, is supported at both ends.
 
@@ -146,8 +159,8 @@ def is_on_bridge(
     start = point + LINE_DEPTH * inwards
     starts = [start]
     # A line beyond the new plastic runs through the layer below, which would make every narrow overhang a bridge.
-    if crossing_distances(start, inwards, new_edges)[0] > LAYER_HEIGHT:
-        starts.append(start + LAYER_HEIGHT * inwards)
+    if crossing_distances(start, inwards, new_edges)[0] > layer_height:
+        starts.append(start + layer_height * inwards)
     return any(is_supported_line(line_start, direction, lower_edges, new_edges) for line_start in starts)
 
 
