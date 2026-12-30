@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  hooks:
+    name: Run the hooks and scan for secrets
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -29,11 +30,39 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0
       - run: uv run --locked pre-commit run --all-files --show-diff-on-failure
-      - name: Check every example
-        run: uv run --locked workshop check --all --printer x2d
-      # The pre-commit hook sees only staged changes, so the history is scanned here.
+        env:
+          PYTEST_ADDOPTS: -n logical --dist worksteal
+          SKIP: gitleaks
+      # CI skips the gitleaks hook, because it sees only staged changes and a CI checkout has none. The history is
+      # scanned here.
       - name: Scan the full history for secrets
         run: >-
           docker run --rm -v "$PWD:/repo"
           ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           git /repo --redact
+
+  examples:
+    name: Check every example
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The hooks job installs other packages and would compete for the same cache key.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: uv run --locked --no-dev workshop check --all --printer x2d
+
+  # The rules of main require a status check with the name check.
+  check:
+    needs: [hooks, examples]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$HOOKS" = success && test "$EXAMPLES" = success
+        env:
+          HOOKS: ${{ needs.hooks.result }}
+          EXAMPLES: ${{ needs.examples.result }}
