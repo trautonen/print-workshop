@@ -133,7 +133,7 @@ def printer_with_processes(repository: Path, *layer_heights: float) -> Printer:
     entries = "".join(
         f'[[slicer_profile.process]]\nlayer_height = {height}\nname = "{height} mm"\n' for height in layer_heights
     )
-    profile = '[slicer_profile]\nmachine = "machine"\nfilament = "filament"\n'
+    profile = '[slicer_profile]\nmachine = "machine"\nplate = "Textured PEI Plate"\nfilament = {pla = "filament"}\n'
     (repository / "printers/test.toml").write_text(SMALL_PRINTER + profile + entries)
     return load_printer(repository, "test")
 

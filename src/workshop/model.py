@@ -12,6 +12,7 @@ from build123d.topology import Shape
 from numpy.typing import NDArray
 
 from workshop.error import WorkshopError
+from workshop.filament import Filament
 
 if TYPE_CHECKING:
     from workshop.joint import Joint
@@ -92,6 +93,12 @@ class Part:
     `workshop check` measures the largest overhang with it, and `workshop slice` slices with it. The exported files do
     not hold it. The user still sets the first layer height in the slicer, and neither command can see a difference
     between the two.
+    """
+    filament: Filament = Filament.PLA
+    """Filament of the part.
+
+    `workshop slice` slices the part with the profile of this filament. The exported files do not hold it. The user
+    still chooses the filament in the slicer.
     """
 
     def __post_init__(self) -> None:

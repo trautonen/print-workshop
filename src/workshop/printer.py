@@ -2,11 +2,12 @@
 
 from itertools import pairwise
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, NonNegativeFloat, PositiveFloat, model_validator
 
 from workshop.error import WorkshopError
+from workshop.filament import Filament
 from workshop.toml_file import TomlTable, read_file
 
 PRINTERS_FOLDER = "printers"
@@ -66,14 +67,20 @@ class ProcessProfile(TomlTable):
 
 
 class SlicerProfile(TomlTable):
-    """What Bambu Studio and OrcaSlicer slice with, which three system profiles (machine, process and filament)
-    together make.
+    """What Bambu Studio and OrcaSlicer slice with: three system profiles (machine, process and filament) and the
+    plate type.
     """
 
     machine: str
     """The name of the system machine profile."""
-    filament: str
-    """The name of the system filament profile."""
+    plate: Literal["Engineering Plate", "High Temp Plate", "Textured PEI Plate", "Supertack Plate"]
+    """The slicer's name of the plate type.
+
+    The choices are the plate types that both slicers offer for selection, except the Cool Plate, which is left out on
+    purpose. Both slicers replace a name that they do not know with the Cool Plate, without an error.
+    """
+    filament: dict[Filament, str]
+    """The name of the system filament profile for each filament."""
     processes: tuple[ProcessProfile, ...] = Field(alias="process", min_length=1)
     """The process profiles to choose from by layer height."""
 

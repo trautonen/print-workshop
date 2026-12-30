@@ -25,7 +25,9 @@ class SliceSettings:
     """What one part is sliced with."""
 
     profile: SlicerProfile
-    """Gives the machine and filament profiles."""
+    """Gives the machine profile and the plate type."""
+    filament_profile: str
+    """The name of the filament profile that the slicer profile gives for the filament of the part."""
     process: ProcessProfile
     """The process profile of the slicer profile that is closest to the layer height of the part."""
     heights: "LayerHeights"
@@ -83,9 +85,10 @@ def slice_file(repository: Path, slicer: Slicer, settings: SliceSettings, part_f
                 image_tag(slicer),
                 settings.profile.machine,
                 settings.process.name,
-                settings.profile.filament,
+                settings.filament_profile,
                 f"{settings.heights.layer_height:g}",
                 f"{settings.heights.first_layer_height:g}",
+                settings.profile.plate,
                 advice=advice,
             )
         run_docker(repository, "cp", "--quiet", str(part_file), f"{container}:{INPUT_FILE}", advice=advice)

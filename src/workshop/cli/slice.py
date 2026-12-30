@@ -80,9 +80,9 @@ def slice_command(
         build_image(slicer)
         version = slicer_version(slicer)
     typer.echo(f"Slicer: {slicer} {version}")
-    for used in dict.fromkeys(profiles):
-        typer.echo(f"Machine profile: {used.machine}")
-        typer.echo(f"Filament profile: {used.filament}")
+    for machine, plate in dict.fromkeys((used.machine, used.plate) for used in profiles):
+        typer.echo(f"Machine profile: {machine}")
+        typer.echo(f"Plate: {plate}")
     # Python ends on SIGTERM and SIGHUP without running finally blocks, which would leave the container of the slicer
     # behind. A closed terminal or a dropped SSH session sends SIGHUP. Under nohup it is ignored and stays so.
     signal.signal(signal.SIGTERM, exit_on_signal)
@@ -134,7 +134,14 @@ def part_slice_settings(
     settings = {}
     for mesh in meshes:
         heights = part_layer_heights(mesh.part, layer_height)
-        settings[mesh.part.name] = SliceSettings(profile, profile.closest_process(heights.layer_height), heights)
+        filament = mesh.part.filament
+        if filament not in profile.filament:
+            raise WorkshopError(
+                f"part {mesh.part.name}: the printer file has no filament profile for {filament}. "
+                f"Add slicer_profile.filament.{filament} to the file of the printer in printers/"
+            )
+        process = profile.closest_process(heights.layer_height)
+        settings[mesh.part.name] = SliceSettings(profile, profile.filament[filament], process, heights)
     return settings
 
 
@@ -150,8 +157,9 @@ def sliced_file_results(
 ) -> "list[MeasuredResult]":
     """The results of checking a sliced file. Writes its images next to it and prints the paths of both.
 
-    The path of the sliced file is followed by the process profile and the layer heights of `settings`, which the file
-    was sliced with. When the process profile is made for another layer height, a line says so.
+    The path of the sliced file is followed by the process profile, the filament profile and the layer heights of
+    `settings`, which the file was sliced with. When the process profile is made for another layer height, a line says
+    so.
 
     Every layer with a warning or information is drawn. `layer_number`, the value of --layer, and `layer_z`, the value
     of --layer-z, each choose a layer that is also drawn whole. The path of an image is followed by its layer number.
@@ -164,6 +172,7 @@ def sliced_file_results(
     process, heights = settings.process, settings.heights
     typer.echo(
         f"{sliced_file.relative_to(repository)} (process profile {process.name}, "
+        f"filament profile {settings.filament_profile}, "
         f"layer height {heights.layer_height:g} mm, first layer {heights.first_layer_height:g} mm)"
     )
     if not process.has_layer_height(heights.layer_height):

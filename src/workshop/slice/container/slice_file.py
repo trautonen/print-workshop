@@ -1,9 +1,9 @@
 """Slices one 3MF file inside a slicer container.
 
 The arguments are the names of the machine, process and filament profiles, then the layer height and the first layer
-height in mm, which replace those of the process profile. The layer height has to be within the limits that the machine
-profile gives. The script reads INPUT_FILE and writes OUTPUT_FILE. It runs with the Python of the image, so it uses only
-the standard library.
+height in mm, which replace those of the process profile, and the slicer's name of the plate type, which the process
+profile gets. The layer height has to be within the limits that the machine profile gives. The script reads INPUT_FILE
+and writes OUTPUT_FILE. It runs with the Python of the image, so it uses only the standard library.
 """
 
 import json
@@ -24,14 +24,14 @@ KEYS_NOT_INCLUDED = ("name", "type")
 
 
 def main() -> None:
-    """Slices the input with the profiles and layer heights that the arguments give.
+    """Slices the input with the profiles, layer heights and plate type that the arguments give.
 
     Exits with 1 when no profile has a given name, when the layer height is outside the limits of the machine profile
     and when the slicer fails.
     """
     profiles_folder = Path(os.environ["PROFILES_FOLDER"])
     work_folder = INPUT_FILE.parent
-    *profile_names, layer_height, first_layer_height = sys.argv[1:]
+    *profile_names, layer_height, first_layer_height, plate = sys.argv[1:]
     resolved_files = []
     for kind, name in zip(("machine", "process", "filament"), profile_names, strict=True):
         profiles = read_profiles(profiles_folder / kind)
@@ -43,7 +43,9 @@ def main() -> None:
         if kind == "machine":
             check_machine_limits(profile, float(layer_height))
         elif kind == "process":
-            profile.update(layer_height=layer_height, initial_layer_print_height=first_layer_height)
+            profile.update(
+                layer_height=layer_height, initial_layer_print_height=first_layer_height, curr_bed_type=plate
+            )
         file = work_folder / f"{kind}.json"
         file.write_text(json.dumps(profile), encoding="utf-8")
         resolved_files.append(str(file))

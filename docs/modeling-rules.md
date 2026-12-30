@@ -75,6 +75,7 @@ A project whose parts depend on the size of the printer adds a parameter named `
 - `xy_scale` enlarges a part in X and Y for filament shrinkage. `seam` is a function that returns the strokes of the painted seam, a list of `SeamStroke` from `workshop.model`, for example `[SeamStroke(mask, line=points)]`. A stroke paints the whole triangles that `mask` names or, with a `line`, a narrow strip along it on those triangles. The function gets the vertices and triangles of the body as it stands on the plate, before `xy_scale`, and `line` uses the same coordinates. `bodies` states how many separate bodies the mesh has, if it is not one.
 - `brim_ears` paints brim ears (mouse ears), for example `brim_ears=BrimEars(diameter=12, gap=0.05)` with `BrimEars` from `workshop.model`. `diameter` is the diameter of each ear, from 5 to 20 mm. `gap` is the optional distance between the ear and the object, from 0 to 2 mm. The ears go on the outermost corners that touch the plate. A rounded corner has its ear in the middle of its arc. Sharp corners within about 2 mm of each other share one ear. A turn below 25 degrees is no corner. An outline without corners, such as a circle or a slot, gets four ears in the diagonal directions. A part that stands on an edge or a point stops the build. The export also writes [object settings](#object-settings-in-bambu-projects) for the ears.
 - `layer_height` and `first_layer_height` are the heights in mm with which `workshop check` measures the largest overhang and `workshop slice` slices the part. `layer_height` defaults to 0.2 mm, and `first_layer_height` defaults to the same as `layer_height`. `layer_height` is at least 0.001 mm, the accuracy of the meshes, and both commands refuse a smaller one. A parametric project may fill them from its config. They are not written into the Bambu project, so the user sets the layer height in the slicer. `workshop slice` takes the process profile that the printer file lists with the closest layer height as the base, and refuses a `layer_height` outside the limits of the machine profile. [Walls and overhangs](../README.md#walls-and-overhangs) in the README describes the measure, and [Slices](../README.md#slices) describes the slicing.
+- `filament` is the filament of the part, a `Filament` from `workshop.filament`. It defaults to `Filament.PLA`. It only affects `workshop slice`, which slices the part with the filament profile for it. A parametric project may fill it from its config. It is not written into the Bambu project, so the user chooses the filament in the slicer.
 - `joints` lists the screws that hold parts together, see [Screw joints](#screw-joints). `build` passes each `Joint` to the build functions of both parts it joins and lists the same objects in `joints`. The checks test the holes that the parts cut.
 - `Model`, `Part` and `Hardware` come from `workshop.model`. The `workshop` commands do all exporting, checking and rendering, so project code does none of it.
 
@@ -106,7 +107,7 @@ Bambu Studio keeps these settings when it opens the 3MF file as a project. It dr
 15. *Trust the exported mesh, not only the shape.* build123d has reported a valid solid whose exported mesh had holes.
 16. *Read the measures.* `workshop check` reports the thinnest wall and the largest overhang in one layer of each part, both as information. Compare them with the values the part is meant to have. The [README](../README.md#walls-and-overhangs) lists what the measures cannot see.
 17. *Look at a fit* in a cut with `uv run workshop render <project> --section <axis>=<position>`. Compare the gap with the clearance that the fit is meant to have. The [README](../README.md#cuts) says what the gap covers.
-18. *Look at the sliced layers* of a part with bridges, overhanging walls or painted seams. The check is optional. `workshop slice` needs Docker and uses the machine and filament profiles that the printer file names, and the process profile from its list that the layer height of the part selects. Look at its images, because a bridge without a warning can still fail in print. [Slices](../README.md#slices) in the README has the details.
+18. *Look at the sliced layers* of a part with bridges, overhanging walls or painted seams. The check is optional. `workshop slice` needs Docker and uses the machine profile and the plate that the printer file names. From the same file, it takes the filament profile that the filament of the part selects and the process profile that the layer height of the part selects. Look at its images, because a bridge without a warning can still fail in print. [Slices](../README.md#slices) in the README has the details.
 
 ## Naming variables
 
@@ -279,12 +280,15 @@ def build(config: SdCardBoxConfig) -> Model:
     catalogue = catalogue_for(__file__, config.filament)
     lid_joint = lid_left_joint(catalogue)
     return Model(
-        parts=[Part("lid", build_lid(lid_joint)), Part("body", build_body(lid_joint))],
+        parts=[
+            Part("lid", build_lid(lid_joint), filament=config.filament),
+            Part("body", build_body(lid_joint), filament=config.filament),
+        ],
         joints=[lid_joint],
     )
 ```
 
-- A project with one filament has a `CATALOGUE` constant in `parameters.py`, as in the parameter block above. A project whose filament comes from its config calls `catalogue_for` in `build` in `assembly.py`. It passes the catalogue to `joint.py` and to every part that needs a fit. Joint functions take the catalogue as an argument in both cases.
+- A project with one filament has a `CATALOGUE` constant in `parameters.py`, as in the parameter block above. A project whose filament comes from its config calls `catalogue_for` in `build` in `assembly.py`. It passes the catalogue to `joint.py` and to every part that needs a fit. It passes the filament to every `Part`, with or without a fit. Joint functions take the catalogue as an argument in both cases.
 - Without `nut_trap`, the screw cuts its thread into a pilot hole. Only wood screws can do that.
 - `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that cannot be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic round a hole or nut, a head or nut with no plastic to rest on, and a head that a screwdriver cannot reach. They also report hardware that runs into other hardware.
 - Set `tip_may_show=True` when the tip may come out, for example with a nut that is pushed in along the screw.
