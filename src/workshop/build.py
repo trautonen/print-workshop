@@ -4,6 +4,7 @@ import importlib
 import inspect
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -12,13 +13,23 @@ from workshop.check import CheckResult, measure_results, part_results
 from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
 from workshop.joint_check import joint_results
-from workshop.mesh import mesh_part
+from workshop.mesh import PartMesh, mesh_part
 from workshop.model import Model
 from workshop.printer import Printer, printer_for
 from workshop.project import Project, Run, example_config_files
 from workshop.toml_file import read_file
 
 BUILD_FOLDER = "build"
+
+
+@dataclass(frozen=True)
+class BuiltProject:
+    """What a build of a project wrote and found."""
+
+    files: list[Path]
+    meshes: list[PartMesh]
+    """The mesh of each part, as it was written and checked."""
+    results: list[CheckResult]
 
 
 def import_from_project(project: Project, import_path: str) -> object:
@@ -96,19 +107,20 @@ def output_folder(repository: Path, run: Run) -> Path:
     return folder if run.config_file is None else folder / run.config_file.stem
 
 
-def build_project(repository: Path, run: Run) -> tuple[list[Path], list[CheckResult]]:
+def build_project(repository: Path, run: Run) -> BuiltProject:
     """Writes the files and checks the same meshes. The files are written even when a check fails."""
     printer = printer_for(repository, run.project.folder, run.printer_name)
     model = build_model(run, printer)
     folder = output_folder(repository, run)
     folder.mkdir(parents=True, exist_ok=True)
-    files, results = [], []
+    files, meshes, results = [], [], []
     for part in model.parts:
         mesh = mesh_part(part)
+        meshes.append(mesh)
         files += write_part(mesh, folder)
         results += part_results(mesh, printer)
     results += joint_results(model)
-    return [*files, write_assembly(model, folder)], results
+    return BuiltProject([*files, write_assembly(model, folder)], meshes, results)
 
 
 def project_results(repository: Path, run: Run, layer_height: float | None = None) -> list[CheckResult]:

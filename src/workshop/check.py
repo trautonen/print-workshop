@@ -11,6 +11,7 @@ from workshop.measure.overhang import SAMPLING_ERROR, find_largest_overhang
 from workshop.measure.solid import join_solid
 from workshop.measure.wall import MAX_MEASURED_THICKNESS, find_thinnest_wall
 from workshop.mesh import TOLERANCE, PartMesh
+from workshop.model import Part
 from workshop.printer import Printer
 
 ROUNDING = 0.001  # In mm, so that a part of exactly the printer's size fits.
@@ -35,6 +36,34 @@ class CheckResult:
 
     def __str__(self) -> str:
         return f"{self.kind} {self.name}: {self.level}: {self.message}"
+
+
+@dataclass(frozen=True)
+class LayerHeights:
+    """The layer heights that one part is measured or sliced with, in mm."""
+
+    layer_height: float
+    first_layer_height: float
+
+
+def part_layer_heights(part: Part, layer_height: float | None = None) -> LayerHeights:
+    """The layer heights of the part. A `layer_height`, the value of --layer-height, replaces both of them.
+
+    Stops with a message when the layer height is smaller than TOLERANCE.
+    """
+    if layer_height is None:
+        first_layer_height = part.layer_height if part.first_layer_height is None else part.first_layer_height
+        heights = LayerHeights(part.layer_height, first_layer_height)
+        height_source, advice = f"part {part.name}: layer_height", "Change layer_height or leave it out"
+    else:
+        heights = LayerHeights(layer_height, layer_height)
+        height_source, advice = "option --layer-height:", "Change --layer-height"
+    if heights.layer_height < TOLERANCE:
+        raise WorkshopError(
+            f"{height_source} {heights.layer_height:g} mm is smaller than the mesh accuracy of {TOLERANCE:g} mm. "
+            f"{advice}"
+        )
+    return heights
 
 
 def part_results(mesh: PartMesh, printer: Printer) -> list[CheckResult]:
@@ -87,16 +116,7 @@ def measure_results(mesh: PartMesh, layer_height: float | None = None) -> list[C
     if solid is None:
         return []
 
-    first_layer_height = None
-    height_source, advice = f"part {mesh.part.name}: layer_height", "Change layer_height or leave it out"
-    if layer_height is None:
-        layer_height, first_layer_height = mesh.part.layer_height, mesh.part.first_layer_height
-    else:
-        height_source, advice = "option --layer-height:", "Change --layer-height"
-    if layer_height < TOLERANCE:
-        raise WorkshopError(
-            f"{height_source} {layer_height:g} mm is smaller than the mesh accuracy of {TOLERANCE:g} mm. {advice}"
-        )
+    heights = part_layer_heights(mesh.part, layer_height)
 
     wall = find_thinnest_wall(solid)
     if wall is None:
@@ -105,13 +125,13 @@ def measure_results(mesh: PartMesh, layer_height: float | None = None) -> list[C
         x, y, z = wall.position
         wall_message = f"thinnest wall is {wall.thickness:.2f} mm at height {z:z.1f} mm, x {x:z.1f}, y {y:z.1f}"
 
-    overhang = find_largest_overhang(solid, layer_height, first_layer_height)
+    overhang = find_largest_overhang(solid, heights.layer_height, heights.first_layer_height)
     if overhang is None:
-        overhang_message = f"no {layer_height:g} mm layer overhangs by more than {SAMPLING_ERROR:g} mm"
+        overhang_message = f"no {heights.layer_height:g} mm layer overhangs by more than {SAMPLING_ERROR:g} mm"
     else:
         x, y, z = overhang.position
         overhang_message = (
-            f"largest overhang in one {layer_height:g} mm layer is {overhang.reach:.2f} mm "
+            f"largest overhang in one {heights.layer_height:g} mm layer is {overhang.reach:.2f} mm "
             f"at height {z:z.1f} mm, x {x:z.1f}, y {y:z.1f}"
         )
 

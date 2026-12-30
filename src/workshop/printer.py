@@ -1,15 +1,18 @@
 """The printers in printers/, and which one the --printer name or else the local settings choose."""
 
+from itertools import pairwise
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, NonNegativeFloat, PositiveFloat, model_validator
 
 from workshop.error import WorkshopError
+from workshop.filament import Filament
 from workshop.toml_file import TomlTable, read_file
 
 PRINTERS_FOLDER = "printers"
 LOCAL_SETTINGS_FILE = "settings.local.toml"
+LAYER_HEIGHT_TOLERANCE = 1e-6  # In mm. Layer heights that differ by less are the same, despite the rounding of floats.
 
 
 def check_range(reach: tuple[float, float]) -> tuple[float, float]:
@@ -52,12 +55,61 @@ class Nozzle(TomlTable):
         return height <= self.max_height and (stands or turned)
 
 
+class ProcessProfile(TomlTable):
+    """A system process profile and the layer height in mm that it is made for."""
+
+    layer_height: PositiveFloat
+    name: str
+
+    def has_layer_height(self, layer_height: float) -> bool:
+        """Whether the profile is made for this layer height."""
+        return abs(self.layer_height - layer_height) <= LAYER_HEIGHT_TOLERANCE
+
+
+class SlicerProfile(TomlTable):
+    """What Bambu Studio and OrcaSlicer slice with: three system profiles (machine, process and filament) and the
+    plate type.
+    """
+
+    machine: str
+    """The name of the system machine profile."""
+    plate: Literal["Engineering Plate", "High Temp Plate", "Textured PEI Plate", "Supertack Plate"]
+    """The slicer's name of the plate type.
+
+    The choices are the plate types that both slicers offer for selection, except the Cool Plate, which is left out on
+    purpose. Both slicers replace a name that they do not know with the Cool Plate, without an error.
+    """
+    filament: dict[Filament, str]
+    """The name of the system filament profile for each filament."""
+    processes: tuple[ProcessProfile, ...] = Field(alias="process", min_length=1)
+    """The process profiles to choose from by layer height."""
+
+    @model_validator(mode="after")
+    def check_layer_heights(self) -> Self:
+        for thinner, thicker in pairwise(sorted(self.processes, key=lambda process: process.layer_height)):
+            if thinner.has_layer_height(thicker.layer_height):
+                raise ValueError(f"process {thicker.layer_height:g} is listed twice. Remove one entry")
+        return self
+
+    def closest_process(self, layer_height: float) -> ProcessProfile:
+        """The process profile whose layer height is closest to this one, the thinner one of two equally close."""
+        distance = min(abs(process.layer_height - layer_height) for process in self.processes)
+        closest = [
+            process
+            for process in self.processes
+            if abs(process.layer_height - layer_height) <= distance + LAYER_HEIGHT_TOLERANCE
+        ]
+        return min(closest, key=lambda process: process.layer_height)
+
+
 class Printer(TomlTable):
-    """A printer in printers/, with its plate and nozzles."""
+    """A printer in printers/, with its plate, nozzles and slicer profile."""
 
     name: str
     plate: Plate
     nozzles: tuple[Nozzle, ...] = Field(alias="nozzle", min_length=1)
+    slicer_profile: SlicerProfile | None = None
+    """None for a printer that `workshop slice` cannot slice for."""
 
     @model_validator(mode="after")
     def check_reach(self) -> Self:

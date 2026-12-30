@@ -23,13 +23,13 @@ def build(config: FitTestPlateConfig) -> Model:
     joints = screw_joints(catalogue)
     return Model(
         parts=[
-            Part("lid", build_lid(joints)),
-            Part("base", build_base(joints), print_rotation=(180, 0, 0)),
-            Part("gauge", build_gauge(catalogue)),
-            Part("push_pin", build_push_pin(), print_rotation=(180, 0, 0)),
-            Part("slider", build_slider()),
-            Part("hinge_leaf", build_hinge_leaf(catalogue), print_rotation=(0, 90, 0)),
-            Part("hinge_pin", build_hinge_pin(catalogue), print_rotation=(0, -90, 0)),
+            Part("lid", build_lid(joints), filament=config.filament),
+            Part("base", build_base(joints), print_rotation=(180, 0, 0), filament=config.filament),
+            Part("gauge", build_gauge(catalogue), filament=config.filament),
+            Part("push_pin", build_push_pin(), print_rotation=(180, 0, 0), filament=config.filament),
+            Part("slider", build_slider(), filament=config.filament),
+            Part("hinge_leaf", build_hinge_leaf(catalogue), print_rotation=(0, 90, 0), filament=config.filament),
+            Part("hinge_pin", build_hinge_pin(catalogue), print_rotation=(0, -90, 0), filament=config.filament),
         ],
         joints=joints,
     )

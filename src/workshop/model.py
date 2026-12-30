@@ -12,6 +12,7 @@ from build123d.topology import Shape
 from numpy.typing import NDArray
 
 from workshop.error import WorkshopError
+from workshop.filament import Filament
 
 if TYPE_CHECKING:
     from workshop.joint import Joint
@@ -80,18 +81,24 @@ class Part:
     bodies: int = 1
     """Separate bodies expected in the mesh."""
     layer_height: float = DEFAULT_LAYER_HEIGHT
-    """Layer height in mm with which `workshop check` measures the largest overhang.
+    """Layer height in mm of the part.
 
-    It affects only that measurement. The user still sets the layer height in the slicer, and the check cannot see a
-    difference between the two.
+    `workshop check` measures the largest overhang with it, and `workshop slice` slices with it. The exported files do
+    not hold it. The user still sets the layer height in the slicer, and neither command can see a difference between
+    the two.
     """
     first_layer_height: float | None = None
-    """Height in mm of the first layer, with which `workshop check` measures the largest overhang.
+    """Height in mm of the first layer of the part. None means layer_height.
 
-    None means layer_height.
+    `workshop check` measures the largest overhang with it, and `workshop slice` slices with it. The exported files do
+    not hold it. The user still sets the first layer height in the slicer, and neither command can see a difference
+    between the two.
+    """
+    filament: Filament = Filament.PLA
+    """Filament of the part.
 
-    It affects only that measurement. The user still sets the first layer height in the slicer, and the check cannot
-    see a difference between the two.
+    `workshop slice` slices the part with the profile of this filament. The exported files do not hold it. The user
+    still chooses the filament in the slicer.
     """
 
     def __post_init__(self) -> None:

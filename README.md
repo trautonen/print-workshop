@@ -21,7 +21,7 @@ uv installs Python 3.13 if it is missing.
 printer = "x2d"
 ```
 
-A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check` or `workshop render` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`.
+A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check`, `workshop render` or `workshop slice` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`. A printer needs a `slicer_profile` table only for [slicing](#slices). The table names the machine profile with `machine` and the plate type with `plate`. Its `filament` table gives the filament profile for each filament, and it has a `[[slicer_profile.process]]` entry with `layer_height` and `name` for each process profile.
 
 ## Projects
 
@@ -49,7 +49,7 @@ The overhang is measured in layers of 0.2 mm, unless the part sets `layer_height
 uv run workshop check cable-clip --layer-height 0.12
 ```
 
-The layer heights affect only the measurement and are not written into the exported files. You still set the layer height in the slicer, and the check cannot see a difference between the two.
+The layer heights of a part serve both `workshop check` and [`workshop slice`](#slices). They are not written into the exported files. You still set the layer height in the slicer, and neither command can see a difference between the layer heights of the part and those that you set there.
 
 Each measure comes with its height and x and y position. These are coordinates of the part as it prints: turned by `print_rotation`, scaled by `xy_scale`, with its lowest point at height 0.
 
@@ -166,6 +166,65 @@ For each pair of neighbouring parts, the command prints the gap, or that the par
 The files go in the same `renders/` folder as other renders. A cut at `y=25.3` writes `<part>.section-y25.3.png` for each part that it meets and `assembly.section-y25.3.png`. With `--close-up 50,3,12`, the names end in `.section-y25.3.close-up_50_3_12.png`, and only the parts inside the window get a file of their own.
 
 `--section` cannot be combined with `--all`, `--views`, `--against`, `--pr` or `--pr-number`.
+
+## Slices
+
+Slicing is optional and runs only when you ask for it, for example to look at bridges, wall starts and painted seams before printing. No other command needs it.
+
+It needs Docker Desktop on macOS or Docker Engine on Linux, and a printer with a `slicer_profile` table. macOS is not tested. The first use of a slicer builds its image and downloads the slicer, which takes several minutes. The slicer always runs as `linux/amd64`, because Bambu Studio has no Linux build for arm64 and every machine should run the same program. On Apple silicon it is emulated and therefore slower.
+
+```sh
+uv run workshop slice <project>
+uv run workshop slice <project> --config <file.toml>
+uv run workshop slice --all
+uv run workshop slice <project> --slicer orca        # OrcaSlicer in place of Bambu Studio.
+uv run workshop slice <project> --layer-height 0.12  # Slices every part with 0.12 mm layers.
+uv run workshop slice <project> --layer 51           # Also draws the whole 51st layer counted from the plate.
+uv run workshop slice <project> --layer-z 10.2       # Also draws the whole layer at 10.2 mm above the plate.
+```
+
+The command builds and checks each project, then slices its 3MF files. A project whose checks find a problem is not sliced.
+
+Each part is sliced with its `layer_height` and `first_layer_height`, which are 0.2 mm when the part sets none. `--layer-height <mm>` replaces both in every part for one run, as in [`workshop check`](#walls-and-overhangs). The slice uses exactly these two heights.
+
+The `layer_height` of a part, or `--layer-height`, also selects the process profile: the one that the printer file lists with the closest layer height. Of two equally close profiles, the one with the thinner layers is selected. The parts of one run can therefore get different profiles. When no listed profile has the requested layer height, another line names the closest one that was used.
+
+The filament of a part selects its filament profile from the `filament` table of the printer file. A part that sets no filament is PLA. A filament without an entry in the table stops the command before the project of the part is sliced. Inlays are sliced with the filament of their part.
+
+The command prints the machine profile and the plate at the start. After the path of each sliced file, it prints the process profile, the filament profile and both heights.
+
+A layer height outside the limits of the machine profile, which are 0.08 to 0.28 mm for the X2D, stops the command, whether it comes from the `layer_height` of a part or from `--layer-height`. `first_layer_height` is not checked against them.
+
+All other process settings come from the selected process profile, with two exceptions. The plate type comes from `plate` in the printer file. The 3MF file of a part with painted brim ears holds its own brim type, and its own brim gap when the part gives one. [Object settings in Bambu projects](docs/modeling-rules.md#object-settings-in-bambu-projects) describes the brim type and the brim gap.
+
+The three options with "layer" in their name do different things:
+
+- `--layer-height` sets how thick the layers are.
+- `--layer` picks the nth layer to draw.
+- `--layer-z` picks the layer to draw by its height above the plate.
+
+Sliced files and images go in `build/<project>/sliced/`, or `build/<project>/<config>/sliced/` with a config file:
+
+- `<part>.<slicer>.gcode.3mf` is the sliced file.
+- `<part>.<slicer>.z<z>.png` is drawn for each layer with a finding. It shows close-ups from above.
+- `<part>.<slicer>.z<z>.layer.png` is a whole layer that `--layer` or `--layer-z` asks for.
+
+`<z>` is the top of the layer in mm above the plate. `--layer` takes a layer number, where layer 1 is the first layer on the plate, as in the previews of Bambu Studio and OrcaSlicer. `--layer-z` draws the layer that contains the given height, so `<z>` can differ from the height you type. You can give both options together. The command prints the layer number of each image after its path.
+
+The images colour each line by its kind and draw the outline of the layer below. Each kind of finding has a close-up only of its worst place on a layer, so a layer can have more places than its image shows. A run overwrites files by name and leaves the images of earlier runs in the folder.
+
+The command reports these findings, each with its worst place in plate coordinates. A warning also gives the number of cases.
+
+| Finding | Level |
+|---|---|
+| A bridge line ends over air. | Warning |
+| The longest stretch of a bridge over air. | Information |
+| A wall loop starts over air. | Warning |
+| A wall loop passes the painted seam and starts away from it. | Warning |
+
+A run without warnings does not show that a part prints. A bridge line end counts as supported when it touches an earlier line of its own layer that is not itself a bridge line, and both slicers print walls first. A roof can therefore fail in print without any warning, with only the information line to point at it. Look at the image of every long stretch.
+
+Use the sliced files for inspection and not for printing, because they are sliced with system profiles and not with your own presets. OrcaSlicer 2.5.5 ignores painted brim ears.
 
 ## Screws and fits
 

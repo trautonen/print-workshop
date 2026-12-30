@@ -39,7 +39,7 @@ class Project:
 
 @dataclass(frozen=True)
 class Run:
-    """One build, check or render of a project."""
+    """One build, check, render or slice of a project."""
 
     project: Project
     """The project that is built."""

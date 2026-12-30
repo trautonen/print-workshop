@@ -1,6 +1,6 @@
 # Fit test plate
 
-Test pieces for every fit in `hardware/fits.toml`. Print them once per filament, and correct the clearances there when a fit is wrong. The config file names the filament and so selects its clearances.
+Test pieces for every fit in `hardware/fits.toml`. Print them once per filament, and correct the clearances there when a fit is wrong. The config file names the filament, which selects the clearances of the test pieces and the filament profile that `workshop slice` slices them with.
 
 ```sh
 uv run workshop build fit-test-plate --config projects/fit-test-plate/examples/petg.toml
@@ -10,7 +10,7 @@ uv run workshop build fit-test-plate --config projects/fit-test-plate/examples/p
 
 | Key | Default | Meaning |
 |---|---|---|
-| `filament` | required | `"pla"` or `"petg"`: the filament whose clearances from `hardware/fits.toml` the test pieces use |
+| `filament` | required | `"pla"` or `"petg"`: the filament whose clearances from `hardware/fits.toml` the test pieces use. `workshop slice` slices the test pieces with it |
 
 ## Print settings
 
