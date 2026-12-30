@@ -9,6 +9,8 @@ Only build_bosch_channels and build_bosch_spigot return shapes placed at the mat
 return their shapes with z counted from the tip of the sleeve.
 """
 
+import math
+
 from build123d import (
     CenterArc,
     EllipticalCenterArc,
@@ -28,6 +30,7 @@ from .parameters import (
     BOSCH_BORE_DIAMETER,
     BOSCH_BORE_NARROWING_Z,
     BOSCH_CHANNEL_FLOOR_FROM_AXIS,
+    BOSCH_CHANNEL_RAMP_BOTTOM_Z,
     BOSCH_CHANNEL_RAMP_TOP_Z,
     BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS,
     BOSCH_CHANNEL_TOP_RADIUS,
@@ -128,13 +131,12 @@ def airway() -> Shape:
 
 
 def channels() -> Shape:
-    """The channels of both clips, whose floor ramps out to the tip chamfer of the sleeve."""
+    """The channels of both clips, whose floor ramps outwards and runs straight to the tip face of the sleeve."""
     skin_radius = BOSCH_SKIN_INNER_DIAMETER / 2
     outside = skin_radius + CUT_OVERSHOOT
-    # The ramp meets the inner edge of the chamfer in the middle of the clip and runs on through the overshoot.
-    chamfer_edge_radius = tip_chamfer_inner_radius()
-    ramp_slope = (chamfer_edge_radius - BOSCH_CHANNEL_FLOOR_FROM_AXIS) / BOSCH_CHANNEL_RAMP_TOP_Z
-    ramp_end_from_axis = chamfer_edge_radius + ramp_slope * CUT_OVERSHOOT
+    mouth_half_width = clip_half_width(BOSCH_CLIP_END_Z) + BOSCH_SLIT_WIDTH
+    # The floor meets the tip face in a straight line, whose two ends lie on the inner edge of the chamfer.
+    tip_floor_from_axis = math.sqrt(tip_chamfer_inner_radius() ** 2 - mouth_half_width**2)
     top_floor_z = BOSCH_CLIP_ROOT_Z - BOSCH_CHANNEL_TOP_RADIUS
     rounding = CenterArc(
         (BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS + BOSCH_CHANNEL_TOP_RADIUS, top_floor_z),
@@ -144,14 +146,14 @@ def channels() -> Shape:
     )
     floor = Polyline(
         (outside, -CUT_OVERSHOOT),
-        (ramp_end_from_axis, -CUT_OVERSHOOT),
+        (tip_floor_from_axis, -CUT_OVERSHOOT),
+        (tip_floor_from_axis, BOSCH_CHANNEL_RAMP_BOTTOM_Z),
         (BOSCH_CHANNEL_FLOOR_FROM_AXIS, BOSCH_CHANNEL_RAMP_TOP_Z),
         (BOSCH_CHANNEL_FLOOR_FROM_AXIS, BOSCH_HOOK_TOP_Z),
         rounding @ 0,
     )
     top = Polyline(rounding @ 1, (outside, BOSCH_CLIP_ROOT_Z), (outside, -CUT_OVERSHOOT))
     side_outline = make_face([floor, rounding, top])
-    mouth_half_width = clip_half_width(BOSCH_CLIP_END_Z) + BOSCH_SLIT_WIDTH
     root_half_width = clip_half_width(BOSCH_CLIP_ROOT_Z) + BOSCH_SLIT_WIDTH
     width_outline = symmetric_outline(
         (mouth_half_width, -CUT_OVERSHOOT),

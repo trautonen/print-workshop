@@ -105,8 +105,10 @@ BOSCH_CLOSED_WALL_THICKNESS = 1.2  # Between the top of the channel ramp and the
 # The channel that each clip moves in.
 # The floor of the channel is flat from the top of its ramp to the hook top.
 BOSCH_CHANNEL_FLOOR_FROM_AXIS = BOSCH_AIRWAY_WIDTH / 2 + BOSCH_CLOSED_WALL_THICKNESS
-# Below this level the floor slopes out to the tip chamfer. It lies just below the room of the pushed-in clip.
+# Below this level the floor slopes away from the axis. It lies just below the room of the pushed-in clip.
 BOSCH_CHANNEL_RAMP_TOP_Z = 4.6
+# Below this level the floor runs parallel to the axis to the tip face. The height is two 0.16 mm layers.
+BOSCH_CHANNEL_RAMP_BOTTOM_Z = 0.32
 BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS = 19.0  # Where the sloping floor turns into the rounded top.
 BOSCH_CHANNEL_TOP_RADIUS = 0.3
 # The clip root meets the end of the rounded top of the channel.
