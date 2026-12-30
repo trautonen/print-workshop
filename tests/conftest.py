@@ -163,6 +163,9 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "printers/test.toml").write_text(PRINTER)
     (tmp_path / "settings.local.toml").write_text('printer = "test"\n')
     monkeypatch.chdir(tmp_path)
+    # Multiprocessing imports this when it first spawns a process. Imported into the copy of sys.modules below, its
+    # functions could no longer be pickled for later processes.
+    importlib.import_module("multiprocessing.popen_spawn_posix")
     # Every test has its own projects, so modules of the previous test's projects must not be reused.
     monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.setattr(sys, "modules", dict(sys.modules))
