@@ -80,18 +80,18 @@ class Part:
     bodies: int = 1
     """Separate bodies expected in the mesh."""
     layer_height: float = DEFAULT_LAYER_HEIGHT
-    """Layer height in mm with which `workshop check` measures the largest overhang.
+    """Layer height in mm of the part.
 
-    It affects only that measurement. The user still sets the layer height in the slicer, and the check cannot see a
-    difference between the two.
+    `workshop check` measures the largest overhang with it, and `workshop slice` slices with it. The exported files do
+    not hold it. The user still sets the layer height in the slicer, and neither command can see a difference between
+    the two.
     """
     first_layer_height: float | None = None
-    """Height in mm of the first layer, with which `workshop check` measures the largest overhang.
+    """Height in mm of the first layer of the part. None means layer_height.
 
-    None means layer_height.
-
-    It affects only that measurement. The user still sets the first layer height in the slicer, and the check cannot
-    see a difference between the two.
+    `workshop check` measures the largest overhang with it, and `workshop slice` slices with it. The exported files do
+    not hold it. The user still sets the first layer height in the slicer, and neither command can see a difference
+    between the two.
     """
 
     def __post_init__(self) -> None:

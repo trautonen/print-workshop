@@ -6,7 +6,7 @@ import pytest
 from build123d import Align, Box, Cylinder, Polyline, Pos, Torus, extrude, make_face
 from build123d.topology import Shape
 
-from workshop.check import measure_results
+from workshop.check import LayerHeights, measure_results, part_layer_heights
 from workshop.error import WorkshopError
 from workshop.measure.overhang import find_largest_overhang
 from workshop.measure.solid import join_solid
@@ -99,7 +99,7 @@ def test_a_shelf_overhangs_by_its_reach():
     post = block((0, 0, 0), (2, 10, 7))
     shelves = block((0, 0, 4), (5, 10, 1)) + block((0, 0, 7), (3, 10, 1))
 
-    overhang = find_largest_overhang(solid_of(post + shelves))
+    overhang = find_largest_overhang(solid_of(post + shelves), layer_height=0.2, first_layer_height=0.2)
 
     assert overhang is not None
     assert overhang.reach == pytest.approx(3, abs=0.01)
@@ -110,7 +110,9 @@ def test_a_shelf_overhangs_by_its_reach():
 def test_a_shelf_supported_at_one_end_of_its_free_edge_is_an_overhang():
     walls = block((0, 0, 0), (2, 10, 5)) + block((0, 0, 0), (5, 2, 5))
 
-    overhang = find_largest_overhang(solid_of(walls + block((0, 0, 4), (5, 10, 1))))
+    solid = solid_of(walls + block((0, 0, 4), (5, 10, 1)))
+
+    overhang = find_largest_overhang(solid, layer_height=0.2, first_layer_height=0.2)
 
     assert overhang is not None
     assert overhang.reach == pytest.approx(3, abs=0.01)
@@ -119,14 +121,14 @@ def test_a_shelf_supported_at_one_end_of_its_free_edge_is_an_overhang():
 def test_a_ledge_narrower_than_a_layer_height_is_an_overhang():
     ledge = Cylinder(5, 4, align=BOTTOM) + Pos(0, 0, 4) * Cylinder(5.15, 1, align=BOTTOM)
 
-    overhang = find_largest_overhang(solid_of(ledge))
+    overhang = find_largest_overhang(solid_of(ledge), layer_height=0.2, first_layer_height=0.2)
 
     assert overhang is not None
     assert overhang.reach == pytest.approx(0.15, abs=0.01)
 
 
 def test_a_slope_of_45_degrees_overhangs_by_one_layer_height():
-    overhang = find_largest_overhang(solid_of(slope_of_45_degrees()), layer_height=0.08)
+    overhang = find_largest_overhang(solid_of(slope_of_45_degrees()), layer_height=0.08, first_layer_height=0.08)
 
     assert overhang is not None
     assert overhang.reach == pytest.approx(0.08, abs=0.001)
@@ -140,6 +142,23 @@ def test_the_layer_on_a_thicker_first_layer_reaches_out_furthest():
     assert overhang.position[2] == pytest.approx(0.2)
 
 
+@pytest.mark.parametrize(
+    ("first_layer_height", "layer_height", "heights"),
+    [
+        (0.16, 0.12, LayerHeights(0.12, 0.12)),
+        (0.16, None, LayerHeights(0.08, 0.16)),
+        (None, None, LayerHeights(0.08, 0.08)),
+    ],
+    ids=["the option replaces both heights", "the part's own heights", "a first layer like the others"],
+)
+def test_which_layer_heights_apply_to_a_part(
+    first_layer_height: float | None, layer_height: float | None, heights: LayerHeights
+):
+    part = Part("part", block((0, 0, 0), (5, 5, 1)), layer_height=0.08, first_layer_height=first_layer_height)
+
+    assert part_layer_heights(part, layer_height) == heights
+
+
 def test_a_layer_height_below_the_mesh_accuracy_stops_the_measurement():
     mesh = mesh_part(Part("part", block((0, 0, 0), (5, 5, 1)), layer_height=TOLERANCE / 2))
 
@@ -150,12 +169,14 @@ def test_a_layer_height_below_the_mesh_accuracy_stops_the_measurement():
 def test_a_straight_bridge_is_not_an_overhang():
     bridge = block((0, 0, 0), (2, 5, 4)) + block((12, 0, 0), (2, 5, 4)) + block((0, 0, 4), (14, 5, 1))
 
-    assert find_largest_overhang(solid_of(bridge)) is None
+    assert find_largest_overhang(solid_of(bridge), layer_height=0.2, first_layer_height=0.2) is None
 
 
 def test_a_bridge_that_stands_out_past_its_pillars_is_not_an_overhang():
     pillars = block((0, 0.1, 0), (2, 4.8, 4)) + block((12, 0.1, 0), (2, 4.8, 4))
 
-    overhang = find_largest_overhang(solid_of(pillars + block((0, 0, 4), (14, 5, 1))))
+    solid = solid_of(pillars + block((0, 0, 4), (14, 5, 1)))
+
+    overhang = find_largest_overhang(solid, layer_height=0.2, first_layer_height=0.2)
 
     assert overhang is None or overhang.reach < 0.11

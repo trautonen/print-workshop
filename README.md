@@ -49,7 +49,7 @@ The overhang is measured in layers of 0.2 mm, unless the part sets `layer_height
 uv run workshop check cable-clip --layer-height 0.12
 ```
 
-The layer heights affect only the measurement and are not written into the exported files. You still set the layer height in the slicer, and the check cannot see a difference between the two.
+The layer heights of a part serve both `workshop check` and [`workshop slice`](#slices). They are not written into the exported files. You still set the layer height in the slicer, and neither command can see a difference between the layer heights of the part and those that you set there.
 
 Each measure comes with its height and x and y position. These are coordinates of the part as it prints: turned by `print_rotation`, scaled by `xy_scale`, with its lowest point at height 0.
 
@@ -177,12 +177,21 @@ It needs Docker Desktop on macOS or Docker Engine on Linux, and a printer with a
 uv run workshop slice <project>
 uv run workshop slice <project> --config <file.toml>
 uv run workshop slice --all
-uv run workshop slice <project> --slicer orca   # OrcaSlicer in place of Bambu Studio.
-uv run workshop slice <project> --layer 51      # Also draws the whole 51st layer counted from the plate.
-uv run workshop slice <project> --layer-z 10.2  # Also draws the whole layer at 10.2 mm above the plate.
+uv run workshop slice <project> --slicer orca        # OrcaSlicer in place of Bambu Studio.
+uv run workshop slice <project> --layer-height 0.12  # Slices every part with 0.12 mm layers.
+uv run workshop slice <project> --layer 51           # Also draws the whole 51st layer counted from the plate.
+uv run workshop slice <project> --layer-z 10.2       # Also draws the whole layer at 10.2 mm above the plate.
 ```
 
 The command builds and checks each project, then slices its 3MF files. A project whose checks find a problem is not sliced.
+
+Each part is sliced with its `layer_height` and `first_layer_height`, which are 0.2 mm when the part sets none. `--layer-height <mm>` replaces both in every part for one run, as in [`workshop check`](#walls-and-overhangs). The command prints the two heights after the path of each sliced file. All other process settings are those of the 0.2 mm process profile that the printer file names, with one exception. The 3MF file of a part with painted brim ears holds its own brim type, and its own brim gap when the part gives one. [Object settings in Bambu projects](docs/modeling-rules.md#object-settings-in-bambu-projects) describes both.
+
+The three options with "layer" in their name do different things:
+
+- `--layer-height` sets how thick the layers are.
+- `--layer` picks the nth layer to draw.
+- `--layer-z` picks the layer to draw by its height above the plate.
 
 Sliced files and images go in `build/<project>/sliced/`, or `build/<project>/<config>/sliced/` with a config file:
 
@@ -205,7 +214,7 @@ The command reports these findings, each with its worst place in plate coordinat
 
 A run without warnings does not show that a part prints. A bridge line end counts as supported when it touches an earlier line of its own layer that is not itself a bridge line, and both slicers print walls first. A roof can therefore fail in print without any warning, with only the information line to point at it. Look at the image of every long stretch.
 
-Every slice uses the system profiles that the printer file names, with PLA as the filament, whatever filament the part is designed for. Both slicers default to the Cool Plate and heat the bed to 35 degrees, so use the sliced files for inspection and not for printing. OrcaSlicer 2.5.5 ignores painted brim ears.
+Every slice uses the system profiles that the printer file names. The filament profile is for PLA, whatever filament the part is designed for. Both slicers default to the Cool Plate and heat the bed to 35 degrees, so use the sliced files for inspection and not for printing. OrcaSlicer 2.5.5 ignores painted brim ears.
 
 ## Screws and fits
 

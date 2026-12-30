@@ -1,7 +1,8 @@
 """Slices one 3MF file inside a slicer container.
 
-The arguments are the names of the machine, process and filament profiles. The script reads INPUT_FILE and writes
-OUTPUT_FILE. It runs with the Python of the image, so it uses only the standard library.
+The arguments are the names of the machine, process and filament profiles, then the layer height and the first layer
+height in mm, which replace those of the process profile. The script reads INPUT_FILE and writes OUTPUT_FILE. It runs
+with the Python of the image, so it uses only the standard library.
 """
 
 import json
@@ -21,21 +22,25 @@ KEYS_NOT_INCLUDED = ("name", "type")
 
 
 def main() -> None:
-    """Slices the input with the profiles that the arguments name.
+    """Slices the input with the profiles and layer heights that the arguments give.
 
     Exits with 1 when no profile has a given name and when the slicer fails.
     """
     profiles_folder = Path(os.environ["PROFILES_FOLDER"])
     work_folder = INPUT_FILE.parent
+    *profile_names, layer_height, first_layer_height = sys.argv[1:]
     resolved_files = []
-    for kind, name in zip(("machine", "process", "filament"), sys.argv[1:], strict=True):
+    for kind, name in zip(("machine", "process", "filament"), profile_names, strict=True):
         profiles = read_profiles(profiles_folder / kind)
         if name not in profiles:
             sys.exit(
                 f'{kind} profile "{name}": there is no such profile. Correct slicer_profile in the file of the printer'
             )
+        profile = resolve_profile(profiles, name)
+        if kind == "process":
+            profile.update(layer_height=layer_height, initial_layer_print_height=first_layer_height)
         file = work_folder / f"{kind}.json"
-        file.write_text(json.dumps(resolve_profile(profiles, name)), encoding="utf-8")
+        file.write_text(json.dumps(profile), encoding="utf-8")
         resolved_files.append(str(file))
     machine_file, process_file, filament_file = resolved_files
     finished = subprocess.run(

@@ -18,8 +18,9 @@ reach_x = [20.5, 256]
 reach_y = [0, 256]
 max_height = 256
 
-# The slicer profile for the 0.4 nozzle and 0.2 mm layers, which three system profiles (machine, process and filament)
-# together make. Bambu Studio and OrcaSlicer use the same names.
+# The slicer profile for the 0.4 nozzle, which three system profiles (machine, process and filament) together make.
+# Bambu Studio and OrcaSlicer use the same names. The process profile is the one for 0.2 mm layers, and `workshop slice`
+# replaces its two layer heights.
 [slicer_profile]
 machine = "Bambu Lab X2D 0.4 nozzle"
 process = "0.20mm Standard @BBL X2D"

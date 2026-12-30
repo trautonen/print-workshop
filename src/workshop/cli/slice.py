@@ -1,7 +1,7 @@
 """The command that slices projects with Bambu Studio or OrcaSlicer."""
 
 import signal
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from contextlib import suppress
 from pathlib import Path
 from types import FrameType
@@ -10,17 +10,25 @@ from typing import TYPE_CHECKING, Annotated, NoReturn
 import typer
 
 from workshop.cli.build import report
-from workshop.cli.option import ConfigFile, OptionalProjectName, PrinterName, SelectAll
+from workshop.cli.option import (
+    ConfigFile,
+    LayerHeight,
+    OptionalProjectName,
+    PrinterName,
+    SelectAll,
+    check_layer_height,
+)
 from workshop.cli.output import count, error_messages
 from workshop.docker import check_docker
 from workshop.error import WorkshopError
-from workshop.printer import printer_for
+from workshop.printer import SlicerProfile, printer_for
 from workshop.project import describe_run, find_repository, select_runs
 from workshop.slice.image import Slicer, build_image, slicer_version
 from workshop.slice.layer import Layer, layer_at
-from workshop.slice.run import has_painted_brim_ears, required_profile, slice_files
+from workshop.slice.run import SliceSettings, has_painted_brim_ears, required_profile, slice_files
 
 if TYPE_CHECKING:
+    from workshop.check import LayerHeights
     from workshop.mesh import PartMesh
     from workshop.slice.check import MeasuredResult
 
@@ -35,29 +43,33 @@ def slice_command(
     slice_all: SelectAll = False,
     printer: PrinterName = None,
     slicer: Annotated[Slicer, typer.Option("--slicer", help="Slice with this slicer.")] = Slicer.BAMBU,
+    layer_height: LayerHeight = None,
     layer_number: Annotated[
         int | None,
         typer.Option(
             "--layer",
-            metavar="N",
+            metavar="<n>",
             min=1,
-            help="Also draw the whole nth layer of every part, counted from 1 at the plate as in the slicer's preview.",
+            help="Also draw the whole nth layer of every part, counted from 1 at the plate as in the slicer's preview. "
+            "It only chooses a layer to draw.",
         ),
     ] = None,
     layer_z: Annotated[
         float | None,
         typer.Option(
             "--layer-z",
-            metavar="MM",
-            help="Also draw the whole layer of every part at this height in mm above the plate.",
+            metavar="<mm>",
+            help="Also draw the whole layer of every part at this height in mm above the plate. "
+            "It only chooses a layer to draw.",
         ),
     ] = None,
 ) -> None:
     """Build projects, check them, slice their 3MF files with Docker into build/, check and draw the slices."""
+    check_layer_z(layer_z)
+    check_layer_height(layer_height)
     # Imported here because loading the CAD libraries takes seconds.
     from workshop.build import build_project, output_folder
 
-    check_layer_z(layer_z)
     repository = find_repository(Path.cwd())
     runs = select_runs(repository, name, config_file, printer, select_all=slice_all)
     check_docker(repository)
@@ -92,10 +104,13 @@ def slice_command(
                 )
                 continue
             meshes = {mesh.part.name: mesh for mesh in built.meshes}
-            sliced = slice_files(repository, slicer, run_profile, built.files, output_folder(repository, run))
+            settings = part_slice_settings(built.meshes, run_profile, layer_height)
+            sliced = slice_files(repository, slicer, settings, built.files, output_folder(repository, run))
             for part_file, sliced_file in sliced:
-                mesh = meshes[part_file.stem]
-                results += sliced_file_results(repository, slicer, part_file, sliced_file, mesh, layer_number, layer_z)
+                mesh, heights = meshes[part_file.stem], settings[part_file.stem].heights
+                results += sliced_file_results(
+                    repository, slicer, part_file, sliced_file, mesh, heights, layer_number, layer_z
+                )
     except WorkshopError:
         if results:
             # The exit for a problem would replace the error.
@@ -111,16 +126,29 @@ def check_layer_z(z: float | None) -> None:
         raise WorkshopError(f"option --layer-z: {z:g} mm is not above the plate. Give a height above 0")
 
 
+def part_slice_settings(
+    meshes: "Iterable[PartMesh]", profile: SlicerProfile, layer_height: float | None
+) -> dict[str, SliceSettings]:
+    """What each part is sliced with, by the name of the part. `layer_height` is the value of --layer-height."""
+    # Imported here because loading the CAD libraries takes seconds.
+    from workshop.check import part_layer_heights
+
+    return {mesh.part.name: SliceSettings(profile, part_layer_heights(mesh.part, layer_height)) for mesh in meshes}
+
+
 def sliced_file_results(
     repository: Path,
     slicer: Slicer,
     part_file: Path,
     sliced_file: Path,
     mesh: "PartMesh",
+    heights: "LayerHeights",
     layer_number: int | None,
     layer_z: float | None,
 ) -> "list[MeasuredResult]":
     """The results of checking a sliced file. Writes its images next to it and prints the paths of both.
+
+    The path of the sliced file is followed by the `heights` that it was sliced with.
 
     Every layer with a warning or information is drawn. `layer_number`, the value of --layer, and `layer_z`, the value
     of --layer-z, each choose a layer that is also drawn whole. The path of an image is followed by its layer number.
@@ -130,7 +158,10 @@ def sliced_file_results(
     from workshop.slice.drawing import draw_findings, draw_layer
     from workshop.slice.gcode import read_sliced_file
 
-    typer.echo(sliced_file.relative_to(repository))
+    typer.echo(
+        f"{sliced_file.relative_to(repository)} "
+        f"(layer height {heights.layer_height:g} mm, first layer {heights.first_layer_height:g} mm)"
+    )
     if slicer == Slicer.ORCA and has_painted_brim_ears(part_file):
         typer.echo(
             f"file {part_file.relative_to(repository)}: OrcaSlicer ignores its painted brim ears and may "
@@ -146,11 +177,11 @@ def sliced_file_results(
     ]
 
     whole_layers = chosen_layers(mesh.part.name, layers, layer_number, layer_z)
-    finding_zs = {place.z for result in results for place in result.places}
+    findings_z = {place.z for result in results for place in result.places}
     name = f"{part_file.stem}.{slicer}"
     for number, (below, layer) in enumerate(zip([None, *layers[:-1]], layers, strict=True), start=1):
         images = []
-        if layer.top_z in finding_zs:
+        if layer.top_z in findings_z:
             images.append(("png", draw_findings(layer, below, results)))
         if any(layer is whole_layer for whole_layer in whole_layers):
             images.append(("layer.png", draw_layer(layer, below)))

@@ -1,14 +1,20 @@
 """The commands that build and check projects."""
 
-import math
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING
 
 import typer
 
-from workshop.cli.option import ConfigFile, OptionalProjectName, PrinterName, ProjectName, SelectAll
+from workshop.cli.option import (
+    ConfigFile,
+    LayerHeight,
+    OptionalProjectName,
+    PrinterName,
+    ProjectName,
+    SelectAll,
+    check_layer_height,
+)
 from workshop.cli.output import count, error_messages
-from workshop.error import WorkshopError
 from workshop.project import Run, describe_run, find_repository, get_project, select_runs
 
 if TYPE_CHECKING:
@@ -38,21 +44,10 @@ def check_command(
     config_file: ConfigFile = None,
     check_all: SelectAll = False,
     printer: PrinterName = None,
-    layer_height: Annotated[
-        float | None,
-        typer.Option(
-            "--layer-height",
-            metavar="<mm>",
-            help="Measure overhangs with this layer height for every part, also as its first layer height. "
-            "It affects nothing else.",
-        ),
-    ] = None,
+    layer_height: LayerHeight = None,
 ) -> None:
     """Check the meshes and screw joints of a project without writing files, and measure walls and overhangs."""
-    if layer_height is not None and not (math.isfinite(layer_height) and layer_height > 0):
-        raise WorkshopError(
-            f"option --layer-height: {layer_height:g} mm is not a positive, finite height. Change --layer-height"
-        )
+    check_layer_height(layer_height)
 
     # Imported here because loading the CAD libraries takes seconds.
     from workshop.build import project_results

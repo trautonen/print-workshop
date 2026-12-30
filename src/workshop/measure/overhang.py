@@ -9,7 +9,6 @@ from scipy.spatial import KDTree
 
 from workshop.measure.solid import surface_triangles
 from workshop.mesh import TOLERANCE
-from workshop.model import DEFAULT_LAYER_HEIGHT
 
 SECTION_SHIFT = 0.00001  # Upwards, so that a section plane never lies exactly in a flat face.
 OUTLINE_SPACING = 0.1
@@ -33,9 +32,7 @@ class Overhang:
 
 
 def find_largest_overhang(
-    solid: manifold3d.Manifold,
-    layer_height: float = DEFAULT_LAYER_HEIGHT,
-    first_layer_height: float | None = None,
+    solid: manifold3d.Manifold, layer_height: float, first_layer_height: float
 ) -> Overhang | None:
     """The largest overhang of a solid that stands on z = 0. None when no layer reaches out further than SAMPLING_ERROR.
 
@@ -44,12 +41,10 @@ def find_largest_overhang(
     overhang. So a roof round a hole counts as a bridge only when such a line along the edge of the hole reaches the
     layer below at both ends, as in a counterbore. Otherwise the edge of the hole is an overhang, as in the roof of a
     slot that is open at one side. A layer above an empty layer is skipped, because there is nothing to measure its
-    reach from. The first layer is `first_layer_height` high, or `layer_height` when that is None, and every later layer
-    is `layer_height` high. An incomplete last layer is left out.
+    reach from. The first layer is `first_layer_height` high and every later layer is `layer_height` high. An incomplete
+    last layer is left out.
     """
     top_z = solid.bounding_box()[5]
-    if first_layer_height is None:
-        first_layer_height = layer_height
     # Exactly 0 for equal heights, so that rounding cannot pick another of several points that reach equally far.
     first_layer_extra_height = first_layer_height - layer_height
     # A first layer higher than the solid gives no layers. The limit comes before int, which fails on -inf.
