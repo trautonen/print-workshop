@@ -28,7 +28,6 @@ from workshop.slice.layer import Layer, layer_at
 from workshop.slice.run import SliceSettings, has_painted_brim_ears, required_profile, slice_files
 
 if TYPE_CHECKING:
-    from workshop.check import LayerHeights
     from workshop.mesh import PartMesh
     from workshop.slice.check import MeasuredResult
 
@@ -83,7 +82,6 @@ def slice_command(
     typer.echo(f"Slicer: {slicer} {version}")
     for used in dict.fromkeys(profiles):
         typer.echo(f"Machine profile: {used.machine}")
-        typer.echo(f"Process profile: {used.process}")
         typer.echo(f"Filament profile: {used.filament}")
     # Python ends on SIGTERM and SIGHUP without running finally blocks, which would leave the container of the slicer
     # behind. A closed terminal or a dropped SSH session sends SIGHUP. Under nohup it is ignored and stays so.
@@ -107,9 +105,9 @@ def slice_command(
             settings = part_slice_settings(built.meshes, run_profile, layer_height)
             sliced = slice_files(repository, slicer, settings, built.files, output_folder(repository, run))
             for part_file, sliced_file in sliced:
-                mesh, heights = meshes[part_file.stem], settings[part_file.stem].heights
+                mesh, part_settings = meshes[part_file.stem], settings[part_file.stem]
                 results += sliced_file_results(
-                    repository, slicer, part_file, sliced_file, mesh, heights, layer_number, layer_z
+                    repository, slicer, part_file, sliced_file, mesh, part_settings, layer_number, layer_z
                 )
     except WorkshopError:
         if results:
@@ -133,7 +131,11 @@ def part_slice_settings(
     # Imported here because loading the CAD libraries takes seconds.
     from workshop.check import part_layer_heights
 
-    return {mesh.part.name: SliceSettings(profile, part_layer_heights(mesh.part, layer_height)) for mesh in meshes}
+    settings = {}
+    for mesh in meshes:
+        heights = part_layer_heights(mesh.part, layer_height)
+        settings[mesh.part.name] = SliceSettings(profile, profile.closest_process(heights.layer_height), heights)
+    return settings
 
 
 def sliced_file_results(
@@ -142,13 +144,14 @@ def sliced_file_results(
     part_file: Path,
     sliced_file: Path,
     mesh: "PartMesh",
-    heights: "LayerHeights",
+    settings: SliceSettings,
     layer_number: int | None,
     layer_z: float | None,
 ) -> "list[MeasuredResult]":
     """The results of checking a sliced file. Writes its images next to it and prints the paths of both.
 
-    The path of the sliced file is followed by the `heights` that it was sliced with.
+    The path of the sliced file is followed by the process profile and the layer heights of `settings`, which the file
+    was sliced with. When the process profile is made for another layer height, a line says so.
 
     Every layer with a warning or information is drawn. `layer_number`, the value of --layer, and `layer_z`, the value
     of --layer-z, each choose a layer that is also drawn whole. The path of an image is followed by its layer number.
@@ -158,10 +161,18 @@ def sliced_file_results(
     from workshop.slice.drawing import draw_findings, draw_layer
     from workshop.slice.gcode import read_sliced_file
 
+    process, heights = settings.process, settings.heights
     typer.echo(
-        f"{sliced_file.relative_to(repository)} "
-        f"(layer height {heights.layer_height:g} mm, first layer {heights.first_layer_height:g} mm)"
+        f"{sliced_file.relative_to(repository)} (process profile {process.name}, "
+        f"layer height {heights.layer_height:g} mm, first layer {heights.first_layer_height:g} mm)"
     )
+    if not process.has_layer_height(heights.layer_height):
+        typer.echo(
+            f"part {mesh.part.name}: the printer file lists no process profile with a layer height of "
+            f"{heights.layer_height:g} mm, so the closest listed one, {process.name}, was used. "
+            "You can start from it in the slicer and set the layer height there",
+            err=True,
+        )
     if slicer == Slicer.ORCA and has_painted_brim_ears(part_file):
         typer.echo(
             f"file {part_file.relative_to(repository)}: OrcaSlicer ignores its painted brim ears and may "

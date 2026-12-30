@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
 
-from workshop.slice.container.slice_file import read_profiles, resolve_profile
+import pytest
+
+from workshop.slice.container.slice_file import check_machine_limits, read_profiles, resolve_profile
 
 
 def test_a_profile_overrides_its_includes_which_override_what_it_inherits(tmp_path: Path):
@@ -21,3 +23,12 @@ def test_a_profile_overrides_its_includes_which_override_what_it_inherits(tmp_pa
         "cooling": "template",
         "temperature": "own",
     }
+
+
+def test_a_layer_height_may_be_on_a_limit_of_the_machine_but_not_outside():
+    machine = {"name": "machine", "min_layer_height": ["0.08", "0.08"], "max_layer_height": ["0.28", "0.28"]}
+
+    check_machine_limits(machine, 0.28)
+
+    with pytest.raises(SystemExit):
+        check_machine_limits(machine, 0.32)

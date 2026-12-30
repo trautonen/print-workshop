@@ -19,9 +19,29 @@ reach_y = [0, 256]
 max_height = 256
 
 # The slicer profile for the 0.4 nozzle, which three system profiles (machine, process and filament) together make.
-# Bambu Studio and OrcaSlicer use the same names. The process profile is the one for 0.2 mm layers, and `workshop slice`
-# replaces its two layer heights.
+# Bambu Studio and OrcaSlicer use the same names. Each process entry names the process profile for its layer height in
+# mm. `workshop slice` takes the entry closest to the layer height of a part, the thinner one of two equally close, and
+# replaces the two layer heights of that profile with those of the part.
 [slicer_profile]
 machine = "Bambu Lab X2D 0.4 nozzle"
-process = "0.20mm Standard @BBL X2D"
 filament = "Bambu PLA Basic @BBL X2D 0.4 nozzle"
+
+[[slicer_profile.process]]
+layer_height = 0.08
+name = "0.08mm High Quality @BBL X2D"
+
+[[slicer_profile.process]]
+layer_height = 0.12
+name = "0.12mm High Quality @BBL X2D"
+
+[[slicer_profile.process]]
+layer_height = 0.16
+name = "0.16mm Standard @BBL X2D"
+
+[[slicer_profile.process]]
+layer_height = 0.20
+name = "0.20mm Standard @BBL X2D"
+
+[[slicer_profile.process]]
+layer_height = 0.24
+name = "0.24mm Standard @BBL X2D"

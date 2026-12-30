@@ -1,8 +1,9 @@
 """Slices one 3MF file inside a slicer container.
 
 The arguments are the names of the machine, process and filament profiles, then the layer height and the first layer
-height in mm, which replace those of the process profile. The script reads INPUT_FILE and writes OUTPUT_FILE. It runs
-with the Python of the image, so it uses only the standard library.
+height in mm, which replace those of the process profile. The layer height has to be within the limits that the machine
+profile gives. The script reads INPUT_FILE and writes OUTPUT_FILE. It runs with the Python of the image, so it uses only
+the standard library.
 """
 
 import json
@@ -17,6 +18,7 @@ INPUT_FILE = Path("/work/input.3mf")
 OUTPUT_FILE = Path("/work/output.gcode.3mf")
 SLICER_FILE = Path("/opt/slicer/AppRun")
 MAX_LOG_LINES = 30
+LAYER_HEIGHT_TOLERANCE = 1e-6  # In mm, so that a layer height on a limit passes despite the rounding of floats.
 # The keys of an included profile that describe that profile and are not settings.
 KEYS_NOT_INCLUDED = ("name", "type")
 
@@ -24,7 +26,8 @@ KEYS_NOT_INCLUDED = ("name", "type")
 def main() -> None:
     """Slices the input with the profiles and layer heights that the arguments give.
 
-    Exits with 1 when no profile has a given name and when the slicer fails.
+    Exits with 1 when no profile has a given name, when the layer height is outside the limits of the machine profile
+    and when the slicer fails.
     """
     profiles_folder = Path(os.environ["PROFILES_FOLDER"])
     work_folder = INPUT_FILE.parent
@@ -37,7 +40,9 @@ def main() -> None:
                 f'{kind} profile "{name}": there is no such profile. Correct slicer_profile in the file of the printer'
             )
         profile = resolve_profile(profiles, name)
-        if kind == "process":
+        if kind == "machine":
+            check_machine_limits(profile, float(layer_height))
+        elif kind == "process":
             profile.update(layer_height=layer_height, initial_layer_print_height=first_layer_height)
         file = work_folder / f"{kind}.json"
         file.write_text(json.dumps(profile), encoding="utf-8")
@@ -59,6 +64,17 @@ def main() -> None:
     )
     if finished.returncode or not OUTPUT_FILE.is_file():
         sys.exit(failure_report(work_folder / "result.json", finished))
+
+
+def check_machine_limits(machine: Mapping[str, Any], layer_height: float) -> None:
+    """Stops with a message when the layer height is outside the limits of a nozzle of the resolved machine profile."""
+    lowest = max(float(limit) for limit in machine["min_layer_height"])
+    highest = min(float(limit) for limit in machine["max_layer_height"])
+    if not lowest - LAYER_HEIGHT_TOLERANCE <= layer_height <= highest + LAYER_HEIGHT_TOLERANCE:
+        sys.exit(
+            f"machine profile {machine['name']}: its layer heights are {lowest:g} to {highest:g} mm, "
+            f"and {layer_height:g} mm is outside them. Change the layer height of the part or --layer-height"
+        )
 
 
 def read_profiles(folder: Path) -> dict[str, dict[str, Any]]:

@@ -8,7 +8,7 @@ from workshop.check import Level, part_results
 from workshop.error import WorkshopError
 from workshop.mesh import mesh_part
 from workshop.model import Part
-from workshop.printer import load_printer, printer_for
+from workshop.printer import Printer, load_printer, printer_for
 
 REPOSITORY = Path(__file__).parents[1]
 SMALL_PRINTER = """\
@@ -127,6 +127,28 @@ def test_reports_an_infinite_height_as_the_only_error(repository: Path):
 
     [line] = str(error.value).splitlines()
     assert line.startswith("printers/test.toml: nozzle 1: max_height: ")
+
+
+def printer_with_processes(repository: Path, *layer_heights: float) -> Printer:
+    entries = "".join(
+        f'[[slicer_profile.process]]\nlayer_height = {height}\nname = "{height} mm"\n' for height in layer_heights
+    )
+    profile = '[slicer_profile]\nmachine = "machine"\nfilament = "filament"\n'
+    (repository / "printers/test.toml").write_text(SMALL_PRINTER + profile + entries)
+    return load_printer(repository, "test")
+
+
+@pytest.mark.parametrize(("layer_height", "selected"), [(0.12, 0.12), (0.19, 0.2), (0.1, 0.08)])
+def test_the_closest_process_profile_is_selected(repository: Path, layer_height: float, selected: float):
+    profile = printer_with_processes(repository, 0.2, 0.12, 0.08).slicer_profile
+
+    assert profile is not None
+    assert profile.closest_process(layer_height).layer_height == selected
+
+
+def test_rejects_two_process_profiles_of_one_layer_height(repository: Path):
+    with pytest.raises(WorkshopError, match="slicer_profile"):
+        printer_with_processes(repository, 0.2, 0.12, 0.2)
 
 
 def test_the_printers_in_the_repository_are_valid():

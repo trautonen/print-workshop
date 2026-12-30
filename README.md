@@ -21,7 +21,7 @@ uv installs Python 3.13 if it is missing.
 printer = "x2d"
 ```
 
-A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check`, `workshop render` or `workshop slice` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`. A printer needs a `slicer_profile` table only for [slicing](#slices).
+A `settings.local.toml` in a project's folder overrides it for that project. The `--printer` option on `workshop build`, `workshop check`, `workshop render` or `workshop slice` chooses a printer for that run and overrides `settings.local.toml`. To add a printer, add a file to `printers/`. A printer needs a `slicer_profile` table only for [slicing](#slices). The table names the machine and filament profiles, and it has a `[[slicer_profile.process]]` entry with `layer_height` and `name` for each process profile.
 
 ## Projects
 
@@ -185,7 +185,13 @@ uv run workshop slice <project> --layer-z 10.2       # Also draws the whole laye
 
 The command builds and checks each project, then slices its 3MF files. A project whose checks find a problem is not sliced.
 
-Each part is sliced with its `layer_height` and `first_layer_height`, which are 0.2 mm when the part sets none. `--layer-height <mm>` replaces both in every part for one run, as in [`workshop check`](#walls-and-overhangs). The command prints the two heights after the path of each sliced file. All other process settings are those of the 0.2 mm process profile that the printer file names, with one exception. The 3MF file of a part with painted brim ears holds its own brim type, and its own brim gap when the part gives one. [Object settings in Bambu projects](docs/modeling-rules.md#object-settings-in-bambu-projects) describes both.
+Each part is sliced with its `layer_height` and `first_layer_height`, which are 0.2 mm when the part sets none. `--layer-height <mm>` replaces both in every part for one run, as in [`workshop check`](#walls-and-overhangs). The slice uses exactly these two heights.
+
+The `layer_height` of a part, or `--layer-height`, also selects the process profile: the one that the printer file lists with the closest layer height. Of two equally close profiles, the one with the thinner layers is selected. The parts of one run can therefore get different profiles. The command prints the process profile and both heights after the path of each sliced file. When no listed profile has the requested layer height, another line names the closest one that was used.
+
+A layer height outside the limits of the machine profile, which are 0.08 to 0.28 mm for the X2D, stops the command, whether it comes from the `layer_height` of a part or from `--layer-height`. `first_layer_height` is not checked against them.
+
+All other process settings come from the selected process profile, with one exception. The 3MF file of a part with painted brim ears holds its own brim type, and its own brim gap when the part gives one. [Object settings in Bambu projects](docs/modeling-rules.md#object-settings-in-bambu-projects) describes both.
 
 The three options with "layer" in their name do different things:
 
@@ -214,7 +220,7 @@ The command reports these findings, each with its worst place in plate coordinat
 
 A run without warnings does not show that a part prints. A bridge line end counts as supported when it touches an earlier line of its own layer that is not itself a bridge line, and both slicers print walls first. A roof can therefore fail in print without any warning, with only the information line to point at it. Look at the image of every long stretch.
 
-Every slice uses the system profiles that the printer file names. The filament profile is for PLA, whatever filament the part is designed for. Both slicers default to the Cool Plate and heat the bed to 35 degrees, so use the sliced files for inspection and not for printing. OrcaSlicer 2.5.5 ignores painted brim ears.
+Every slice uses the machine and filament profiles that the printer file names, and one process profile from its list, selected by the layer height of the part. The filament profile is for PLA, whatever filament the part is designed for. Both slicers default to the Cool Plate and heat the bed to 35 degrees, so use the sliced files for inspection and not for printing. OrcaSlicer 2.5.5 ignores painted brim ears.
 
 ## Screws and fits
 

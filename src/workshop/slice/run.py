@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from workshop.docker import create_container, remove_container, run_docker
 from workshop.error import FIX_CAUSE_ADVICE, WorkshopError
-from workshop.printer import Printer, SlicerProfile
+from workshop.printer import Printer, ProcessProfile, SlicerProfile
 from workshop.process import held_signals
 from workshop.slice.container.slice_file import INPUT_FILE, OUTPUT_FILE
 from workshop.slice.image import PLATFORM, Slicer, image_tag
@@ -25,6 +25,9 @@ class SliceSettings:
     """What one part is sliced with."""
 
     profile: SlicerProfile
+    """Gives the machine and filament profiles."""
+    process: ProcessProfile
+    """The process profile of the slicer profile that is closest to the layer height of the part."""
     heights: "LayerHeights"
     """They replace the two layer heights of the process profile."""
 
@@ -79,7 +82,7 @@ def slice_file(repository: Path, slicer: Slicer, settings: SliceSettings, part_f
                 *("--network", "none"),
                 image_tag(slicer),
                 settings.profile.machine,
-                settings.profile.process,
+                settings.process.name,
                 settings.profile.filament,
                 f"{settings.heights.layer_height:g}",
                 f"{settings.heights.first_layer_height:g}",

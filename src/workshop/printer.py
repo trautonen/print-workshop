@@ -1,5 +1,6 @@
 """The printers in printers/, and which one the --printer name or else the local settings choose."""
 
+from itertools import pairwise
 from pathlib import Path
 from typing import Annotated, Self
 
@@ -10,6 +11,7 @@ from workshop.toml_file import TomlTable, read_file
 
 PRINTERS_FOLDER = "printers"
 LOCAL_SETTINGS_FILE = "settings.local.toml"
+LAYER_HEIGHT_TOLERANCE = 1e-6  # In mm. Layer heights that differ by less are the same, despite the rounding of floats.
 
 
 def check_range(reach: tuple[float, float]) -> tuple[float, float]:
@@ -52,14 +54,45 @@ class Nozzle(TomlTable):
         return height <= self.max_height and (stands or turned)
 
 
+class ProcessProfile(TomlTable):
+    """A system process profile and the layer height in mm that it is made for."""
+
+    layer_height: PositiveFloat
+    name: str
+
+    def has_layer_height(self, layer_height: float) -> bool:
+        """Whether the profile is made for this layer height."""
+        return abs(self.layer_height - layer_height) <= LAYER_HEIGHT_TOLERANCE
+
+
 class SlicerProfile(TomlTable):
     """What Bambu Studio and OrcaSlicer slice with, which three system profiles (machine, process and filament)
-    together make. Each field names one of them.
+    together make.
     """
 
     machine: str
-    process: str
+    """The name of the system machine profile."""
     filament: str
+    """The name of the system filament profile."""
+    processes: tuple[ProcessProfile, ...] = Field(alias="process", min_length=1)
+    """The process profiles to choose from by layer height."""
+
+    @model_validator(mode="after")
+    def check_layer_heights(self) -> Self:
+        for thinner, thicker in pairwise(sorted(self.processes, key=lambda process: process.layer_height)):
+            if thinner.has_layer_height(thicker.layer_height):
+                raise ValueError(f"process {thicker.layer_height:g} is listed twice. Remove one entry")
+        return self
+
+    def closest_process(self, layer_height: float) -> ProcessProfile:
+        """The process profile whose layer height is closest to this one, the thinner one of two equally close."""
+        distance = min(abs(process.layer_height - layer_height) for process in self.processes)
+        closest = [
+            process
+            for process in self.processes
+            if abs(process.layer_height - layer_height) <= distance + LAYER_HEIGHT_TOLERANCE
+        ]
+        return min(closest, key=lambda process: process.layer_height)
 
 
 class Printer(TomlTable):
