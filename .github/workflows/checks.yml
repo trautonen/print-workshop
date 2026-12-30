@@ -57,5 +57,9 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
+      # The fontconfig bundled with cadquery-ocp-novtk reads every file in conf.avail. It does not know the element
+      # reset-dirs, which this sample file uses.
+      - name: Remove the fontconfig sample that the CAD kernel cannot read
+        run: sudo rm -f /usr/share/fontconfig/conf.avail/05-reset-dirs-sample.conf
       - name: Check every example
         run: uv run --locked --no-dev workshop check --all --printer x2d
