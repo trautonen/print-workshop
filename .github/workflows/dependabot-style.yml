@@ -1,0 +1,32 @@
+name: Dependabot style
+
+on:
+  pull_request:
+    # Dependabot can write its own title again after the push that updates its branch, which only edited reports.
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  # No actions, not even a checkout: a Dependabot update of an action would run its new version with a write token.
+  restyle:
+    # An edit of the title or description by a person does not start the script.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      (github.event.action != 'edited' || github.event.sender.login == 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Rewrite the title and description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+        # Without a ref, the file comes from the default branch and never from the pull request.
+        run: |
+          script="$RUNNER_TEMP/restyle_dependabot_pull_request.py"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            'repos/{owner}/{repo}/contents/scripts/restyle_dependabot_pull_request.py' > "$script"
+          python3 "$script" "$PULL_REQUEST_NUMBER"

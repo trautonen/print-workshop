@@ -257,6 +257,19 @@ The local checks skip the render tests when the render extra or, on Linux, EGL i
 
 `uv run workshop publish-check` looks for private data, such as home-directory paths and photo locations, in every file git would publish.
 
+## Dependabot's pull requests
+
+A workflow rewrites the title and description of each pull request from Dependabot in the style of this repository. To run its script by hand for one pull request, log in with `gh auth login` and run:
+
+```sh
+uv run python scripts/restyle_dependabot_pull_request.py <number> --dry-run
+```
+
+`--dry-run` prints the new title and description and changes nothing. Without it, the script rewrites the pull request.
+
+- The script replaces the whole title and description on the next push to the pull request, when it is reopened, and when Dependabot edits it. This includes anything that a person changed or added, such as a [Renders section](#renders).
+- The workflow does not run while the pull request has a merge conflict.
+
 ## Private projects
 
 The `private/` folder is optional and ignored by git. Everything in this repository works without it.
