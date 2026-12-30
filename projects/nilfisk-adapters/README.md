@@ -46,9 +46,11 @@ The hooks of the Bosch adapter click into the lock windows of the port. To relea
 
 ## Bosch GCM 8 SJL spigot
 
-The sleeve is 24.4 mm long from its tip to the edge of the collar. It is 44.7 mm across at the tip and 44.8 mm at the collar. A 45 degree chamfer 1.5 mm high narrows the tip face to about 41.7 mm. The collar is 49.4 mm across.
+The sleeve is 24.4 mm long from its tip to the edge of the collar. It is 44.9 mm across at the tip and 45.0 mm at the collar. A 45 degree chamfer 1.5 mm high narrows the tip face to about 41.9 mm. The collar is 49.4 mm across.
 
 The clip pockets of the hose socket, which take the clips of the hose, are on the same sides as the clips for the saw. On these two sides, the airway wall is one flat face from the tip of the sleeve to the hose stop.
+
+Each clip gets thicker from its hook to its root. The corner between the flat top of the hook and the outer face of the clip is rounded.
 
 Each clip moves in a channel. Below the clip, the floor of the channel slopes outwards. Dust in the channel falls out past the chamfer at the tip of the sleeve. A closed wall keeps the slits beside the clip apart from the airway.
 
@@ -66,4 +68,4 @@ Between the mating face, where the spigot joins the hose socket, and the hose st
 
 ## Credits
 
-- [Bosch GCM 8 Vacuum Adapter to Nilfilsk Attix](https://www.printables.com/model/215941-bosch-gcm-8-vacuum-adapter-to-nilfilsk-attix) by Sam, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the hose socket and the Bosch spigot redrawn from measurements, with new clips, key groove floors flush with the wall of the mouth, different flat sides of the throat and, in the Bosch adapter, the hose socket turned by 90 degrees against the spigot
+- [Bosch GCM 8 Vacuum Adapter to Nilfilsk Attix](https://www.printables.com/model/215941-bosch-gcm-8-vacuum-adapter-to-nilfilsk-attix) by Sam, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the hose socket and the Bosch spigot redrawn from measurements, with different flat sides of the throat, with a wider mouth, wider clip pockets at the mouth, narrower guide blocks between the clip pockets and the key grooves and key groove floors that slope to meet the wall of the mouth in the hose socket, and with new clips, a sleeve slightly smaller in diameter and the hose socket turned by 90 degrees against the spigot in the Bosch adapter

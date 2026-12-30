@@ -10,7 +10,6 @@ import math
 
 from build123d import (
     CenterArc,
-    Circle,
     Line,
     Plane,
     Polygon,
@@ -29,6 +28,7 @@ from .parameters import (
     CLIP_POCKET_DIAMETER,
     CLIP_POCKET_FLAT_FROM_AXIS,
     CLIP_POCKET_START_ANGLE,
+    CLIP_POCKET_WIDENING_PER_SIDE,
     CLIP_RAMP_BOTTOM_Z,
     CLIP_RAMP_TOP_DIAMETER,
     CLIP_WINDOW_BOTTOM_Z,
@@ -37,6 +37,7 @@ from .parameters import (
     CUT_OVERSHOOT,
     HOSE_STOP_THROAT_DIAMETER,
     HOSE_STOP_Z,
+    KEY_GROOVE_FLOOR_DIAMETER_AT_HOSE_STOP,
     KEY_GROOVE_WIDTH,
     MOUTH_BORE_DIAMETER,
     MOUTH_STEP_Z,
@@ -83,16 +84,21 @@ def clip_pocket() -> Shape:
 
 
 def clip_pocket_outline(diameter: float, *, has_flat: bool) -> Sketch:
-    """The sector of a clip pocket, with five edges so that two of these outlines loft into each other.
+    """The outline of a clip pocket, with five edges so that two of these outlines loft into each other.
 
-    Its curved side is split where the flat of the lower pocket meets the diameter of the lower pocket. With `has_flat`,
-    the middle edge is that flat, and otherwise it is an arc.
+    Each straight side lies CLIP_POCKET_WIDENING_PER_SIDE outside the line from the axis at CLIP_POCKET_START_ANGLE
+    from a key groove, so the two sides meet a little beyond the axis. The curved side is split where the flat of the
+    lower pocket meets the diameter of the lower pocket. With `has_flat`, the middle edge is that flat, and otherwise it
+    is an arc.
     """
     split_angle = math.degrees(math.asin(CLIP_POCKET_FLAT_FROM_AXIS / (CLIP_POCKET_DIAMETER / 2)))
-    first_arc = arc(diameter, CLIP_POCKET_START_ANGLE, split_angle)
-    last_arc = arc(diameter, 180 - split_angle, 180 - CLIP_POCKET_START_ANGLE)
+    # The angle at which a shifted side meets the diameter, and the point on the Y axis where both sides meet.
+    start_angle = CLIP_POCKET_START_ANGLE - math.degrees(math.asin(CLIP_POCKET_WIDENING_PER_SIDE / (diameter / 2)))
+    apex = (0, -CLIP_POCKET_WIDENING_PER_SIDE / math.cos(math.radians(CLIP_POCKET_START_ANGLE)))
+    first_arc = arc(diameter, start_angle, split_angle)
+    last_arc = arc(diameter, 180 - split_angle, 180 - start_angle)
     middle = Line(first_arc @ 1, last_arc @ 0) if has_flat else arc(diameter, split_angle, 180 - split_angle)
-    return make_face([Line((0, 0), first_arc @ 0), first_arc, middle, last_arc, Line(last_arc @ 1, (0, 0))])
+    return make_face([Line(apex, first_arc @ 0), first_arc, middle, last_arc, Line(last_arc @ 1, apex)])
 
 
 def arc(diameter: float, start_angle: float, end_angle: float) -> CenterArc:
@@ -103,11 +109,21 @@ def arc(diameter: float, start_angle: float, end_angle: float) -> CenterArc:
 def key_grooves() -> Shape:
     """The cut for the two grooves that take the keys of the hose, from the hose stop through the mouth step.
 
-    The floor of each groove lies on the cylinder of the mouth wall, so the groove and the mouth form one wall.
+    The floor of each groove slopes outwards from the hose stop to the mouth step. From there it lies on the cylinder of
+    the mouth wall, so the groove and the mouth form one wall.
     """
-    outline = Rectangle(MOUTH_BORE_DIAMETER, KEY_GROOVE_WIDTH) & Circle(MOUTH_BORE_DIAMETER / 2)
-    height = MOUTH_STEP_Z + CUT_OVERSHOOT - HOSE_STOP_Z
-    return Pos(0, 0, HOSE_STOP_Z) * extrude(Sketch(outline.faces()), height)
+    top_z = MOUTH_STEP_Z + CUT_OVERSHOOT
+    # The slab reaches past the floor, so that only the floor ends the grooves.
+    slab_outline = Rectangle(SOCKET_OUTER_DIAMETER, KEY_GROOVE_WIDTH)
+    slab = Pos(0, 0, HOSE_STOP_Z) * extrude(slab_outline, top_z - HOSE_STOP_Z)
+    within_floor = revolved_solid(
+        (0, HOSE_STOP_Z),
+        (KEY_GROOVE_FLOOR_DIAMETER_AT_HOSE_STOP / 2, HOSE_STOP_Z),
+        (MOUTH_BORE_DIAMETER / 2, MOUTH_STEP_Z),
+        (MOUTH_BORE_DIAMETER / 2, top_z),
+        (0, top_z),
+    )
+    return slab & within_floor
 
 
 def throat_lip(throat_lip_from_axis: float, throat_lip_from_axis_at_hose_stop: float) -> Shape:

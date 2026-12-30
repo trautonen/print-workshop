@@ -33,12 +33,12 @@ from .parameters import (
     BOSCH_CHANNEL_FLOOR_FROM_AXIS,
     BOSCH_CHANNEL_RAMP_BOTTOM_Z,
     BOSCH_CHANNEL_RAMP_TOP_Z,
-    BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS,
     BOSCH_CHANNEL_TOP_RADIUS,
     BOSCH_CHANNEL_TOP_SKIN_ROUNDING_WIDTH,
     BOSCH_CLIP_END_INNER_FROM_AXIS,
     BOSCH_CLIP_END_Z,
-    BOSCH_CLIP_INNER_FROM_AXIS,
+    BOSCH_CLIP_INNER_FROM_AXIS_AT_HOOK_TOP,
+    BOSCH_CLIP_INNER_FROM_AXIS_AT_ROOT_CURVE,
     BOSCH_CLIP_ROOT_CURVE_HEIGHT,
     BOSCH_CLIP_ROOT_CURVE_START_Z,
     BOSCH_CLIP_ROOT_INNER_GROWTH,
@@ -56,6 +56,7 @@ from .parameters import (
     BOSCH_HOOK_NARROWING_Z,
     BOSCH_HOOK_SLOPE_DIAMETER,
     BOSCH_HOOK_SLOPE_Z,
+    BOSCH_HOOK_TOP_CORNER_RADIUS,
     BOSCH_HOOK_TOP_WIDTH,
     BOSCH_HOOK_TOP_Z,
     BOSCH_MATING_FACE_Z,
@@ -134,7 +135,7 @@ def channels() -> Shape:
     tip_floor_from_axis = math.sqrt(tip_chamfer_inner_radius() ** 2 - mouth_half_width**2)
     top_floor_z = BOSCH_CLIP_ROOT_Z - BOSCH_CHANNEL_TOP_RADIUS
     rounding = CenterArc(
-        (BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS + BOSCH_CHANNEL_TOP_RADIUS, top_floor_z),
+        (BOSCH_CHANNEL_FLOOR_FROM_AXIS + BOSCH_CHANNEL_TOP_RADIUS, top_floor_z),
         BOSCH_CHANNEL_TOP_RADIUS,
         180,
         arc_size=-90,
@@ -144,7 +145,6 @@ def channels() -> Shape:
         (tip_floor_from_axis, -CUT_OVERSHOOT),
         (tip_floor_from_axis, BOSCH_CHANNEL_RAMP_BOTTOM_Z),
         (BOSCH_CHANNEL_FLOOR_FROM_AXIS, BOSCH_CHANNEL_RAMP_TOP_Z),
-        (BOSCH_CHANNEL_FLOOR_FROM_AXIS, BOSCH_HOOK_TOP_Z),
         rounding @ 0,
     )
     top = Polyline(rounding @ 1, (outside, BOSCH_CLIP_ROOT_Z), (outside, -CUT_OVERSHOOT))
@@ -189,6 +189,7 @@ def clip_with_hook() -> Shape:
         (clip_half_width(end_z), end_z),
         (clip_half_width(BOSCH_HOOK_NARROWING_Z), BOSCH_HOOK_NARROWING_Z),
         (BOSCH_HOOK_TOP_WIDTH / 2, BOSCH_HOOK_TOP_Z),
+        (BOSCH_HOOK_TOP_WIDTH / 2, BOSCH_HOOK_TOP_Z + BOSCH_HOOK_TOP_CORNER_RADIUS),
     )
     body = extrude(Plane.YZ * body_width, outside, both=True) & clip_outer_body()
     hook = extrude(Plane.YZ * hook_width, outside, both=True) & hook_outer_body()
@@ -218,19 +219,32 @@ def clip_outer_body() -> Shape:
 
 
 def hook_outer_body() -> Shape:
-    """The solid within the outer face of the hook, from the free end of the clip to the flat top."""
-    return revolved_solid(
+    """The solid within the outer face of the hook, from the free end of the clip to the flat top.
+
+    A rounded corner leads from the flat top to the outer face of the clip above it.
+    """
+    corner_top_z = BOSCH_HOOK_TOP_Z + BOSCH_HOOK_TOP_CORNER_RADIUS
+    clip_radius = sleeve_radius(corner_top_z)
+    corner = CenterArc(
+        (clip_radius + BOSCH_HOOK_TOP_CORNER_RADIUS, corner_top_z),
+        BOSCH_HOOK_TOP_CORNER_RADIUS,
+        270,
+        arc_size=-90,
+    )
+    face = Polyline(
         (0, BOSCH_CLIP_END_Z),
         (BOSCH_HOOK_END_DIAMETER / 2, BOSCH_CLIP_END_Z),
         (BOSCH_HOOK_SLOPE_DIAMETER / 2, BOSCH_HOOK_SLOPE_Z),
         (BOSCH_HOOK_DIAMETER / 2, BOSCH_HOOK_TOP_Z),
-        (0, BOSCH_HOOK_TOP_Z),
+        corner @ 0,
     )
+    top = Polyline(corner @ 1, (0, corner_top_z), (0, BOSCH_CLIP_END_Z))
+    return revolved_outline(make_face([face, corner, top]))
 
 
 def clip_inner_outline(outside: float) -> Sketch:
     """The side view of the clip from its inner face out to `outside`, from its free end to its top."""
-    root_from_axis = BOSCH_CLIP_INNER_FROM_AXIS - BOSCH_CLIP_ROOT_INNER_GROWTH
+    root_from_axis = BOSCH_CLIP_INNER_FROM_AXIS_AT_ROOT_CURVE - BOSCH_CLIP_ROOT_INNER_GROWTH
     curve = EllipticalCenterArc(
         (root_from_axis, BOSCH_CLIP_ROOT_CURVE_START_Z),
         BOSCH_CLIP_ROOT_INNER_GROWTH,
@@ -239,7 +253,7 @@ def clip_inner_outline(outside: float) -> Sketch:
     )
     face = Polyline(
         (BOSCH_CLIP_END_INNER_FROM_AXIS, BOSCH_CLIP_END_Z),
-        (BOSCH_CLIP_INNER_FROM_AXIS, BOSCH_HOOK_TOP_Z),
+        (BOSCH_CLIP_INNER_FROM_AXIS_AT_HOOK_TOP, BOSCH_HOOK_TOP_Z),
         curve @ 0,
     )
     rest = Polyline(

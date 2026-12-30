@@ -13,7 +13,8 @@ CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin
 MATING_OUTER_DIAMETER = 45.3
 THROAT_DIAMETER = 35.4
 
-# The socket for the Nilfisk Attix hose. The sizes below were measured on the reference adapters.
+# The socket for the Nilfisk Attix hose. The sizes below were measured on the reference adapters, except that the mouth,
+# the clip ramps, the sides of the clip pockets and the key grooves are larger, so that the hose goes in more easily.
 SOCKET_HEIGHT = 30.0  # From the mating face to the mouth.
 SOCKET_OUTER_DIAMETER = 48.0
 SOCKET_OUTER_FLARE_HEIGHT = 17.0  # Where the outside reaches its full diameter.
@@ -29,20 +30,26 @@ HOSE_STOP_Z = 5.0
 HOSE_STOP_THROAT_DIAMETER = 36.4
 BORE_DIAMETER = 40.0
 MOUTH_STEP_Z = 25.0
-MOUTH_BORE_DIAMETER = 44.0
+MOUTH_BORE_DIAMETER = 44.5
 
-# In degrees from the middle of one key groove. The pocket ends at the same angle from the middle of the other key
-# groove.
+# The direction of a reference line from the axis for one straight side of a clip pocket, in degrees from the middle of
+# a key groove. The line for the other side is at the same angle from the other key groove.
 CLIP_POCKET_START_ANGLE = 52.7
 CLIP_POCKET_DIAMETER = 44.0
 CLIP_POCKET_FLAT_FROM_AXIS = 20.1
+# Each straight side of a clip pocket is parallel to its reference line and lies this far from it towards the key groove
+# beside it, measured square to the side.
+CLIP_POCKET_WIDENING_PER_SIDE = 0.1
 CLIP_RAMP_BOTTOM_Z = 17.0  # The ramp ends at the mouth step.
-CLIP_RAMP_TOP_DIAMETER = 44.4
+CLIP_RAMP_TOP_DIAMETER = 44.9
 CLIP_WINDOW_WIDTH = 11.0
 CLIP_WINDOW_BOTTOM_Z = 11.5
 CLIP_WINDOW_TOP_Z = 15.5
 
-KEY_GROOVE_WIDTH = 3.0  # Measured across the groove.
+KEY_GROOVE_WIDTH = 3.2  # Measured across the groove.
+# The floor of each key groove slopes evenly from the mouth wall at the mouth step to this diameter at the hose stop,
+# where the outer wall is at its thinnest beside the groove.
+KEY_GROOVE_FLOOR_DIAMETER_AT_HOSE_STOP = 44.0
 
 # The DeWalt DWE7492 spigot. The dust port of the saw was measured: it takes an insert 39 mm deep, about 59 mm across
 # at its mouth and 56 mm at its bottom.
@@ -65,20 +72,24 @@ DEWALT_THROAT_LIP_FROM_AXIS_AT_HOSE_STOP = 16.35  # Measured on the reference ad
 # BOSCH_MATING_FACE_Z. A distance from the axis is measured towards a clip.
 BOSCH_MATING_FACE_Z = 33.0
 
-# The sleeve and its bore. The bore was measured on the original adapter. The sleeve is 0.5 mm smaller in diameter than
+# The sleeve and its bore. The bore was measured on the original adapter. The sleeve is 0.3 mm smaller in diameter than
 # that adapter's, so that it goes into the port more easily.
-BOSCH_SLEEVE_TIP_DIAMETER = 44.7
-BOSCH_SLEEVE_DIAMETER = 44.9  # At the mating face.
+BOSCH_SLEEVE_TIP_DIAMETER = 44.9
+BOSCH_SLEEVE_DIAMETER = 45.1  # At the mating face.
 BOSCH_SLEEVE_TIP_CHAMFER_HEIGHT = 1.5  # A 45 degree chamfer round the outside of the tip.
 BOSCH_BORE_DIAMETER = 40.0
 BOSCH_BORE_NARROWING_Z = 24.5  # From here the bore narrows to the throat at the mating face.
 
 # The clip and its hook.
 BOSCH_CLIP_END_Z = 4.8  # The free end.
-BOSCH_CLIP_ROOT_Z = 34.0  # Also the top of the channel and of the full diameter of the collar.
-BOSCH_CLIP_THICKNESS = 2.4  # In from the sleeve diameter at the mating face, without the widening into the root.
-BOSCH_CLIP_INNER_FROM_AXIS = BOSCH_SLEEVE_DIAMETER / 2 - BOSCH_CLIP_THICKNESS
-BOSCH_CLIP_END_INNER_FROM_AXIS = 21.3
+BOSCH_CLIP_ROOT_Z = 36.0  # Also the top of the channel and of the full diameter of the collar.
+# The thicknesses are measured in from the sleeve diameter at the mating face, without the widening into the root. The
+# inner face slopes evenly from one to the other.
+BOSCH_CLIP_THICKNESS_AT_HOOK_TOP = 3.1
+BOSCH_CLIP_THICKNESS_AT_ROOT_CURVE = 3.7
+BOSCH_CLIP_INNER_FROM_AXIS_AT_HOOK_TOP = BOSCH_SLEEVE_DIAMETER / 2 - BOSCH_CLIP_THICKNESS_AT_HOOK_TOP
+BOSCH_CLIP_INNER_FROM_AXIS_AT_ROOT_CURVE = BOSCH_SLEEVE_DIAMETER / 2 - BOSCH_CLIP_THICKNESS_AT_ROOT_CURVE
+BOSCH_CLIP_END_INNER_FROM_AXIS = 20.7
 # The width of the clip, the level it applies at and its slope were measured on the original adapter.
 BOSCH_CLIP_WIDTH = 8.42  # At BOSCH_CLIP_WIDTH_Z.
 BOSCH_CLIP_WIDTH_Z = 5.5
@@ -87,10 +98,11 @@ BOSCH_CLIP_WIDTH_SLOPE = 0.306  # Per mm of height.
 BOSCH_CLIP_ROOT_CURVE_HEIGHT = 3.0
 BOSCH_CLIP_ROOT_CURVE_START_Z = BOSCH_CLIP_ROOT_Z - BOSCH_CLIP_ROOT_CURVE_HEIGHT
 BOSCH_CLIP_ROOT_OUTER_GROWTH = 0.6
+# A much larger widening of the inner face raises the strain in the clip when its hook is pressed in.
+BOSCH_CLIP_ROOT_INNER_GROWTH = 0.75
 BOSCH_CLIP_ROOT_OVERLAP = 0.5  # How far the clip reaches into the solid above its root, so that the two join.
 BOSCH_CLIP_TOP_Z = BOSCH_CLIP_ROOT_Z + BOSCH_CLIP_ROOT_OVERLAP
-# The inner face of the clip slopes below this level. The channel floor is flat from the top of its ramp up to it and
-# slopes above it.
+# The inner face of the clip changes its slope at this level.
 BOSCH_HOOK_TOP_Z = 13.3
 BOSCH_HOOK_DIAMETER = 49.0  # At the hook top.
 BOSCH_HOOK_SLOPE_Z = 6.8
@@ -100,27 +112,25 @@ BOSCH_HOOK_END_SLOPE = 0.533  # The change of the radius per mm of height, below
 BOSCH_HOOK_END_DIAMETER = BOSCH_HOOK_SLOPE_DIAMETER - 2 * BOSCH_HOOK_END_SLOPE * (BOSCH_HOOK_SLOPE_Z - BOSCH_CLIP_END_Z)
 BOSCH_HOOK_NARROWING_Z = 11.3  # From here the hook narrows to its top.
 BOSCH_HOOK_TOP_WIDTH = 5.0
+# Rounds the inner corner between the flat top of the hook and the outer face of the clip, where a sharp corner would
+# concentrate the stress in the clip. It takes up part of the play between the hook and the rim of the port.
+BOSCH_HOOK_TOP_CORNER_RADIUS = 0.4
 
 # The closed wall between the channel of a clip and the airway.
-BOSCH_AIRWAY_WIDTH = 32.9  # Between the flat faces of the two walls, along the whole airway.
+BOSCH_AIRWAY_WIDTH = 31.7  # Between the flat faces of the two walls, along the whole airway.
 # The distance from the axis to the flat side of each throat lip in the Bosch adapter, from the mating face to the hose
 # stop. Each side continues the face of a wall.
 BOSCH_THROAT_LIP_FROM_AXIS = BOSCH_AIRWAY_WIDTH / 2
-BOSCH_CLOSED_WALL_THICKNESS = 1.2  # Between the top of the channel ramp and the hook top.
+BOSCH_CLOSED_WALL_THICKNESS = 1.2  # Between the airway and the floor of the channel above its ramp.
 
 # The channel that each clip moves in.
-# The floor of the channel is flat from the top of its ramp to the hook top.
+# The floor of the channel is straight from the top of its ramp to its rounded top.
 BOSCH_CHANNEL_FLOOR_FROM_AXIS = BOSCH_AIRWAY_WIDTH / 2 + BOSCH_CLOSED_WALL_THICKNESS
 # Below this level the floor slopes away from the axis. It lies just below the room of the pushed-in clip.
 BOSCH_CHANNEL_RAMP_TOP_Z = 4.6
 # Below this level the floor runs parallel to the axis to the tip face. The height is two 0.16 mm layers.
 BOSCH_CHANNEL_RAMP_BOTTOM_Z = 0.32
-BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS = 19.0  # Where the sloping floor turns into the rounded top.
 BOSCH_CHANNEL_TOP_RADIUS = 0.3
-# The clip root meets the end of the rounded top of the channel.
-BOSCH_CLIP_ROOT_INNER_GROWTH = BOSCH_CLIP_INNER_FROM_AXIS - (
-    BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS + BOSCH_CHANNEL_TOP_RADIUS
-)
 BOSCH_CHANNEL_TOP_SKIN_ROUNDING_WIDTH = 0.2
 BOSCH_SLIT_WIDTH = 2.0  # On each side of the clip.
 
