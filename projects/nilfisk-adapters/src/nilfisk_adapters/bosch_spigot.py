@@ -3,7 +3,8 @@
 The origin is at the centre of the mating face at z = 0, where the spigot joins the hose socket. Z is the axis of the
 adapter, and the spigot points towards -Z. X points through the two clips, which are at +X and -X. Y runs across the
 width of the clips, their hooks and their channels. Each clip moves in a channel, which a wall closes off from the
-airway. A channel reaches past the mating face, so it also cuts into the hose socket.
+airway. A channel reaches past the mating face, so it also cuts into the hose socket. The clip pockets of the hose
+socket are also at +X and -X, and the flat face of each wall continues into the flat side of one of the two throat lips.
 
 Only build_bosch_channels and build_bosch_spigot return shapes placed at the mating face. The other functions draw and
 return their shapes with z counted from the tip of the sleeve.
@@ -120,13 +121,7 @@ def airway() -> Shape:
         (throat_radius, top_z),
         (0, top_z),
     )
-    # The faces slope out to the throat at the mating face.
-    between_walls = symmetric_outline(
-        (face_from_axis, -CUT_OVERSHOOT),
-        (face_from_axis, BOSCH_HOOK_TOP_Z),
-        (throat_radius, BOSCH_MATING_FACE_Z),
-        (throat_radius, top_z),
-    )
+    between_walls = symmetric_outline((face_from_axis, -CUT_OVERSHOOT), (face_from_axis, top_z))
     return extrude(Plane.XZ * between_walls, bore_radius, both=True) & bore
 
 

@@ -48,6 +48,8 @@ The hooks of the Bosch adapter click into the lock windows of the port. To relea
 
 The sleeve is 24.4 mm long from its tip to the edge of the collar. It is 44.7 mm across at the tip and 44.8 mm at the collar. A 45 degree chamfer 1.5 mm high narrows the tip face to about 41.7 mm. The collar is 49.4 mm across.
 
+The clip pockets of the hose socket, which take the clips of the hose, are on the same sides as the clips for the saw. On these two sides, the airway wall is one flat face from the tip of the sleeve to the hose stop.
+
 Each clip moves in a channel. Below the clip, the floor of the channel slopes outwards. Dust in the channel falls out past the chamfer at the tip of the sleeve. A closed wall keeps the slits beside the clip apart from the airway.
 
 Limits:
@@ -60,6 +62,8 @@ Limits:
 
 The spigot is 39 mm long. It is 59 mm across at its root and tapers to 56 mm. A chamfer 0.8 mm high narrows the tip face to 54.4 mm.
 
+Between the mating face, where the spigot joins the hose socket, and the hose stop, the round throat turns into two flat sides without a ledge.
+
 ## Credits
 
-- [Bosch GCM 8 Vacuum Adapter to Nilfilsk Attix](https://www.printables.com/model/215941-bosch-gcm-8-vacuum-adapter-to-nilfilsk-attix) by Sam, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the hose socket and the Bosch spigot are redrawn from measurements, with new clips
+- [Bosch GCM 8 Vacuum Adapter to Nilfilsk Attix](https://www.printables.com/model/215941-bosch-gcm-8-vacuum-adapter-to-nilfilsk-attix) by Sam, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the hose socket and the Bosch spigot redrawn from measurements, with new clips, key groove floors flush with the wall of the mouth, different flat sides of the throat and, in the Bosch adapter, the hose socket turned by 90 degrees against the spigot

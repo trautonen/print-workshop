@@ -1,12 +1,26 @@
 """The socket for the Nilfisk Attix hose.
 
 The origin is at the centre of the mating face at z = 0, where the spigots join, and the socket opens towards +Z. The
-two clip pockets are at +Y and -Y, and the two key grooves are at +X and -X.
+socket is drawn with its two clip pockets and its two throat lips at +Y and -Y, and its two key grooves at +X and -X.
+Each lip has one flat side towards the axis. The Bosch adapter turns the socket by 90 degrees about Z, which puts the
+pockets at +X and -X, on the side of the clips of its spigot.
 """
 
 import math
 
-from build123d import CenterArc, Line, Plane, Polygon, Pos, Rectangle, Sketch, extrude, loft, make_face
+from build123d import (
+    CenterArc,
+    Circle,
+    Line,
+    Plane,
+    Polygon,
+    Pos,
+    Rectangle,
+    Sketch,
+    extrude,
+    loft,
+    make_face,
+)
 from build123d.topology import Shape
 
 from .outline import revolved_solid
@@ -23,7 +37,6 @@ from .parameters import (
     CUT_OVERSHOOT,
     HOSE_STOP_THROAT_DIAMETER,
     HOSE_STOP_Z,
-    KEY_GROOVE_END_FROM_AXIS,
     KEY_GROOVE_WIDTH,
     MOUTH_BORE_DIAMETER,
     MOUTH_STEP_Z,
@@ -31,16 +44,18 @@ from .parameters import (
     SOCKET_OUTER_DIAMETER,
     SOCKET_OUTER_PROFILE,
     THROAT_DIAMETER,
-    THROAT_LIP_FROM_AXIS,
-    THROAT_LIP_FROM_AXIS_AT_HOSE_STOP,
 )
 
 
-def build_hose_socket() -> Shape:
-    """The socket for the hose, from the mating face to its mouth."""
+def build_hose_socket(throat_lip_from_axis: float, throat_lip_from_axis_at_hose_stop: float) -> Shape:
+    """The socket for the hose, from the mating face to its mouth.
+
+    The arguments are the distances from the axis to the flat side of each throat lip, at the mating face and at the
+    hose stop.
+    """
     pocket = clip_pocket()
     socket = socket_wall() - [pocket, pocket.mirror(Plane.XZ), key_grooves()]
-    lip = throat_lip()
+    lip = throat_lip(throat_lip_from_axis, throat_lip_from_axis_at_hose_stop)
     return socket + lip + lip.mirror(Plane.XZ) - clip_windows()
 
 
@@ -86,18 +101,26 @@ def arc(diameter: float, start_angle: float, end_angle: float) -> CenterArc:
 
 
 def key_grooves() -> Shape:
-    """The cut for the two grooves that take the keys of the hose, from the hose stop to the mouth step."""
-    outline = Rectangle(2 * KEY_GROOVE_END_FROM_AXIS, KEY_GROOVE_WIDTH)
-    return Pos(0, 0, HOSE_STOP_Z) * extrude(outline, MOUTH_STEP_Z - HOSE_STOP_Z)
+    """The cut for the two grooves that take the keys of the hose, from the hose stop through the mouth step.
+
+    The floor of each groove lies on the cylinder of the mouth wall, so the groove and the mouth form one wall.
+    """
+    outline = Rectangle(MOUTH_BORE_DIAMETER, KEY_GROOVE_WIDTH) & Circle(MOUTH_BORE_DIAMETER / 2)
+    height = MOUTH_STEP_Z + CUT_OVERSHOOT - HOSE_STOP_Z
+    return Pos(0, 0, HOSE_STOP_Z) * extrude(Sketch(outline.faces()), height)
 
 
-def throat_lip() -> Shape:
-    """The lip at +Y, flat towards the axis, which fills the throat out to the outer surface of the wall."""
+def throat_lip(throat_lip_from_axis: float, throat_lip_from_axis_at_hose_stop: float) -> Shape:
+    """The lip at +Y, flat towards the axis, which fills the throat out to the outer surface of the wall.
+
+    Its flat side is `throat_lip_from_axis` from the axis at the mating face and `throat_lip_from_axis_at_hose_stop` at
+    the hose stop.
+    """
     side_outline = Polygon(
-        (THROAT_LIP_FROM_AXIS, 0),
+        (throat_lip_from_axis, 0),
         (SOCKET_OUTER_DIAMETER / 2, 0),
         (SOCKET_OUTER_DIAMETER / 2, HOSE_STOP_Z),
-        (THROAT_LIP_FROM_AXIS_AT_HOSE_STOP, HOSE_STOP_Z),
+        (throat_lip_from_axis_at_hose_stop, HOSE_STOP_Z),
         align=None,
     )
     slab = extrude(Plane.YZ * side_outline, SOCKET_OUTER_DIAMETER / 2, both=True)
