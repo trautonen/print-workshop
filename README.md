@@ -91,7 +91,7 @@ uv run workshop render --all
 uv run workshop render <project> --views iso,front,right
 ```
 
-The command writes PNGs of every part and the assembly with fixed size, colours, lighting and framing. The default views are `iso`, `iso_under`, `front` and `top`. `right` and `bottom` are also available. A render of views leaves out the assembly when parts of the project overlap, but a cut with `--section` still draws it.
+The command writes PNGs of every part and the assembly with fixed colours and lighting. The renders of views all have the same width, and the height of each follows the shape of the model in that view, within limits. Each of them names the part and the view and gives the bounding size in mm. The flat views `front`, `top`, `right` and `bottom` also have a scale bar. The default views are `iso`, `iso_under`, `front` and `top`. `right` and `bottom` are also available. A render of views leaves out the assembly when parts of the project overlap, but a cut with `--section` still draws it.
 
 Files go in `build/<project>/renders/`, or `build/<project>/<config>/renders/` with a config file. `<config>` is the name of the config file without `.toml`. The config file is the one given to `--config` or, with `--all`, each file in the `examples/` folder of a parametric project. Each part has a `<part>.<view>.png`, the assembly has an `assembly.<view>.png`, and `renders.json` indexes the output. A run overwrites files by name and leaves the other images of earlier runs in the folder. The folder's `renders.json` lists only the images of the last run that wrote to it.
 
@@ -148,7 +148,7 @@ uv run workshop render <project> --section y=25.3 --close-up 50,3,12
 | `y=<position>` | the front | x | z |
 | `z=<position>` | above | x | y |
 
-`--close-up <right>,<up>,<width>` shows only a window of the cut. The first two numbers are its centre on the two axes of the drawing, and the third is its width. The height of the window follows from the proportions of the image.
+`--close-up <right>,<up>,<width>` shows only a window of the cut. The first two numbers are its centre on the two axes of the drawing, and the third is its width. The window has the proportions 4:3, so its height is three quarters of its width.
 
 A drawing is to scale and has rulers in mm in the coordinates of the assembly. The parts are as modelled: they are not turned by `print_rotation` or scaled for shrinkage. Screws, nuts and other hardware are drawn in the assembly only.
 

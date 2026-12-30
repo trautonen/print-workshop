@@ -15,14 +15,12 @@ from build123d.topology import Shape
 from numpy.typing import NDArray
 
 from workshop.error import WorkshopError
+from workshop.image import style
 from workshop.joint_check import MAX_SHARED_VOLUME, intersection_solids
 from workshop.mesh import mesh_shape
 from workshop.model import ASSEMBLY_NAME
 from workshop.render.match import Body, fill_same_space, have_equal_measures
 
-BODY_COLOUR = "#d4d4d0"
-INLAY_COLOURS = ("#1f5fa8", "#c0392b", "#2e8b57")
-HARDWARE_COLOUR = "#7d8590"
 # The first colours of the parts in a cut, which differ from those of inlays, hardware and overlaps. part_colours in
 # section.py calculates the colours of further parts.
 CUT_COLOURS = ("#e69f00", "#56b4e9", "#f0e442", "#a0765b", "#b39ddb", "#9ccc65", "#f4a6a6", "#4db6ac")
@@ -106,7 +104,7 @@ def load_scenes(folder: Path) -> Scenes:
     # The assembly lists each part followed by its inlays, then the hardware. Parts are recognised by their geometry,
     # because the labels are unreliable in files where bodies share one shape: all of them have the same label there.
     unmatched = dict(parts)
-    remaining = [Body(shape, mesh_shape(shape), HARDWARE_COLOUR) for shape in import_children(assembly_file)]
+    remaining = [Body(shape, mesh_shape(shape), style.HARDWARE) for shape in import_children(assembly_file)]
     bodies: list[Body] = []
     while remaining:
         name = leading_part(remaining, unmatched)
@@ -154,10 +152,10 @@ def import_children(file: Path) -> list[Shape]:
 
 def part_bodies(shapes: Sequence[Shape]) -> list[Body]:
     """The body of a part, then its inlays in order."""
-    colours = body_colours(BODY_COLOUR, len(shapes) - 1)
+    colours = body_colours(style.BODY, len(shapes) - 1)
     return [Body(shape, mesh_shape(shape), colour) for shape, colour in zip(shapes, colours, strict=True)]
 
 
 def body_colours(main_colour: str, inlay_count: int) -> list[str]:
     """The colour of a part's main body and then the colours of its inlays."""
-    return [main_colour, *(INLAY_COLOURS[index % len(INLAY_COLOURS)] for index in range(inlay_count))]
+    return [main_colour, *(style.INLAYS[index % len(style.INLAYS)] for index in range(inlay_count))]
