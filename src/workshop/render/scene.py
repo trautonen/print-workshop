@@ -1,21 +1,21 @@
 """The scenes that renders show: each part with its inlays, and the assembly.
 
-Every scene comes from STEP files, also for the working tree, because a round trip through STEP changes the order of the
-vertices.
+The scenes of every render except a cut come from STEP files, also for the working tree, because a round trip through
+STEP changes the order of the vertices. The scenes of a cut are built from the faces of the model in memory.
 """
 
 import itertools
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
-from build123d import import_step
+from build123d import Solid, import_step
 from build123d.topology import Shape
 from numpy.typing import NDArray
 
 from workshop.error import WorkshopError
-from workshop.joint_check import MAX_SHARED_VOLUME, shared_volume
+from workshop.joint_check import MAX_SHARED_VOLUME, intersection_solids
 from workshop.mesh import mesh_shape
 from workshop.model import ASSEMBLY_NAME
 from workshop.render.match import Body, fill_same_space, have_equal_measures
@@ -23,6 +23,10 @@ from workshop.render.match import Body, fill_same_space, have_equal_measures
 BODY_COLOUR = "#d4d4d0"
 INLAY_COLOURS = ("#1f5fa8", "#c0392b", "#2e8b57")
 HARDWARE_COLOUR = "#7d8590"
+# The first colours of the parts in a cut, which differ from those of inlays, hardware and overlaps. part_colours in
+# section.py calculates the colours of further parts.
+CUT_COLOURS = ("#e69f00", "#56b4e9", "#f0e442", "#a0765b", "#b39ddb", "#9ccc65", "#f4a6a6", "#4db6ac")
+OVERLAP_COLOUR = "#ff00ff"
 
 type Bounds = NDArray[np.float64]
 """Two rows, the lowest and the highest corner of a box."""
@@ -52,15 +56,9 @@ class Scenes:
         """The pairs of different parts that share volume."""
         pairs = []
         for (first, scene), (second, other) in itertools.combinations(self.parts.items(), 2):
-            if (
-                boxes_overlap(scene.bounds, other.bounds)
-                and sum(
-                    shared_volume(body.shape, other_body.shape)
-                    for body in scene.bodies
-                    for other_body in other.bodies
-                    if boxes_overlap(body.mesh.bounds, other_body.mesh.bounds)
-                )
-                > MAX_SHARED_VOLUME
+            if parts_share_volume(
+                [(body.shape, body.mesh.bounds) for body in scene.bodies],
+                [(body.shape, body.mesh.bounds) for body in other.bodies],
             ):
                 pairs.append((first, second))
         return pairs
@@ -75,6 +73,19 @@ class Scenes:
 def boxes_overlap(first: Bounds, second: Bounds) -> bool:
     """Whether the two boxes share volume."""
     return bool(np.all(first[0] < second[1]) and np.all(second[0] < first[1]))
+
+
+def shared_solids(first: Sequence[tuple[Shape, Bounds]], second: Sequence[tuple[Shape, Bounds]]) -> Iterator[Solid]:
+    """The solids that two parts both fill. Each part is its bodies, each with the box around it."""
+    for (shape, box), (other, other_box) in itertools.product(first, second):
+        if boxes_overlap(box, other_box):
+            yield from intersection_solids(shape, other)
+
+
+def parts_share_volume(first: Sequence[tuple[Shape, Bounds]], second: Sequence[tuple[Shape, Bounds]]) -> bool:
+    """Whether two parts share more than MAX_SHARED_VOLUME. Each part is its bodies, each with the box around it."""
+    volumes = (solid.volume for solid in shared_solids(first, second))
+    return any(total > MAX_SHARED_VOLUME for total in itertools.accumulate(volumes))
 
 
 def enclosing_bounds(boxes: Sequence[Bounds]) -> Bounds:
@@ -143,5 +154,10 @@ def import_children(file: Path) -> list[Shape]:
 
 def part_bodies(shapes: Sequence[Shape]) -> list[Body]:
     """The body of a part, then its inlays in order."""
-    colours = [BODY_COLOUR, *(INLAY_COLOURS[index % len(INLAY_COLOURS)] for index in range(len(shapes) - 1))]
+    colours = body_colours(BODY_COLOUR, len(shapes) - 1)
     return [Body(shape, mesh_shape(shape), colour) for shape, colour in zip(shapes, colours, strict=True)]
+
+
+def body_colours(main_colour: str, inlay_count: int) -> list[str]:
+    """The colour of a part's main body and then the colours of its inlays."""
+    return [main_colour, *(INLAY_COLOURS[index % len(INLAY_COLOURS)] for index in range(inlay_count))]

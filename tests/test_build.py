@@ -278,6 +278,16 @@ def test_build_prints_problems_and_exits_1(repository: Path, add_demo: AddDemo, 
     assert run("check", "demo").exit_code == 1
 
 
+def test_check_prints_information_about_a_sound_part_without_counting_a_warning(add_demo: AddDemo, run: RunWorkshop):
+    add_demo(BLOCK)
+
+    result = run("check", "demo")
+
+    assert result.exit_code == 0
+    assert "part block: information:" in result.stdout
+    assert "0 warnings" in result.stdout
+
+
 def test_parametric_project_uses_its_config(repository: Path, add_demo: AddDemo, run: RunWorkshop):
     folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "examples").mkdir()
