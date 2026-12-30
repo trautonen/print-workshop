@@ -59,8 +59,7 @@ def crop(shape: Shape, joint: Joint) -> list[Solid]:
         joint.recess_depth - CUT_OVERSHOOT,
         max(joint.tip_z, joint.nut_trap.seat + joint.nut_trap.nut.thickness if joint.nut_trap else 0.0) + 2 * TIP_COVER,
     )
-    shared = shape & (joint.at * region)
-    return [] if shared is None else list(shared.solids())
+    return intersection_solids(shape, joint.at * region)
 
 
 def hardware_collisions(joint: Joint, parts: dict[str, list[Shape]], other_hardware: list[Hardware]) -> list[str]:
@@ -236,5 +235,10 @@ def is_inside(solids: list[Solid], at: Location, x: float, y: float, z: float) -
 
 def shared_volume(first: Shape, second: Shape) -> float:
     """The volume in mm3 that the two shapes both fill."""
+    return sum(solid.volume for solid in intersection_solids(first, second))
+
+
+def intersection_solids(first: Shape, second: Shape) -> list[Solid]:
+    """The solids that the two shapes both fill."""
     shared = first & second
-    return 0.0 if shared is None else sum(solid.volume for solid in shared.solids())
+    return [] if shared is None else list(shared.solids())

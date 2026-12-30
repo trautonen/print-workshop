@@ -19,7 +19,7 @@ from .box_shape import BoxShape
 from .cell import Baseplate, check_widened
 from .config import GridfinityConfig, Magnets
 from .label_insert import build_label
-from .parameters import EXTRA_SHRINKAGE_PERCENT
+from .parameters import EXTRA_SHRINKAGE_PERCENT, LABEL_FIRST_LAYER_HEIGHT, LABEL_LAYER_HEIGHT
 from .seam import seam_strokes
 
 
@@ -74,6 +74,8 @@ def label_part(shape: BoxShape, label: str) -> Part:
         object_name=f"{shape.name} label {tag}",
         body_name=f"label {tag}",
         xy_scale=filament_scale(filament),
+        layer_height=LABEL_LAYER_HEIGHT,
+        first_layer_height=LABEL_FIRST_LAYER_HEIGHT,
     )
 
 

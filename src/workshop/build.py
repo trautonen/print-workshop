@@ -9,7 +9,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from workshop.check import CheckResult, part_results
+from workshop.check import CheckResult, measure_results, part_results
 from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
 from workshop.joint_check import joint_results
@@ -123,11 +123,17 @@ def build_project(repository: Path, run: Run) -> BuiltProject:
     return BuiltProject([*files, write_assembly(model, folder)], meshes, results)
 
 
-def project_results(repository: Path, run: Run) -> list[CheckResult]:
-    """The results of checking a model built in memory, so that they never depend on old files."""
+def project_results(repository: Path, run: Run, layer_height: float | None = None) -> list[CheckResult]:
+    """The results of checking a model built in memory, so that they never depend on old files.
+
+    A `layer_height` replaces the layer heights of every part in the measurement of its largest overhang.
+    """
     printer = printer_for(repository, run.project.folder, run.printer_name)
     model = build_model(run, printer)
-    results = [result for part in model.parts for result in part_results(mesh_part(part), printer)]
+    results = []
+    for part in model.parts:
+        mesh = mesh_part(part)
+        results += part_results(mesh, printer) + measure_results(mesh, layer_height)
     return results + joint_results(model)
 
 
