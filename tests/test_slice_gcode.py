@@ -33,7 +33,7 @@ def layers(comments: str, moves: str) -> list[Layer]:
 
 # From (10, 0) to (0, 10) around the origin, a quarter circle one way and three quarters the other way.
 @pytest.mark.parametrize(
-    "command, lowest, highest",
+    ("command", "lowest", "highest"),
     [("G3", (0, 0), (10, 10)), ("G2", (-10, -10), (10, 10))],
 )
 def test_an_arc_ends_and_bulges_where_it_should(

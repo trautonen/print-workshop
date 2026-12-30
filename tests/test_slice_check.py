@@ -30,7 +30,7 @@ SUPPORTS = [
 
 
 @pytest.mark.parametrize(
-    "bridge, warned",
+    ("bridge", "warned"),
     [
         ([line(LineKind.BRIDGE, (0, 2), (10, 2))], False),
         ([line(LineKind.BRIDGE, (0, 2), (7, 2))], True),
@@ -47,7 +47,7 @@ def test_a_bridge_needs_support_at_both_ends(bridge: list[Extrusion], warned: bo
 
 
 @pytest.mark.parametrize(
-    "kind, is_first, warned",
+    ("kind", "is_first", "warned"),
     [(LineKind.INNER_WALL, True, False), (LineKind.INNER_WALL, False, True), (LineKind.BRIDGE, True, True)],
 )
 def test_a_bridge_end_rests_only_on_an_earlier_line_of_its_layer(kind: LineKind, is_first: bool, warned: bool):
@@ -70,7 +70,7 @@ BOXES = [
 
 
 @pytest.mark.parametrize(
-    "points, levels",
+    ("points", "levels"),
     [
         # Inside a box, over the sparse infill.
         ([(3, 5), (7, 5)], []),
@@ -88,7 +88,7 @@ def test_a_good_bridge_gives_no_warning(points: list[tuple[float, float]], level
     assert [result.level for result in results] == levels
 
 
-@pytest.mark.parametrize("left, warned", [(0, False), (-2, True)])
+@pytest.mark.parametrize(("left", "warned"), [(0, False), (-2, True)])
 def test_a_wall_loop_is_reported_when_it_starts_over_air(left: float, warned: bool):
     # The same loop both times, apart from where it lies: its start is on the wall below or 2 mm beside it.
     results = wall_results("block", stack([square(0, 0, 10)], [square(left, 0, 10)]))
@@ -97,7 +97,7 @@ def test_a_wall_loop_is_reported_when_it_starts_over_air(left: float, warned: bo
 
 
 @pytest.mark.parametrize(
-    "kind, start, warned",
+    ("kind", "start", "warned"),
     [
         (LineKind.OUTER_WALL, (-5, -5), False),
         (LineKind.OUTER_WALL, (-5, 5), True),

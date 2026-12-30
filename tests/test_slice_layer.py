@@ -77,7 +77,7 @@ def test_a_hole_in_an_island_stays_open_when_the_area_around_the_island_is_fille
     assert not layer.plastic.contains(shapely.Point(15, 15))
 
 
-@pytest.mark.parametrize("z, top_z", [(0.4, 0.4), (0.5, 0.6), (0.7, None)])
+@pytest.mark.parametrize(("z", "top_z"), [(0.4, 0.4), (0.5, 0.6), (0.7, None)])
 def test_a_height_selects_the_layer_that_fills_it(z: float, top_z: float | None):
     layers = [Layer(top, 0.2, []) for top in (0.2, 0.4, 0.6)]
 
