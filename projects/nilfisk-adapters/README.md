@@ -46,9 +46,9 @@ The hooks of the Bosch adapter click into the lock windows of the port. To relea
 
 ## Bosch GCM 8 SJL spigot
 
-The sleeve is 24.4 mm long from its tip to the edge of the collar. It is 45.2 mm across at the tip and 45.3 mm at the collar. The collar is 49.4 mm across.
+The sleeve is 24.4 mm long from its tip to the edge of the collar. It is 44.7 mm across at the tip and 44.8 mm at the collar. A 45 degree chamfer 1.5 mm high narrows the tip face to about 41.7 mm. The collar is 49.4 mm across.
 
-Each clip moves in a channel. Dust in the channel falls out at the tip of the sleeve. A closed wall keeps the slits beside the clip apart from the airway.
+Each clip moves in a channel. Below the clip, the floor of the channel slopes outwards. Dust in the channel falls out past the chamfer at the tip of the sleeve. A closed wall keeps the slits beside the clip apart from the airway.
 
 Limits:
 

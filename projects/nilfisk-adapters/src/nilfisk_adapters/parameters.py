@@ -1,14 +1,19 @@
 """Every dimension in mm, unless its comment says otherwise."""
 
+# The original adapter is the design credited in the Credits section of README.md. The reference adapters are two
+# adapters that existed before this project, one for the Bosch saw and one for the DeWalt saw. The reference Bosch
+# adapter is an edited version of the original adapter by Sam, and the reference adapters keep the hose socket of the
+# original.
+
 CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
 
-# The diameters at the mating face, where a spigot joins the hose socket. Measured on the printed adapter. The hose
+# The diameters at the mating face, where a spigot joins the hose socket. Measured on the reference adapters. The hose
 # socket and every spigot share the throat diameter. Only the hose socket and the DeWalt spigot share the outer
 # diameter, because the collar of the Bosch spigot surrounds the joint.
 MATING_OUTER_DIAMETER = 45.3
 THROAT_DIAMETER = 35.4
 
-# The socket for the Nilfisk Attix hose. Measured on the printed adapter.
+# The socket for the Nilfisk Attix hose. Measured on the reference adapters.
 SOCKET_HEIGHT = 30.0  # From the mating face to the mouth.
 SOCKET_OUTER_DIAMETER = 48.0
 SOCKET_OUTER_FLARE_HEIGHT = 17.0  # Where the outside reaches its full diameter.
@@ -47,7 +52,7 @@ DEWALT_SPIGOT_HEIGHT = 39.0
 DEWALT_SPIGOT_DIAMETER = 59.0  # At the transition.
 DEWALT_SPIGOT_TIP_DIAMETER = 56.0
 
-# The transition, the wall and the tip chamfer of the DeWalt DWE7492 spigot. Measured on the printed adapter.
+# The transition, the wall and the tip chamfer of the DeWalt DWE7492 spigot. Measured on the reference DeWalt adapter.
 DEWALT_TRANSITION_HEIGHT = 14.0  # From the mating face to the spigot.
 DEWALT_SPIGOT_WALL_THICKNESS = 2.4  # Measured horizontally.
 DEWALT_TIP_CHAMFER_HEIGHT = 0.8
@@ -57,17 +62,20 @@ DEWALT_TIP_CHAMFER_DIAMETER = 54.4  # On the tip face.
 # BOSCH_MATING_FACE_Z. A distance from the axis is measured towards a clip.
 BOSCH_MATING_FACE_Z = 33.0
 
-# The sleeve and its bore. Measured on the original adapter.
-BOSCH_SLEEVE_TIP_DIAMETER = 45.2
-BOSCH_SLEEVE_DIAMETER = 45.4  # At the mating face.
+# The sleeve and its bore. The bore was measured on the original adapter. The sleeve is 0.5 mm smaller in diameter than
+# that adapter's, so that it goes into the port more easily.
+BOSCH_SLEEVE_TIP_DIAMETER = 44.7
+BOSCH_SLEEVE_DIAMETER = 44.9  # At the mating face.
+BOSCH_SLEEVE_TIP_CHAMFER_HEIGHT = 1.5  # A 45 degree chamfer round the outside of the tip.
 BOSCH_BORE_DIAMETER = 40.0
 BOSCH_BORE_NARROWING_Z = 24.5  # From here the bore narrows to the throat at the mating face.
 
 # The clip and its hook.
-BOSCH_CLIP_END_Z = 5.0  # The free end.
+BOSCH_CLIP_END_Z = 4.8  # The free end.
 BOSCH_CLIP_ROOT_Z = 34.0  # Also the top of the channel and of the full diameter of the collar.
-BOSCH_CLIP_INNER_FROM_AXIS = 20.3
-BOSCH_CLIP_END_INNER_FROM_AXIS = 21.5
+BOSCH_CLIP_THICKNESS = 2.4  # In from the sleeve diameter at the mating face, without the widening into the root.
+BOSCH_CLIP_INNER_FROM_AXIS = BOSCH_SLEEVE_DIAMETER / 2 - BOSCH_CLIP_THICKNESS
+BOSCH_CLIP_END_INNER_FROM_AXIS = 21.3
 # The width of the clip, the level it applies at and its slope were measured on the original adapter.
 BOSCH_CLIP_WIDTH = 8.42  # At BOSCH_CLIP_WIDTH_Z.
 BOSCH_CLIP_WIDTH_Z = 5.5
@@ -75,29 +83,36 @@ BOSCH_CLIP_WIDTH_SLOPE = 0.306  # Per mm of height.
 # Both faces widen into the root along a quarter ellipse.
 BOSCH_CLIP_ROOT_CURVE_HEIGHT = 3.0
 BOSCH_CLIP_ROOT_CURVE_START_Z = BOSCH_CLIP_ROOT_Z - BOSCH_CLIP_ROOT_CURVE_HEIGHT
-BOSCH_CLIP_ROOT_INNER_GROWTH = 1.0
 BOSCH_CLIP_ROOT_OUTER_GROWTH = 0.6
 BOSCH_CLIP_ROOT_OVERLAP = 0.5  # How far the clip reaches into the solid above its root, so that the two join.
 BOSCH_CLIP_TOP_Z = BOSCH_CLIP_ROOT_Z + BOSCH_CLIP_ROOT_OVERLAP
-# The inner face of the clip slopes below this level. The channel floor and the wall face are flat up to it and slope
-# above it.
-BOSCH_HOOK_TOP_Z = 13.0
+# The inner face of the clip slopes below this level. The wall face towards the airway is flat from the tip up to it,
+# and the channel floor is flat from the top of its ramp up to it. Both slope above it.
+BOSCH_HOOK_TOP_Z = 13.3
 BOSCH_HOOK_DIAMETER = 49.0  # At the hook top.
-BOSCH_HOOK_SLOPE_Z = 6.5
+BOSCH_HOOK_SLOPE_Z = 6.8
 BOSCH_HOOK_SLOPE_DIAMETER = 48.2
-BOSCH_HOOK_END_DIAMETER = 46.6  # At the free end of the clip.
-BOSCH_HOOK_NARROWING_Z = 11.0  # From here the hook narrows to its top.
+BOSCH_HOOK_END_SLOPE = 0.533  # The change of the radius per mm of height, below the slope level.
+# At the free end of the clip.
+BOSCH_HOOK_END_DIAMETER = BOSCH_HOOK_SLOPE_DIAMETER - 2 * BOSCH_HOOK_END_SLOPE * (BOSCH_HOOK_SLOPE_Z - BOSCH_CLIP_END_Z)
+BOSCH_HOOK_NARROWING_Z = 11.3  # From here the hook narrows to its top.
 BOSCH_HOOK_TOP_WIDTH = 5.0
 
 # The closed wall between the channel of a clip and the airway.
-BOSCH_AIRWAY_WIDTH = 33.4  # Between the flat faces of the two walls, up to the hook top.
-# Starts at the tip. Room for the two blocks in the port. A design value that a saw trial may correct.
-BOSCH_WALL_NOTCH_HEIGHT = 3.0
+BOSCH_AIRWAY_WIDTH = 32.9  # Between the flat faces of the two walls, up to the hook top.
+BOSCH_CLOSED_WALL_THICKNESS = 1.2  # Between the top of the channel ramp and the hook top.
 
 # The channel that each clip moves in.
-BOSCH_CHANNEL_FLOOR_FROM_AXIS = 17.9  # Up to the hook top.
+# The floor of the channel is flat from the top of its ramp to the hook top.
+BOSCH_CHANNEL_FLOOR_FROM_AXIS = BOSCH_AIRWAY_WIDTH / 2 + BOSCH_CLOSED_WALL_THICKNESS
+# Below this level the floor slopes out to the tip chamfer. It lies just below the room of the pushed-in clip.
+BOSCH_CHANNEL_RAMP_TOP_Z = 4.6
 BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS = 19.0  # Where the sloping floor turns into the rounded top.
 BOSCH_CHANNEL_TOP_RADIUS = 0.3
+# The clip root meets the end of the rounded top of the channel.
+BOSCH_CLIP_ROOT_INNER_GROWTH = BOSCH_CLIP_INNER_FROM_AXIS - (
+    BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS + BOSCH_CHANNEL_TOP_RADIUS
+)
 BOSCH_CHANNEL_TOP_SKIN_ROUNDING_WIDTH = 0.2
 BOSCH_SLIT_WIDTH = 2.0  # On each side of the clip.
 
@@ -112,9 +127,8 @@ BOSCH_COLLAR_TOP_DIAMETER = BOSCH_COLLAR_DIAMETER - (
     BOSCH_COLLAR_DIAMETER - SOCKET_OUTER_DIAMETER_AT_BOSCH_CLIP_ROOT
 ) / (1 + SOCKET_OUTER_FLARE_SLOPE)
 BOSCH_SKIN_INNER_DIAMETER = 47.0
-# Measured on the saw with a printed adapter, from the tip of its sleeve.
-BOSCH_PRINTED_HOOK_TOP_Z = 12.8
-BOSCH_PRINTED_PORT_RIM_Z = 24.0
-BOSCH_PORT_RIM_GAP = 0.2  # A design value that a trial on the saw may correct.
-# The collar edge that faces the saw, the gap above the rim of the port.
-BOSCH_COLLAR_EDGE_Z = BOSCH_HOOK_TOP_Z + (BOSCH_PRINTED_PORT_RIM_Z - BOSCH_PRINTED_HOOK_TOP_Z) + BOSCH_PORT_RIM_GAP
+# The collar edge that faces the saw. Its level is a design value, based on a measurement on the saw: the rim of the
+# port was 24.0 mm from the tip of the reference Bosch adapter. The hook top of that adapter, not of this spigot, was at
+# 12.8 mm. The level is set independently of the hook top, because a collar that follows the hook would not reduce the
+# play between them.
+BOSCH_COLLAR_EDGE_Z = 24.4

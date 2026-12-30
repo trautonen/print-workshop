@@ -28,6 +28,7 @@ from .parameters import (
     BOSCH_BORE_DIAMETER,
     BOSCH_BORE_NARROWING_Z,
     BOSCH_CHANNEL_FLOOR_FROM_AXIS,
+    BOSCH_CHANNEL_RAMP_TOP_Z,
     BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS,
     BOSCH_CHANNEL_TOP_RADIUS,
     BOSCH_CHANNEL_TOP_SKIN_ROUNDING_WIDTH,
@@ -56,9 +57,9 @@ from .parameters import (
     BOSCH_MATING_FACE_Z,
     BOSCH_SKIN_INNER_DIAMETER,
     BOSCH_SLEEVE_DIAMETER,
+    BOSCH_SLEEVE_TIP_CHAMFER_HEIGHT,
     BOSCH_SLEEVE_TIP_DIAMETER,
     BOSCH_SLIT_WIDTH,
-    BOSCH_WALL_NOTCH_HEIGHT,
     CUT_OVERSHOOT,
     THROAT_DIAMETER,
 )
@@ -90,7 +91,8 @@ def sleeve_with_collar() -> Shape:
     inner_radius = BOSCH_BORE_DIAMETER / 2
     return revolved_solid(
         (0, 0),
-        (BOSCH_SLEEVE_TIP_DIAMETER / 2, 0),
+        (tip_chamfer_inner_radius(), 0),
+        (sleeve_radius(BOSCH_SLEEVE_TIP_CHAMFER_HEIGHT), BOSCH_SLEEVE_TIP_CHAMFER_HEIGHT),
         (sleeve_radius(BOSCH_COLLAR_EDGE_Z), BOSCH_COLLAR_EDGE_Z),
         (collar_radius, BOSCH_COLLAR_EDGE_Z),
         (collar_radius, BOSCH_CLIP_ROOT_Z),
@@ -126,10 +128,13 @@ def airway() -> Shape:
 
 
 def channels() -> Shape:
-    """The channels of both clips, with the notch through each wall at the sleeve tip."""
+    """The channels of both clips, whose floor ramps out to the tip chamfer of the sleeve."""
     skin_radius = BOSCH_SKIN_INNER_DIAMETER / 2
     outside = skin_radius + CUT_OVERSHOOT
-    notch_from_axis = BOSCH_AIRWAY_WIDTH / 2 - CUT_OVERSHOOT
+    # The ramp meets the inner edge of the chamfer in the middle of the clip and runs on through the overshoot.
+    chamfer_edge_radius = tip_chamfer_inner_radius()
+    ramp_slope = (chamfer_edge_radius - BOSCH_CHANNEL_FLOOR_FROM_AXIS) / BOSCH_CHANNEL_RAMP_TOP_Z
+    ramp_end_from_axis = chamfer_edge_radius + ramp_slope * CUT_OVERSHOOT
     top_floor_z = BOSCH_CLIP_ROOT_Z - BOSCH_CHANNEL_TOP_RADIUS
     rounding = CenterArc(
         (BOSCH_CHANNEL_TOP_FLOOR_FROM_AXIS + BOSCH_CHANNEL_TOP_RADIUS, top_floor_z),
@@ -139,9 +144,8 @@ def channels() -> Shape:
     )
     floor = Polyline(
         (outside, -CUT_OVERSHOOT),
-        (notch_from_axis, -CUT_OVERSHOOT),
-        (notch_from_axis, BOSCH_WALL_NOTCH_HEIGHT),
-        (BOSCH_CHANNEL_FLOOR_FROM_AXIS, BOSCH_WALL_NOTCH_HEIGHT),
+        (ramp_end_from_axis, -CUT_OVERSHOOT),
+        (BOSCH_CHANNEL_FLOOR_FROM_AXIS, BOSCH_CHANNEL_RAMP_TOP_Z),
         (BOSCH_CHANNEL_FLOOR_FROM_AXIS, BOSCH_HOOK_TOP_Z),
         rounding @ 0,
     )
@@ -261,6 +265,11 @@ def sleeve_radius(z: float) -> float:
     """The outer radius of the sleeve at a z level, which grows evenly from the tip."""
     growth = (BOSCH_SLEEVE_DIAMETER - BOSCH_SLEEVE_TIP_DIAMETER) * z / BOSCH_MATING_FACE_Z
     return (BOSCH_SLEEVE_TIP_DIAMETER + growth) / 2
+
+
+def tip_chamfer_inner_radius() -> float:
+    """The radius of the inner edge of the 45 degree chamfer on the tip face of the sleeve."""
+    return sleeve_radius(BOSCH_SLEEVE_TIP_CHAMFER_HEIGHT) - BOSCH_SLEEVE_TIP_CHAMFER_HEIGHT
 
 
 def clip_half_width(z: float) -> float:
