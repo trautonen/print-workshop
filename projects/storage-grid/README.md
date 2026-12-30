@@ -93,7 +93,7 @@ A widened box is larger than its `size` by the leftover space. Every foot along 
 
 A widened box fits at the widened side. When it has half pitch feet in the widened direction, from a half cell in its size or from `half_pitch_grooves`, it can also stand in other places. These include cells that are not widened, if the leftover space in that direction is 25 mm or less.
 
-In each direction, a box that stands within one cell can shift by the size of that cell minus its own size, where a widened cell and a widened box include the leftover space. For example, a normal 1x1 box in a widened cell shifts by the leftover space. A box half a cell wide or long shifts by 25 mm in a normal cell, because the frame has no ridge on half cell lines. A box that crosses a cell line with a groove over the ridge is held in that direction. Where a box fills its cell, 0.15 mm is left between each ridge and the straight sides of the outer edge of the box. The corners have more.
+In each direction, a box that stands within one cell can shift by the size of that cell minus its own size, where a widened cell and a widened box include the leftover space. For example, a normal 1x1 box in a widened cell shifts by the leftover space. A box half a cell wide or long shifts by 25 mm in a normal cell, because the frame has no ridge on half cell lines. A box that crosses a cell line with a groove over the ridge is held in that direction. Where a box fills its cell, 0.10 mm is left between each ridge and the straight sides of the outer edge of the box. The corners have more.
 
 The config does not say where a box stands, so the boxes overlap each other and the frame in `assembly.step`. The pieces of a split frame lie there where they are used.
 

@@ -53,7 +53,7 @@ RIM_INNER_INSET = BOX_CLEARANCE_PER_SIDE + RIM_WIDTH
 SEAT_CLEARANCE_PER_SIDE = 0.1
 # Between a side of a foot at the outer edge of a box and a ridge of the frame. Not a named fit, because it also sets
 # the insets of the ridges, so a corrected fit in hardware/fits.toml must not move it.
-FRAME_CLEARANCE_PER_SIDE = 0.15
+FRAME_CLEARANCE_PER_SIDE = 0.1
 # Added to both clearances above on a side of a foot in a groove. The straight sides of the outer edge normally
 # position and carry a box, so the grooves in the middle keep more space. Where no rim or ridge is at the outer edge,
 # the grooves do so, and this value then affects how low the box sits in a stack and how far it can shift in the frame.
