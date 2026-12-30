@@ -13,6 +13,9 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner, Result
 
+# Set before numpy loads. Several test processes share the thread limit of one machine.
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+
 from workshop import process
 from workshop.cli import app
 from workshop.project import Project, get_project
