@@ -195,7 +195,7 @@ The command prints the machine profile and the plate at the start. After the pat
 
 A layer height outside the limits of the machine profile, which are 0.08 to 0.28 mm for the X2D, stops the command, whether it comes from the `layer_height` of a part or from `--layer-height`. `first_layer_height` is not checked against them.
 
-All other process settings come from the selected process profile, with two exceptions. The plate type comes from `plate` in the printer file. The 3MF file of a part with painted brim ears holds its own brim type, and its own brim gap when the part gives one. [Object settings in Bambu projects](docs/modeling-rules.md#object-settings-in-bambu-projects) describes the brim type and the brim gap.
+All other process settings come from the selected process profile, with two exceptions. The plate type comes from `plate` in the printer file. The 3MF file of a part holds its own object settings, each only for the parts that set it: the brim type of a part with painted brim ears, its brim gap when the part gives one, the bridge direction and the wall generator. [Object settings in Bambu projects](docs/modeling-rules.md#object-settings-in-bambu-projects) describes these settings.
 
 The three options with "layer" in their name do different things:
 
