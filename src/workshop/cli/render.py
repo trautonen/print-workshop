@@ -33,7 +33,7 @@ def render_command(
         str | None,
         typer.Option(
             "--against",
-            help="Compare with a git ref. Write a comparison image of each changed part or assembly and print a "
+            help="Compare with a git ref. Write one image of each changed or added part or assembly and print a "
             "Markdown table to stdout.",
         ),
     ] = None,
@@ -43,7 +43,7 @@ def render_command(
         typer.Option(
             "--pr",
             help="Write the comparison into the Renders section of the pull request of the current branch and attach "
-            "its images, with views of each added part or assembly. Give --against too.",
+            "its images. Give --against too.",
         ),
     ] = False,
     pull_request_number: Annotated[

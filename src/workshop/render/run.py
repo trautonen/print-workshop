@@ -71,19 +71,9 @@ def compared_run(repository: Path, run_report: RunReport, views: Sequence[str], 
         f"### {describe_run(run_report.run)}" if has_heading else None,
         markdown_table(differing, views) if differing else None,
         images={item.part: files[item.image] for item in differing if item.image is not None},
-        added_images={
-            item.part: [files[view_file_name(item.part, view)] for view in views]
-            for item in differing
-            if item.status == Status.ADDED
-        },
         unchanged_count=len(comparisons) - len(differing),
         views=views,
     )
-
-
-def view_file_name(part: str, view: str) -> str:
-    """The file name of the render of one view of a part or the assembly."""
-    return f"{part}.{view}.png"
 
 
 def write_head_steps(repository: Path, run: Run, folder: Path) -> None:
@@ -174,7 +164,7 @@ def render_run(
                 images[image[0]] = image[1]
     added = {item.part for item in comparisons if item.status == Status.ADDED}
     images |= {
-        view_file_name(name, view): draw_view_sheet(name, view, rendered, is_added=name in added)
+        f"{name}.{view}.png": draw_view_sheet(name, view, rendered, is_added=name in added)
         for name, rendered in rendered_head.items()
         for view in rendered.panels
     }

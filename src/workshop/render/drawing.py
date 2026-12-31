@@ -216,9 +216,13 @@ def frame_panel(
     """
     inset = (style.PANEL_INSET, style.PANEL_INSET)
     framing = frame_view(view, bounds, (width, max_height), inset)
+    return replace(framing, size=(width, panel_height(framing, bounds)))
+
+
+def panel_height(framing: Framing, bounds: Bounds) -> int:
+    """The height of a panel that holds the box at the scale of the framing, at least MIN_PANEL_HEIGHT."""
     rows = [framing.pixel(corner)[1] for corner in trimesh.bounds.corners(bounds)]
-    height = max(style.MIN_PANEL_HEIGHT, round(max(rows) - min(rows)) + 2 * style.PANEL_INSET)
-    return replace(framing, size=(width, height))
+    return max(style.MIN_PANEL_HEIGHT, round(max(rows) - min(rows)) + 2 * style.PANEL_INSET)
 
 
 def frame_camera(camera: pv.Camera, framing: Framing, bounds: Bounds) -> None:
