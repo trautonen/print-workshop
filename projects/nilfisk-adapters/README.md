@@ -58,7 +58,6 @@ Each clip moves in a channel. Below the clip, the floor of the channel slopes ou
 Limits:
 
 - Dust leaves a channel only by gravity or moving air.
-- The 45 mm inside diameter of the port comes from a web page and is not measured.
 
 ## DeWalt DWE7492 spigot
 
