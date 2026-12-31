@@ -6,8 +6,9 @@ width of the clips, their hooks and their channels. Each clip moves in a channel
 airway. A channel reaches past the mating face, so it also cuts into the hose socket. The clip pockets of the hose
 socket are also at +X and -X, and the flat face of each wall continues into the flat side of one of the two throat lips.
 
-Only build_bosch_channels and build_bosch_spigot return shapes placed at the mating face. The other functions draw and
-return their shapes with z counted from the tip of the sleeve.
+The function at_mating_face returns a shape placed at the mating face, and so do build_bosch_channels and
+build_bosch_spigot, which return its result. The other functions draw and return their shapes with z counted from the
+tip of the sleeve.
 """
 
 import math
