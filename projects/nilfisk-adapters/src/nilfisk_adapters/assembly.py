@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from build123d import Rot
 from build123d.topology import Shape
 
+from workshop.filament import Filament
 from workshop.model import Model, Part
 
 from .bosch_spigot import build_bosch_channels, build_bosch_spigot
@@ -51,7 +52,10 @@ def build(config: NilfiskAdaptersConfig) -> Model:
         socket = socket - spigot.build_socket_cut()
     adapter = socket + spigot.build()
     object_name = f"nilfisk adapter {config.tool}"
-    return Model(parts=[Part("adapter", adapter, print_rotation=spigot.print_rotation, object_name=object_name)])
+    part = Part(
+        "adapter", adapter, print_rotation=spigot.print_rotation, filament=Filament.PETG, object_name=object_name
+    )
+    return Model(parts=[part])
 
 
 SPIGOTS: dict[Tool, Spigot] = {
