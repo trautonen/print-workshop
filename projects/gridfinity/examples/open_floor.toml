@@ -1,0 +1,9 @@
+# A shallow baseplate, which is a frame without a floor, and one box that stands in it.
+[baseplate]
+grid = [2, 2]
+floor = "open"
+
+[[box]]
+name = "1x2x4 pozidriv M6x12"
+size = [1, 2, 4]
+label = "{screw button pozidriv} M6x12"
