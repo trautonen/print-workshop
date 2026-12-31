@@ -21,10 +21,11 @@ from workshop.project import Run, describe_run
 from workshop.pull_request import ComparedRun
 from workshop.render.base import ComparisonBase, base_checkout, build_base, empty_base_reason
 from workshop.render.comparison import Comparison, ComparisonSettings, Status, compare_scene, markdown_table
-from workshop.render.drawing import CutDrawing, RenderedScene, draw_view_sheet, render_cut, render_scene
+from workshop.render.drawing import RenderedScene, draw_view_sheet, render_scene
 from workshop.render.match import fill_same_space
 from workshop.render.scene import PartPair, load_scenes
-from workshop.render.section import CUT_VIEWS, Contact, Cut, CutPlane, Gap, Window, cut_model, format_number
+from workshop.render.section import Cut, CutPlane, Gap, Window, cut_model, format_number
+from workshop.render.section_drawing import draw_section
 
 RENDERS_FOLDER = "renders"
 INDEX_FILE = "renders.json"
@@ -113,25 +114,11 @@ def render_cut_run(repository: Path, run: Run, plane: CutPlane, window: Window |
 
 def draw_cut(cut: Cut, plane: CutPlane, window: Window | None) -> dict[str, bytes]:
     """PNG files by name, of each part that the cut meets and of the assembly."""
-    title = f"{plane.axis} = {format_number(plane.position)}"
     suffix = f"section-{plane.axis}{format_number(plane.position)}"
     if window is not None:
         suffix += ".close-up_" + "_".join(map(format_number, (*window.centre, window.width)))
-    apart = [gap for gap in cut.gaps if gap.contact == Contact.APART]
-    smallest = min(apart, key=lambda gap: gap.distance, default=None)
-    images = {}
-    for name, scene in {**cut.parts, ASSEMBLY_NAME: cut.assembly}.items():
-        is_assembly = name == ASSEMBLY_NAME
-        drawing = CutDrawing(
-            scene,
-            CUT_VIEWS[plane.axis],
-            scene.bounds if window is None else window.bounds(plane),
-            plane.drawing_axes,
-            title,
-            shared=cut.shared if is_assembly else (),
-            gap=smallest if is_assembly else None,
-        )
-        images[f"{name}.{suffix}.png"] = render_cut(drawing)
+    images = {f"{name}.{suffix}.png": draw_section(cut, plane, window, name) for name in cut.parts}
+    images[f"{ASSEMBLY_NAME}.{suffix}.png"] = draw_section(cut, plane, window, None)
     return images
 
 

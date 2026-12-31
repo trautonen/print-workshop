@@ -1,7 +1,7 @@
 """The scenes that renders show: each part with its inlays, and the assembly.
 
-The scenes of every render except a cut come from STEP files, also for the working tree, because a round trip through
-STEP changes the order of the vertices. The scenes of a cut are built from the faces of the model in memory.
+The scenes come from STEP files, also for the working tree, because a round trip through STEP changes the order of the
+vertices.
 """
 
 import itertools
@@ -20,11 +20,6 @@ from workshop.joint_check import MAX_SHARED_VOLUME, intersection_solids
 from workshop.mesh import mesh_shape
 from workshop.model import ASSEMBLY_NAME
 from workshop.render.match import Body, fill_same_space, have_equal_measures
-
-# The first colours of the parts in a cut, which differ from those of inlays, hardware and overlaps. part_colours in
-# section.py calculates the colours of further parts.
-CUT_COLOURS = ("#e69f00", "#56b4e9", "#f0e442", "#a0765b", "#b39ddb", "#9ccc65", "#f4a6a6", "#4db6ac")
-OVERLAP_COLOUR = "#ff00ff"
 
 type Bounds = NDArray[np.float64]
 """Two rows, the lowest and the highest corner of a box."""

@@ -106,7 +106,7 @@ def test_a_cut_in_a_contact_face_shows_only_the_area_where_a_pin_reaches_into_th
 
     [gap] = cut.gaps
     assert gap.contact == section_module.Contact.OVERLAPPING
-    assert sum(body.shape.area for body in cut.shared) == pytest.approx(4)
+    assert sum(polygon.area for body in cut.shared for polygon in body.polygons) == pytest.approx(4)
     x, y, _ = gap.first_point
     assert 30 < x < 32
     assert 30 < y < 32

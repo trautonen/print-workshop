@@ -1,6 +1,7 @@
 """The layout of a sheet: an image with a title and a note above its content."""
 
 import math
+from collections.abc import Sequence
 from io import BytesIO
 from pathlib import Path
 
@@ -52,6 +53,55 @@ def draw_scale_bar(draw: ImageDraw.ImageDraw, pixels_per_mm: float) -> None:
         font=load_font(IMAGE_FONT_REGULAR, style.NOTE_SIZE),
         anchor="md",
     )
+
+
+def legend_height(labels: Sequence[str]) -> int:
+    """The height of a legend with these labels, which wraps into rows of the content width."""
+    return legend_places(labels)[-1][1] + style.HEADING_SIZE + style.PADDING
+
+
+def legend_places(labels: Sequence[str]) -> list[tuple[int, int]]:
+    """The top left corner of each entry of a legend with these labels, from the top left corner of the legend."""
+    font = load_font(IMAGE_FONT_REGULAR, style.HEADING_SIZE)
+    places = []
+    left_x, top_y = 0, 0
+    for label in labels:
+        width = style.SWATCH_SIZE + style.PADDING + math.ceil(font.getlength(label))
+        if left_x + width > CONTENT_WIDTH and left_x > 0:
+            left_x, top_y = 0, top_y + style.HEADING_SIZE + style.PADDING
+        places.append((left_x, top_y))
+        left_x += width + style.GAP
+    return places
+
+
+def draw_legend(draw: ImageDraw.ImageDraw, entries: Sequence[tuple[str, str]], top_y: int) -> None:
+    """Draws a swatch and a label for each entry, which is a label and a colour, from the left margin at `top_y`."""
+    font = load_font(IMAGE_FONT_REGULAR, style.HEADING_SIZE)
+    places = legend_places([label for label, _ in entries])
+    for (label, colour), (left_x, row_y) in zip(entries, places, strict=True):
+        x, y = style.MARGIN + left_x, top_y + row_y
+        swatch_y = y + (style.HEADING_SIZE - style.SWATCH_SIZE) // 2
+        swatch = (x, swatch_y, x + style.SWATCH_SIZE, swatch_y + style.SWATCH_SIZE)
+        draw.rectangle(swatch, fill=colour, outline=style.INK)
+        text_x = x + style.SWATCH_SIZE + style.PADDING
+        draw.text((text_x, y + style.HEADING_SIZE // 2), label, fill=style.INK, font=font, anchor="lm")
+
+
+def draw_ring(draw: ImageDraw.ImageDraw, centre: tuple[float, float]) -> None:
+    """Draws a ring in the accent colour that marks a place.
+
+    It draws into an image that is enlarged style.SUPERSAMPLING times, and `centre` is in the pixels of that image.
+    """
+    x, y = centre
+    paper_radius = style.RING_RADIUS + style.RING_PAPER_WIDTH
+    paper_width = style.RING_WIDTH + 2 * style.RING_PAPER_WIDTH
+    # The accent ring lies on a wider paper ring. Pillow draws the width of an ellipse inwards from its radius.
+    for radius, width, colour in (
+        (paper_radius, paper_width, style.PAPER),
+        (style.RING_RADIUS, style.RING_WIDTH, style.ACCENT),
+    ):
+        reach = radius * style.SUPERSAMPLING
+        draw.ellipse((x - reach, y - reach, x + reach, y + reach), outline=colour, width=width * style.SUPERSAMPLING)
 
 
 def round_step(smallest: float) -> float:

@@ -13,6 +13,7 @@ from enum import StrEnum
 
 import manifold3d
 import numpy as np
+import shapely
 from build123d import Plane, Vector
 from build123d.topology import Compound, Face, Shape
 from numpy.typing import NDArray
@@ -27,26 +28,19 @@ from workshop.joint_check import MAX_SHARED_VOLUME
 from workshop.measure.overhang import closest_point_on_edges, outline_polygon_edges, sample_edges
 from workshop.mesh import TOLERANCE, mesh_shape
 from workshop.model import Model
-from workshop.render.drawing import AXES, CUT_IMAGE_SIZE, VIEWS, View
-from workshop.render.match import Body
-from workshop.render.scene import (
-    CUT_COLOURS,
-    OVERLAP_COLOUR,
-    Bounds,
-    Scene,
-    body_colours,
-    enclosing_bounds,
-    shared_solids,
-)
+from workshop.render.drawing import AXES, VIEWS, View
+from workshop.render.scene import Bounds, body_colours, enclosing_bounds, shared_solids
 
 # The view that looks along the normal of a plane, by the axis of that normal.
 CUT_VIEWS = {"x": "right", "y": "front", "z": "top"}
 KERNEL_TOLERANCE = 1e-5  # In mm, for rounding in the CAD kernel.
 MIN_CUT_AREA = 1e-6  # In mm2. A smaller face is rounding in the CAD kernel.
 SAMPLE_SPACING = 0.05
-# Red, green and blue levels of the colours of the parts beyond CUT_COLOURS.
-COLOUR_LEVELS = range(48, 241, 8)
-MIN_OVERLAP_COLOUR_DISTANCE = 128  # Between RGB values. Magenta marks overlaps, so no part is close to it.
+WINDOW_HEIGHT_RATIO = 3 / 4  # Of the width of a window.
+# Red, green and blue levels of the colours of the parts beyond style.PART_FILLS.
+COLOUR_LEVELS = range(96, 241, 8)  # No darker, so that an ink outline shows.
+MAX_CHANNEL_SPREAD = 96  # Between the highest and lowest of red, green and blue. A wider spread is not muted.
+MIN_ACCENT_DISTANCE = 128  # Between RGB values. The accent colour marks overlaps, so no part is close to it.
 
 type Point = tuple[float, float, float]
 
@@ -80,7 +74,7 @@ class CutPlane:
 
 @dataclass(frozen=True)
 class Window:
-    """A rectangle in a cut with the proportions of the drawing of a cut."""
+    """A rectangle in a cut that is four wide for three high."""
 
     centre: tuple[float, float]
     """In the two axes of the drawing."""
@@ -88,17 +82,7 @@ class Window:
 
     @property
     def height(self) -> float:
-        return self.width * CUT_IMAGE_SIZE[1] / CUT_IMAGE_SIZE[0]
-
-    def bounds(self, plane: CutPlane) -> Bounds:
-        """The lowest and highest corner of the window in the plane."""
-        right, up = self.centre
-        return np.array(
-            [
-                plane.point(right - self.width / 2, up - self.height / 2),
-                plane.point(right + self.width / 2, up + self.height / 2),
-            ]
-        )
+        return self.width * WINDOW_HEIGHT_RATIO
 
 
 class Contact(StrEnum):
@@ -133,14 +117,22 @@ class Gap:
 
 
 @dataclass(frozen=True)
-class Cut:
-    """The faces that a plane cuts from a model, and the gaps between its parts."""
+class CutBody:
+    """The area that one body has in a cut, with its colour."""
 
-    parts: dict[str, Scene]
-    """The parts that the plane meets, by name."""
-    assembly: Scene
-    """The parts that the plane meets, with the hardware."""
-    shared: list[Body]
+    polygons: list[shapely.Polygon]
+    """In mm in the two axes of the drawing, at least one for each face that the plane cuts from the body."""
+    colour: str
+
+
+@dataclass(frozen=True)
+class Cut:
+    """The areas that a plane cuts from a model, and the gaps between its parts."""
+
+    parts: dict[str, list[CutBody]]
+    """The bodies that the plane meets, by the name of their part. The main body comes first, before the inlays."""
+    hardware: list[CutBody]
+    shared: list[CutBody]
     """The area that overlapping parts share."""
     gaps: list[Gap]
 
@@ -207,32 +199,38 @@ def cut_model(model: Model, plane: CutPlane, window: Window | None = None) -> Cu
         faces = inside
         hardware_faces = [common_faces(body, [frame]) for body in hardware_faces]
 
-    parts: dict[str, Scene] = {}
+    parts: dict[str, list[CutBody]] = {}
     for (name, bodies), part_colour in zip(faces.items(), part_colours(len(faces)), strict=True):
         colours = body_colours(part_colour, len(bodies) - 1)
-        drawn = [face_body(body, colour) for body, colour in zip(bodies, colours, strict=True) if body]
+        drawn = [
+            cut_body(body, plane.drawing_axes, colour) for body, colour in zip(bodies, colours, strict=True) if body
+        ]
         if drawn:
-            parts[name] = Scene(drawn)
-    assembly = [body for scene in parts.values() for body in scene.bodies]
-    assembly += [face_body(body, style.HARDWARE) for body in hardware_faces if body]
+            parts[name] = drawn
 
     gaps, shared = find_gaps({name: faces[name] for name in parts}, shapes, plane, cut_plane)
-    return Cut(parts, Scene(assembly), [face_body(shared, OVERLAP_COLOUR)] if shared else [], gaps)
+    return Cut(
+        parts,
+        [cut_body(body, plane.drawing_axes, style.HARDWARE) for body in hardware_faces if body],
+        [cut_body(shared, plane.drawing_axes, style.ACCENT)] if shared else [],
+        gaps,
+    )
 
 
 def part_colours(count: int) -> list[str]:
-    """A colour for each of `count` parts in a cut, no two the same. The first ones are CUT_COLOURS.
+    """A colour for each of `count` parts in a cut, no two the same. The first ones are style.PART_FILLS.
 
-    Each further colour is the one that is farthest from the colours before it and from the other colours of a drawing,
-    and none is close to the colour of overlaps. A colour does not depend on `count`.
+    Each further colour is the muted one that is farthest from the colours before it and from the other colours of a
+    drawing, and none is close to the colour of overlaps. A colour does not depend on `count`.
     """
-    colours: list[str] = list(CUT_COLOURS[:count])
+    colours: list[str] = list(style.PART_FILLS[:count])
     if len(colours) == count:
         return colours
     candidates = np.array(list(itertools.product(COLOUR_LEVELS, repeat=3)))
-    overlap_distances = np.linalg.norm(candidates - ImageColor.getrgb(OVERLAP_COLOUR), axis=1)
-    candidates = candidates[overlap_distances > MIN_OVERLAP_COLOUR_DISTANCE]
-    taken = [*colours, *style.INLAYS, style.HARDWARE, OVERLAP_COLOUR, style.PAPER, style.INK]
+    candidates = candidates[np.ptp(candidates, axis=1) <= MAX_CHANNEL_SPREAD]
+    accent_distances = np.linalg.norm(candidates - ImageColor.getrgb(style.ACCENT), axis=1)
+    candidates = candidates[accent_distances > MIN_ACCENT_DISTANCE]
+    taken = [*colours, *style.INLAYS, style.HARDWARE, style.ACCENT, style.PAPER, style.INK]
     distances = np.min([np.linalg.norm(candidates - ImageColor.getrgb(colour), axis=1) for colour in taken], axis=0)
     while len(colours) < count:
         chosen = candidates[distances.argmax()]
@@ -400,10 +398,23 @@ def common_faces(first: Sequence[Face], second: Sequence[Face]) -> list[Face]:
     ]
 
 
-def face_body(faces: Sequence[Face], colour: str) -> Body:
-    """The faces as one body of a scene."""
-    shape = Compound(list(faces))
-    return Body(shape, mesh_shape(shape), colour)
+def cut_body(faces: Sequence[Face], drawing_axes: tuple[int, int], colour: str) -> CutBody:
+    """The faces as one body of a cut.
+
+    Each face is outlined on its own, so that an edge between two faces of a body stays.
+    """
+    return CutBody([polygon for face in faces for polygon in face_polygons(face, drawing_axes)], colour)
+
+
+def face_polygons(face: Face, drawing_axes: tuple[int, int]) -> list[shapely.Polygon]:
+    """The area of the face in the two axes of the drawing, in mm."""
+    polygons = []
+    for piece in cross_section([face], drawing_axes).decompose():
+        rings = [shapely.LinearRing(contour) for contour in piece.to_polygons()]
+        # A piece has one outline, which runs counterclockwise, and its holes.
+        outline, *holes = sorted(rings, key=lambda ring: ring.is_ccw, reverse=True)
+        polygons.append(shapely.Polygon(outline, holes))
+    return polygons
 
 
 def format_number(number: float) -> str:
