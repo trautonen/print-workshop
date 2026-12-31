@@ -322,7 +322,10 @@ Sections follow this order:
 
 1. Title and purpose, with the build command.
 2. Config, for parametric projects only. Use a table with `Key`, `Default` and `Meaning` columns. Every meaning says what the value is, its unit and what it is measured from.
-3. Print settings.
+3. Print settings. Use plain bullets with one fact each, in this order: filament, nozzle and layer height, print position, supports, brim, walls and infill, then what the `.3mf` file sets.
 4. Assembly, including the hardware.
-5. Project-specific sections.
-6. Credits.
+5. Project-specific sections. Give each longer explanation, such as seams, brim ears or stacking, its own section here and not in Print settings.
+6. Examples, for parametric projects only. List each example file with one line on what it shows.
+7. Credits, in the form `[Name](link) by Author, licence: what was taken from it`.
+
+A project README has no test prints, fit tests, remarks that something is not proven, or lists of what to check on a print or in the slicer preview. These belong in the pull request. `fit-test-plate` is exempt only from the part about fit tests, because testing fits is its purpose.
