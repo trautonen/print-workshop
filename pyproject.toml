@@ -34,6 +34,11 @@ render = [
 requires = ["uv_build>=0.14.0,<0.15"]
 build-backend = "uv_build"
 
+[tool.uv]
+# The delay gives others time to find a harmful release before it gets into this project.
+# An urgent fix that is younger needs an entry for its package in exclude-newer-package.
+exclude-newer = "3 days"
+
 [tool.uv.build-backend]
 module-name = "workshop"
 
