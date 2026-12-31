@@ -1,4 +1,5 @@
 import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -13,7 +14,7 @@ from workshop.check import CheckResult, Level, part_results
 from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
 from workshop.mesh import PartMesh, mesh_part
-from workshop.model import BrimEars, Model, Part
+from workshop.model import BrimEars, Model, Part, SeamStroke
 from workshop.printer import Nozzle, Plate, Printer
 
 PRINTER = Printer(
@@ -40,6 +41,36 @@ def object_settings(path: Path) -> dict[str | None, str | None]:
     with zipfile.ZipFile(path) as archive:
         settings = ElementTree.fromstring(archive.read("Metadata/model_settings.config"))
     return {item.get("key"): item.get("value") for item in settings.findall("object/metadata")}
+
+
+def painted_centres(path: Path) -> np.ndarray:
+    """The centre (n, 3) of each painted piece of a 3MF file, read from the codes as Bambu Studio reads them."""
+    model = model_file(path)
+    vertices = np.array(
+        [[float(vertex.attrib[axis]) for axis in "xyz"] for vertex in model.findall(".//m:vertex", NAMESPACE)]
+    )
+    centres = []
+
+    def read(digits: Iterator[str], a: np.ndarray, b: np.ndarray, c: np.ndarray):
+        digit = next(digits)
+        if digit == "4":
+            centres.append((a + b + c) / 3)
+        if digit == "3":
+            ab, bc, ca = (a + b) / 2, (b + c) / 2, (c + a) / 2
+            # Reading from the end gives the last piece first.
+            for piece in ((ab, bc, ca), (bc, c, ca), (ab, b, bc), (a, ab, ca)):
+                read(digits, *piece)
+
+    for triangle in model.findall(".//m:triangle", NAMESPACE):
+        corners = (vertices[int(triangle.attrib[key])] for key in ("v1", "v2", "v3"))
+        read(reversed(triangle.get("paint_seam", "0")), *corners)
+    return np.array(centres)
+
+
+def mesh_elements(path: Path) -> list[dict[str, str]]:
+    """The vertices and triangles of a 3MF file, without their painting."""
+    elements = model_file(path).iterfind(".//m:mesh/*/*", NAMESPACE)
+    return [{key: value for key, value in element.attrib.items() if key != "paint_seam"} for element in elements]
 
 
 def problems(part: Part) -> list[CheckResult]:
@@ -116,13 +147,47 @@ def test_xy_scale_changes_only_x_and_y_of_the_mesh(tmp_path: Path):
 
 
 def test_painted_triangles_are_marked(tmp_path: Path):
-    def paint_first(vertices: np.ndarray, triangles: np.ndarray) -> np.ndarray:
-        return np.arange(len(triangles)) == 0
+    def paint_first(vertices: np.ndarray, triangles: np.ndarray) -> list[SeamStroke]:
+        return [SeamStroke(np.arange(len(triangles)) == 0)]
 
     write_part(mesh_part(Part("block", Box(20, 10, 5), seam=paint_first)), tmp_path)
 
     triangles = model_file(tmp_path / "block.3mf").findall(".//m:triangle", NAMESPACE)
     assert sum("paint_seam" in triangle.attrib for triangle in triangles) == 1
+
+
+def test_lines_paint_strips_along_them_and_leave_the_mesh_unchanged(tmp_path: Path):
+    # Two slanted lines that cross on the top face.
+    lines = [np.array([(-18.0, -12, 5), (17, 9, 5)]), np.array([(-15.0, 11, 5), (16, -10, 5)])]
+
+    def paint_lines(vertices: np.ndarray, triangles: np.ndarray) -> list[SeamStroke]:
+        return [SeamStroke(np.ones(len(triangles), dtype=bool), line) for line in lines]
+
+    write_part(mesh_part(Part("plain", Box(40, 30, 5))), tmp_path)
+    write_part(mesh_part(Part("painted", Box(40, 30, 5), seam=paint_lines)), tmp_path)
+
+    assert mesh_elements(tmp_path / "painted.3mf") == mesh_elements(tmp_path / "plain.3mf")
+    centres = painted_centres(tmp_path / "painted.3mf")
+    along = np.linspace(0, 1, 500)[:, None]
+    points = [start + along * (end - start) for start, end in lines]
+    # Every painted piece is close to a line, and no stretch of either line is left out.
+    distances = np.linalg.norm(centres[:, None] - np.concatenate(points), axis=2)
+    assert distances.min(axis=1).max() < 0.3
+    assert distances.min(axis=0).max() < 0.5
+
+
+def test_a_mask_keeps_the_paint_of_a_line_on_one_face(tmp_path: Path):
+    edge = np.array([(-10.0, -0.4, 5), (10, -0.4, 5)])  # Where the front of a thin wall meets its top.
+
+    def paint_front(vertices: np.ndarray, triangles: np.ndarray) -> list[SeamStroke]:
+        return [SeamStroke(np.all(vertices[triangles][:, :, 1] < 0, axis=1), edge)]
+
+    write_part(mesh_part(Part("wall", Box(20, 0.8, 5), seam=paint_front)), tmp_path)
+
+    centres = painted_centres(tmp_path / "wall.3mf")
+    assert len(centres)
+    assert centres[:, 1] == pytest.approx(-0.4)
+    assert centres[:, 2].min() > 4.5
 
 
 def test_a_part_without_brim_ears_gets_no_ears_and_no_brim_settings(tmp_path: Path):
@@ -190,7 +255,7 @@ def test_check_reports_an_open_mesh():
     mesh = mesh_part(Part("block", Box(20, 10, 5)))
     opened = trimesh.Trimesh(mesh.body.vertices, mesh.body.faces[1:])
 
-    results = part_results(PartMesh(mesh.part, opened, {}, mesh.painted[1:]), PRINTER)
+    results = part_results(PartMesh(mesh.part, opened, {}, mesh.seam_codes[1:]), PRINTER)
 
     assert [result.level for result in results] == [Level.PROBLEM]
 
@@ -211,6 +276,16 @@ def test_build_prints_problems_and_exits_1(repository: Path, add_demo: AddDemo, 
     assert "block" in result.stdout
     assert (repository / "build/demo/block.stl").is_file()
     assert run("check", "demo").exit_code == 1
+
+
+def test_check_prints_information_about_a_sound_part_without_counting_a_warning(add_demo: AddDemo, run: RunWorkshop):
+    add_demo(BLOCK)
+
+    result = run("check", "demo")
+
+    assert result.exit_code == 0
+    assert "part block: information:" in result.stdout
+    assert "0 warnings" in result.stdout
 
 
 def test_parametric_project_uses_its_config(repository: Path, add_demo: AddDemo, run: RunWorkshop):
@@ -272,6 +347,35 @@ def test_check_all_covers_every_example(add_demo: AddDemo, run: RunWorkshop):
     assert "too_wide" in result.stdout
 
 
+def test_check_all_fails_with_the_message_of_an_error_in_one_example(add_demo: AddDemo, run: RunWorkshop):
+    folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
+    (folder / "examples").mkdir()
+    (folder / "examples/fits.toml").write_text("width = 30\n")
+    (folder / "examples/unreadable.toml").write_text('width = "wide"\n')
+
+    result = run("check", "--all")
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "unreadable.toml" in result.stderr
+
+
+def test_check_all_fails_when_the_process_of_an_example_ends_abruptly(add_demo: AddDemo, run: RunWorkshop):
+    exit_when_wide = "    if config.width > 100:\n        os._exit(1)\n    return"
+    folder = add_demo(
+        "import os\n" + SIZED_BLOCK.replace("    return", exit_when_wide), extra_settings='config = "demo:Size"\n'
+    )
+    (folder / "examples").mkdir()
+    (folder / "examples/fits.toml").write_text("width = 30\n")
+    (folder / "examples/crashes.toml").write_text("width = 300\n")
+
+    result = run("check", "--all")
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert result.stderr
+
+
 def test_check_all_leaves_out_a_private_project(add_demo: AddDemo, run: RunWorkshop):
     add_demo(BLOCK.replace("Box(20,", "Box(300,"), private=True)
 
@@ -287,7 +391,9 @@ def test_check_rejects_neither_or_both_of_a_name_and_all_and_checks_nothing(
 ):
     add_demo(BLOCK)
     checked = []
-    monkeypatch.setattr(workshop.build, "project_results", lambda *arguments: checked.append(arguments))
+    monkeypatch.setattr(
+        workshop.build, "project_results", lambda *arguments, **options: checked.append((arguments, options))
+    )
 
     result = run("check", *arguments)
 
@@ -303,7 +409,9 @@ def test_check_all_rejects_a_config_file_and_checks_nothing(
     (folder / "examples").mkdir()
     (folder / "examples/fits.toml").write_text("width = 30\n")
     checked = []
-    monkeypatch.setattr(workshop.build, "project_results", lambda *arguments: checked.append(arguments))
+    monkeypatch.setattr(
+        workshop.build, "project_results", lambda *arguments, **options: checked.append((arguments, options))
+    )
 
     result = run("check", "--all", "--config", str(folder / "examples/fits.toml"))
 

@@ -6,12 +6,13 @@ How messages, docstrings, comments and prose are worded in this repository.
 
 These rules apply to every message that a user sees.
 
-- Follow the form `<kind> <name>: <what is wrong>. <What to change>`.
+- Follow the form `<kind> <name>: <what is wrong>. <What to change>` in every warning, problem and error.
 - Start in lower case.
 - Use no final period.
 - Use two sentences, not a comma splice.
 - List choices as `Xs: a, b`.
-- Say what to change in every message.
+- Say what to change in every warning, problem and error.
+- In a line of information, state a value and its place, or that nothing was found and within which limit. It needs no advice on what to change.
 - Raise `WorkshopError` for an error that a user can fix.
 - Raise `ValueError` in a Pydantic validator.
 - Let no other exception class reach the user.
@@ -40,7 +41,7 @@ def find_repository(start: Path) -> Path:
 
 
 def report(results: "list[CheckResult]") -> None:
-    """Prints warnings and problems, and exits with 1 when there is a problem."""
+    """Prints the results and their totals, and exits with 1 when there is a problem."""
 ```
 
 ## Comments

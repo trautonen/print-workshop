@@ -1,0 +1,47 @@
+# Widened cells on the right and at the back. The frame is 229.5 by 214.5 mm: 4x4 cells, where the right column is
+# 29.5 mm wider and the back row 14.5 mm longer than 50 mm. Check that the widened boxes drop into the widened column,
+# row and corner freely, and that the two equal corner boxes stack.
+[frame]
+area = [230, 215]
+widened = ["right", "back"]
+
+# A normal box, to compare with the widened ones.
+[[box]]
+size = [1, 1, 1]
+
+# For the right column.
+[[box]]
+size = [1, 1, 1]
+widened = "x"
+floor = "flat"
+
+# For the back row.
+[[box]]
+size = [1, 1, 1]
+widened = "y"
+floor = "ribbed"
+
+# Two equal boxes for the back right corner, one on the other.
+[[box]]
+size = [1, 1, 1]
+widened = "both"
+floor = "ribbed"
+wall = 0.8
+
+[[box]]
+size = [1, 1, 1]
+widened = "both"
+floor = "ribbed"
+wall = 0.8
+
+# Half a cell and the leftover space in X.
+[[box]]
+size = [0.5, 1, 1]
+widened = "x"
+
+# Half pitch grooves, so that it can also stand half a cell off along the back row.
+[[box]]
+size = [2, 1, 2]
+widened = "y"
+floor = "ribbed"
+half_pitch_grooves = true
