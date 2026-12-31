@@ -7,6 +7,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    # A new version of the CAD kernel can change the geometry of every part, so both are upgraded by hand.
     "build123d==0.13.0",
     "cadquery-ocp-novtk==8.0.1.1.0",
     "manifold3d>=4.0.0",
@@ -41,6 +42,7 @@ dev = [
     "pre-commit>=4.7.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.8",
 ]
 

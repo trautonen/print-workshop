@@ -1,5 +1,6 @@
 """The commands that build and check projects."""
 
+from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -50,15 +51,17 @@ def check_command(
     check_layer_height(layer_height)
 
     # Imported here because loading the CAD libraries takes seconds.
-    from workshop.build import project_results
+    from workshop.build import results_by_run
 
     repository = find_repository(Path.cwd())
+    runs = select_runs(repository, name, config_file, printer, select_all=check_all)
     results = []
-    for run in select_runs(repository, name, config_file, printer, select_all=check_all):
-        typer.echo(f"Checking {describe_run(run)}")
-        run_results = project_results(repository, run, layer_height)
-        print_results(run_results)
-        results += run_results
+    with closing(results_by_run(repository, runs, layer_height)) as arriving:
+        for run in runs:
+            typer.echo(f"Checking {describe_run(run)}")
+            run_results = next(arriving)
+            print_results(run_results)
+            results += run_results
     report_totals(results)
 
 
