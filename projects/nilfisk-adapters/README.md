@@ -22,22 +22,23 @@ uv run workshop build nilfisk-adapters --config projects/nilfisk-adapters/exampl
 
 Both adapters:
 
+- PETG.
 - 0.4 mm nozzle and 0.16 mm layers.
+- Support in the two clip windows in the wall of the hose socket.
 - 5 walls and 25 % gyroid infill.
 
 Bosch GCM 8 SJL:
 
-- PETG.
 - A higher nozzle temperature helps the layers of the clips bond.
 - Print the adapter as it is exported, with the hose end on the plate and the spigot up.
 - Support inside the hose socket, under the hose stop and under the mouth step.
 - Support outside, between the collar edge and the flat top of each hook.
-- No support in the channels behind the clips or in the gap under the skin of the collar. Automatic support can be placed there, so check the preview in the slicer.
+- No support in the channels behind the clips or in the gap under the skin of the collar.
 
 DeWalt DWE7492:
 
-- An outer brim and no supports.
 - Print the adapter as it is exported, with the tip of the spigot on the plate and the hose socket up.
+- An outer brim.
 
 ## Assembly
 
@@ -53,11 +54,7 @@ The clip pockets of the hose socket, which take the clips of the hose, are on th
 
 Each clip gets thicker from its hook to its root. The corner between the flat top of the hook and the outer face of the clip is rounded.
 
-Each clip moves in a channel. Below the clip, the floor of the channel slopes outwards. Dust in the channel falls out past the chamfer at the tip of the sleeve. A closed wall keeps the slits beside the clip apart from the airway.
-
-Limits:
-
-- Dust leaves a channel only by gravity or moving air.
+Each clip moves in a channel. Below the clip, the floor of the channel slopes outwards. A closed wall keeps the slits beside the clip apart from the airway.
 
 ## DeWalt DWE7492 spigot
 
@@ -65,6 +62,11 @@ The spigot is 39 mm long. It is 59 mm across at its root and tapers to 56 mm. A 
 
 Between the mating face, where the spigot joins the hose socket, and the hose stop, the round throat turns into two flat sides without a ledge.
 
+## Examples
+
+- [examples/bosch_gcm_8_sjl.toml](examples/bosch_gcm_8_sjl.toml): the adapter for the Bosch GCM 8 SJL mitre saw, with a spigot that has two clips.
+- [examples/dewalt_dwe7492.toml](examples/dewalt_dwe7492.toml): the adapter for the DeWalt DWE7492 table saw, with a tapered spigot.
+
 ## Credits
 
-- [Bosch GCM 8 Vacuum Adapter to Nilfilsk Attix](https://www.printables.com/model/215941-bosch-gcm-8-vacuum-adapter-to-nilfilsk-attix) by Sam, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the hose socket and the Bosch spigot redrawn from measurements, with different flat sides of the throat, with a wider mouth, wider clip pockets at the mouth, narrower guide blocks between the clip pockets and the key grooves and key groove floors that slope to meet the wall of the mouth in the hose socket, and with new clips, a sleeve slightly smaller in diameter and the hose socket turned by 90 degrees against the spigot in the Bosch adapter
+- [Bosch GCM 8 Vacuum Adapter to Nilfilsk Attix](https://www.printables.com/model/215941-bosch-gcm-8-vacuum-adapter-to-nilfilsk-attix) by Sam, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the design of the hose socket and the Bosch spigot, redrawn from measurements and changed
