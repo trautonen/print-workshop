@@ -21,7 +21,7 @@ from workshop.project import Run, describe_run
 from workshop.pull_request import ComparedRun
 from workshop.render.base import ComparisonBase, base_checkout, build_base, empty_base_reason
 from workshop.render.comparison import Comparison, Status, compare_scene, markdown_table
-from workshop.render.drawing import CutDrawing, RenderedScene, render_cut, render_scene
+from workshop.render.drawing import CutDrawing, RenderedScene, draw_view_sheet, render_cut, render_scene
 from workshop.render.match import fill_same_space
 from workshop.render.scene import PartPair, load_scenes
 from workshop.render.section import CUT_VIEWS, Contact, Cut, CutPlane, Gap, Window, cut_model, format_number
@@ -146,9 +146,9 @@ def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None
         name: RenderedScene(scene, render_scene(scene, views, scene.bounds)) for name, scene in head_scenes.items()
     }
     images = {
-        f"{name}.{view}.png": content
+        f"{name}.{view}.png": draw_view_sheet(name, view, rendered)
         for name, rendered in rendered_head.items()
-        for view, content in rendered.renders.items()
+        for view in rendered.panels
     }
     comparisons = []
     if base is not None:

@@ -22,16 +22,15 @@ from scipy.spatial import KDTree
 from workshop.brim_ear import cyclic_runs
 from workshop.error import WorkshopError
 from workshop.export import part_shapes
+from workshop.image import style
 from workshop.joint_check import MAX_SHARED_VOLUME
 from workshop.measure.overhang import closest_point_on_edges, outline_polygon_edges, sample_edges
 from workshop.mesh import TOLERANCE, mesh_shape
 from workshop.model import Model
-from workshop.render.drawing import AXES, BACKGROUND_COLOUR, EDGE_COLOUR, IMAGE_SIZE, VIEWS, View
+from workshop.render.drawing import AXES, CUT_IMAGE_SIZE, VIEWS, View
 from workshop.render.match import Body
 from workshop.render.scene import (
     CUT_COLOURS,
-    HARDWARE_COLOUR,
-    INLAY_COLOURS,
     OVERLAP_COLOUR,
     Bounds,
     Scene,
@@ -81,7 +80,7 @@ class CutPlane:
 
 @dataclass(frozen=True)
 class Window:
-    """A rectangle in a cut with the proportions of the image."""
+    """A rectangle in a cut with the proportions of the drawing of a cut."""
 
     centre: tuple[float, float]
     """In the two axes of the drawing."""
@@ -89,7 +88,7 @@ class Window:
 
     @property
     def height(self) -> float:
-        return self.width * IMAGE_SIZE[1] / IMAGE_SIZE[0]
+        return self.width * CUT_IMAGE_SIZE[1] / CUT_IMAGE_SIZE[0]
 
     def bounds(self, plane: CutPlane) -> Bounds:
         """The lowest and highest corner of the window in the plane."""
@@ -215,7 +214,7 @@ def cut_model(model: Model, plane: CutPlane, window: Window | None = None) -> Cu
         if drawn:
             parts[name] = Scene(drawn)
     assembly = [body for scene in parts.values() for body in scene.bodies]
-    assembly += [face_body(body, HARDWARE_COLOUR) for body in hardware_faces if body]
+    assembly += [face_body(body, style.HARDWARE) for body in hardware_faces if body]
 
     gaps, shared = find_gaps({name: faces[name] for name in parts}, shapes, plane, cut_plane)
     return Cut(parts, Scene(assembly), [face_body(shared, OVERLAP_COLOUR)] if shared else [], gaps)
@@ -233,7 +232,7 @@ def part_colours(count: int) -> list[str]:
     candidates = np.array(list(itertools.product(COLOUR_LEVELS, repeat=3)))
     overlap_distances = np.linalg.norm(candidates - ImageColor.getrgb(OVERLAP_COLOUR), axis=1)
     candidates = candidates[overlap_distances > MIN_OVERLAP_COLOUR_DISTANCE]
-    taken = [*colours, *INLAY_COLOURS, HARDWARE_COLOUR, OVERLAP_COLOUR, BACKGROUND_COLOUR, EDGE_COLOUR]
+    taken = [*colours, *style.INLAYS, style.HARDWARE, OVERLAP_COLOUR, style.PAPER, style.INK]
     distances = np.min([np.linalg.norm(candidates - ImageColor.getrgb(colour), axis=1) for colour in taken], axis=0)
     while len(colours) < count:
         chosen = candidates[distances.argmax()]

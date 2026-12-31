@@ -9,22 +9,16 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 import numpy as np
-from numpy.typing import NDArray
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw
 
 from workshop.font import FONT_PATH
-from workshop.render.drawing import (
-    BACKGROUND_COLOUR,
-    IMAGE_SIZE,
-    RenderedScene,
-    decode_png,
-    encode_png,
-    render_scene,
-)
+from workshop.image import style
+from workshop.image.sheet import encode_png, load_font
+from workshop.render.drawing import RenderedScene, render_scene
 from workshop.render.match import ShapePredicate, have_equal_bodies
 from workshop.render.scene import Scene, enclosing_bounds
 
-COMPARISON_SCALE = 0.5  # Of the renders in a comparison image.
+COMPARISON_CELL_WIDTH = 600  # In pixels.
 COMPARISON_FONT_SIZE = 28  # In pixels.
 COMPARISON_VIEW_NAME_WIDTH = 170  # In pixels.
 COMPARISON_HEADER_HEIGHT = 50  # In pixels.
@@ -65,49 +59,53 @@ def compare_scene(
         return Comparison(name, Status.REMOVED, None), None
     file_name = f"{name}.compare.png"
     if base is None:
-        rows = [(view, None, head.renders[view]) for view in views]
+        rows = [(view, None, head.panels[view]) for view in views]
         return Comparison(name, Status.ADDED, file_name), (file_name, draw_comparison_image(rows))
     # Different triangles of the same face change a few pixels, so equal bodies are not left to the renders.
     if have_equal_bodies(base.bodies, head.scene.bodies, cached_fill_same_space):
         return Comparison(name, Status.UNCHANGED, None), None
     # Both sides get the same frame, so that a part that only got shorter shows the change.
     bounds = enclosing_bounds([base.bounds, head.scene.bounds])
-    base_renders = render_scene(base, views, bounds)
+    base_panels = render_scene(base, views, bounds)
     is_framed = np.array_equal(bounds, head.scene.bounds)
-    framed_head = head.renders if is_framed else render_scene(head.scene, views, bounds)
-    if all(base_renders[view] == framed_head[view] for view in views):
+    framed_head = head.panels if is_framed else render_scene(head.scene, views, bounds)
+    if all(base_panels[view] == framed_head[view] for view in views):
         return Comparison(name, Status.UNCHANGED, None), None
-    rows = [(view, base_renders[view], framed_head[view]) for view in views]
+    rows = [(view, base_panels[view], framed_head[view]) for view in views]
     return Comparison(name, Status.CHANGED, file_name), (file_name, draw_comparison_image(rows))
 
 
-def draw_comparison_image(rows: Sequence[tuple[str, bytes | None, bytes]]) -> bytes:
-    """The comparison image as a PNG file, with one row per view: the base, the head, and the changed pixels."""
-    cell_width = round(IMAGE_SIZE[0] * COMPARISON_SCALE)
-    cell_height = round(IMAGE_SIZE[1] * COMPARISON_SCALE)
-    width = COMPARISON_VIEW_NAME_WIDTH + len(COMPARISON_COLUMNS) * cell_width
-    comparison_image = Image.new("RGB", (width, COMPARISON_HEADER_HEIGHT + len(rows) * cell_height), BACKGROUND_COLOUR)
+def draw_comparison_image(rows: Sequence[tuple[str, Image.Image | None, Image.Image]]) -> bytes:
+    """The comparison image as a PNG file, with one row per view: the base, the head, and the changed pixels.
+
+    Without a base panel, the base of the row is blank.
+    """
+    cell_heights = [round(head.height * COMPARISON_CELL_WIDTH / head.width) for _, _, head in rows]
+    width = COMPARISON_VIEW_NAME_WIDTH + len(COMPARISON_COLUMNS) * COMPARISON_CELL_WIDTH
+    comparison_image = Image.new("RGB", (width, COMPARISON_HEADER_HEIGHT + sum(cell_heights)), style.PAPER)
     draw = ImageDraw.Draw(comparison_image)
-    font = ImageFont.truetype(str(FONT_PATH), COMPARISON_FONT_SIZE)
+    font = load_font(FONT_PATH, COMPARISON_FONT_SIZE)
     for column, title in enumerate(COMPARISON_COLUMNS):
-        draw.text((COMPARISON_VIEW_NAME_WIDTH + column * cell_width + 10, 8), title, fill="black", font=font)
-    for row, (view, base_content, head_content) in enumerate(rows):
-        head_pixels = decode_png(head_content)
-        base_pixels = np.full_like(head_pixels, 255) if base_content is None else decode_png(base_content)
-        top = COMPARISON_HEADER_HEIGHT + row * cell_height
-        draw.text((10, top + 8), view, fill="black", font=font)
-        for column, pixels in enumerate((base_pixels, head_pixels, changed_pixels(base_pixels, head_pixels))):
-            cell = Image.fromarray(pixels).resize((cell_width, cell_height), Image.Resampling.LANCZOS)
-            comparison_image.paste(cell, (COMPARISON_VIEW_NAME_WIDTH + column * cell_width, top))
-    return encode_png(np.asarray(comparison_image, dtype=np.uint8))
+        draw.text((COMPARISON_VIEW_NAME_WIDTH + column * COMPARISON_CELL_WIDTH + 10, 8), title, fill="black", font=font)
+    row_top_y = COMPARISON_HEADER_HEIGHT
+    for (view, base, head), cell_height in zip(rows, cell_heights, strict=True):
+        base_panel = base or Image.new("RGB", head.size, style.PAPER)
+        draw.text((10, row_top_y + 8), view, fill="black", font=font)
+        for column, panel in enumerate((base_panel, head, changed_pixels(base_panel, head))):
+            cell = panel.resize((COMPARISON_CELL_WIDTH, cell_height), Image.Resampling.LANCZOS)
+            comparison_image.paste(cell, (COMPARISON_VIEW_NAME_WIDTH + column * COMPARISON_CELL_WIDTH, row_top_y))
+        row_top_y += cell_height
+    return encode_png(comparison_image)
 
 
-def changed_pixels(base: NDArray[np.uint8], head: NDArray[np.uint8]) -> NDArray[np.uint8]:
-    """The head faded towards white, with the pixels that differ from the base in magenta."""
-    changed = (np.abs(base.astype(int) - head.astype(int)) > COMPARISON_THRESHOLD).any(axis=2)
-    faded = (255 - (255 - head.astype(float)) * COMPARISON_FADE).astype(np.uint8)
+def changed_pixels(base: Image.Image, head: Image.Image) -> Image.Image:
+    """The head faded towards the paper colour, with the pixels that differ from the base in magenta."""
+    head_pixels = np.asarray(head, dtype=np.uint8)
+    changed = (np.abs(np.asarray(base, dtype=int) - head_pixels.astype(int)) > COMPARISON_THRESHOLD).any(axis=2)
+    paper = np.array(ImageColor.getrgb(style.PAPER), dtype=float)
+    faded = (paper + (head_pixels - paper) * COMPARISON_FADE).astype(np.uint8)
     faded[changed] = COMPARISON_MARK_COLOUR
-    return faded
+    return Image.fromarray(faded)
 
 
 def markdown_table(comparisons: Sequence[Comparison], views: Sequence[str]) -> str:
