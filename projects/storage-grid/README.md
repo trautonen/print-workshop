@@ -38,41 +38,16 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 
 ## Print settings
 
+- PLA or PETG. Boxes and frames of the two work together.
 - 0.4 mm nozzle and 0.2 mm layers, with adaptive layer height off.
-- The parts print as they stand, without supports.
-- The `.3mf` file of every box sets the wall generator to "Arachne". Frames do not have this setting and print with the walls of the process preset. The stock setting "Classic" fills the middle of 1.2 mm walls with separate pieces: a long strip along each side and a piece of about 2 mm in each corner. On boxes with 0.8 mm and with 1.2 mm walls, it splits the top layer of the rim at the corners. Below that layer, it prints 0.8 mm walls as whole loops. "Arachne" prints the walls above the bevel as whole loops, two in a 0.8 mm wall and three in a 1.2 mm wall, with fewer where the rim narrows.
-- A 4x4 frame with `grid` is 200 mm wide. The largest frame with `grid` that the X2D prints in one piece is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
-- A frame with `area` in one piece can be up to 256 mm wide and long on the X2D. It fits only its Direct Drive nozzle when both its width and its length are above 235.5 mm. When at least one of them is 235.5 mm or less, the frame also fits the Bowden nozzle, if needed turned by 90 degrees on the plate.
-- A larger frame is split along the cell lines, through the middle of a ridge, into the fewest pieces that fit the nozzle with the largest reach, which is Direct Drive on the X2D. The pieces are exported as `frame_1`, `frame_2` and so on, numbered from left to right and then from front to back. A frame in one piece is exported as `frame`.
-
-Brim ears hold the corners of a part on the plate. They are only in the `.3mf` file, so open that file in Bambu Studio as a project. A smaller gap makes an ear hold better and makes it harder to remove. Each piece of a split frame gets its own ears.
-
-The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs about 261 mm with the default rounded corners and about 262 mm with square corners. Both are more than the 256 mm of the X2D. Set `max_piece_cells` to split the frame and make room.
-
-The seams of every box are always painted, and no config key turns them off or moves them by itself. Their places follow from the feet and the floor of the box, as the list below describes. The paint is only in the `.3mf` file, so open that file in Bambu Studio as a project and keep "Seam position" at "Aligned", its default. Left and right are as seen from the front, and a half pitch foot counts as a foot.
-
-- The seam of the outside wall runs up the back left corner of the box and continues down the corner of the back left foot.
-- Every other foot has its seam on its own back left corner, so no two seams face each other across a groove.
-- The seam of the inside wall runs up the front right corner of the cavity and continues down the bevel. In a ribbed box, it also continues down the front right corner of the hollow under it.
-- In a ribbed box, every other hollow has its seam on its own front right corner. That seam ends just below the rib tops.
-- The inside seams are always at the corner diagonally opposite the outside ones.
-- Each seam is painted along the middle of its rounded corner. In the sliced file, it can be off that middle by up to about 0.37 mm on the outside wall and the feet, and 0.29 mm on the inside wall. In the hollows of a ribbed box, it can be off by up to about 0.44 mm with the curved bevel and 0.20 mm with the straight one.
-- On the top layer of a wall or a hollow, a seam can also move to another corner. With "Arachne", the slices show this only on the outside wall of a box of 6 units and in one hollow of a widened ribbed box with 0.8 mm walls and the curved bevel. With "Classic", the top layer of the rim has seam starts at several corners.
-
-The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file, so open that file in Bambu Studio as a project. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves. The height of the flat roof of each groove is made for 0.2 mm layers.
-
-**Warning:** When you add a file to a project that is already open, Bambu Studio drops the wall generator, the bridge direction and the brim settings, and keeps the painted seams. Opening several files at once does the same to all but the first. To set them by hand, select the object, switch the "Process" panel from "Global" to "Objects" and turn on the advanced options. Then set these:
-
-- In the "Quality" tab, "Wall generator" to "Arachne", for every box.
-- In the "Strength" tab, "Bridge direction" to 45, for boxes with more than one foot.
-- In the "Others" tab, "Brim type" to "Painted", for boxes and frames with brim ears. If the config has a `brim_ear_gap`, also set "Brim-object gap" to it.
-
-Before printing a box, open its `.3mf` file on its own in Bambu Studio as a project, then slice it and check these in the preview:
-
-- The 0.4 mm wide rim on the top layer has no gaps.
-- The chamfers at the rim and round the foot step evenly from layer to layer.
-- The lines over each groove run diagonally and end on the feet, except at each groove end. There, 1 to 3 lines hold only to the wall, with up to 2 shorter ones beside them.
-- The walls of 0.8 or 1.2 mm have no gaps, and their corners have no separate short pieces.
+- The parts print as they stand.
+- No supports.
+- Brim ears only where the config sets them, see [Brim ears](#brim-ears).
+- The `.3mf` file sets the [wall generator](#wall-generator) to "Arachne" on every box.
+- The `.3mf` file holds [painted seams](#seams) on every box.
+- The `.3mf` file sets the [bridge direction](#bridge-lines) to 45 on boxes with more than one foot.
+- The `.3mf` file holds painted [brim ears](#brim-ears) on the boxes and frames whose config sets them.
+- Open each `.3mf` file on its own in Bambu Studio as a project, see [Object settings](#object-settings).
 
 ## Assembly
 
@@ -126,24 +101,7 @@ When a small box under a corner of a 2x3 box shifts towards the middle of the la
 
 A widened box rests as usual on a box widened in the same way. For a normal 1x1 box on a widened 1x1 box, compare the leftover space that the lower box covers in X and in Y, where a direction that is not widened counts as 0. The normal box sits lower than usual by about half of the smaller value, so it keeps the usual height on a box widened in one direction. When the two values differ, the normal box can slide in the direction of the larger one, by about half of the difference to either side. When the smaller value is above about 2.4 mm with 1.2 mm walls on the lower box, or about 1.6 mm with 0.8 mm walls, the normal box drops in and does not stay seated.
 
-## Examples
-
-[examples/first_test.toml](examples/first_test.toml) shows the floor designs, bevels and wall thicknesses. It has a 4x4 frame and these boxes:
-
-- 1x1 boxes of 1 unit in all four combinations of floor and wall. The ribbed box with 0.8 mm walls has the curved bevel.
-- A 1x1 box of 2 units with 1.2 mm walls and half pitch grooves, and a 1x1 box of 3 units with 1.2 mm walls.
-- 2x3 boxes of 1 unit: flat 1.2, ribbed 1.2 and ribbed 0.8.
-- A 0.5x1 box of 1 unit.
-
-[examples/full_set.toml](examples/full_set.toml) has a 4x4 frame, 1x1 boxes of 1, 2, 3 and 4 units, and boxes of other sizes: 0.5x1, 1.5x1, 2x1 and 3x2. Its 1x1 boxes make the stacks listed in [Stacking](#stacking).
-
-[examples/widened_cells.toml](examples/widened_cells.toml) shows the widened cells on a frame that fills an area of 230 by 215 mm: 4x4 cells, where the right column is 29.5 mm wider and the back row 14.5 mm longer than 50 mm. It has a normal 1x1 box for comparison, 1x1 boxes for the right column and the back row, and two equal 1x1 boxes that stack in the back right corner. A 0.5x1 box widened in x can shift by 25 mm in X in the right column, and a 2x1 box of 2 units widened in y with half pitch grooves can also stand half a cell off along the back row.
-
-[examples/joint_test.toml](examples/joint_test.toml) makes two frame pieces of one cell with one joint. It shows the guidance pins.
-
-[examples/groove_test.toml](examples/groove_test.toml) has a 2x2 frame and two 1x1 boxes of 1 unit with half pitch grooves, one ribbed with 0.8 mm walls and one flat with 1.2 mm walls. Each box shows a crossing of grooves, groove ends and outer corners.
-
-[examples/brim_ears.toml](examples/brim_ears.toml) shows brim ears on a 2x2 frame, a ribbed 2x2 box and a 1x1 box, all with 12 mm ears and a gap of 0.05 mm, next to a 1x1 box without ears for comparison.
+## Box volumes and inner heights
 
 The exported meshes of the 2x3 boxes of 1 unit, each with the default bevel of its floor, have these volumes:
 
@@ -161,6 +119,55 @@ The inner height of a box of 1 unit, measured to the level part of its floor, de
 |---|---|---|
 | Flat | 18.6 mm | 16.2 mm |
 | Ribbed, between the ribs | 21.2 mm | 18.8 mm |
+
+## Wall generator
+
+The `.3mf` file of every box sets the wall generator to "Arachne". Frames do not have this setting and print with the walls of the process preset. The stock setting "Classic" fills the middle of 1.2 mm walls with separate pieces: a long strip along each side and a piece of about 2 mm in each corner. On boxes with 0.8 mm and with 1.2 mm walls, it splits the top layer of the rim at the corners. Below that layer, it prints 0.8 mm walls as whole loops. "Arachne" prints the walls above the bevel as whole loops, two in a 0.8 mm wall and three in a 1.2 mm wall, with fewer where the rim narrows.
+
+## Frame size and splitting
+
+- A 4x4 frame with `grid` is 200 mm wide. The largest frame with `grid` that the X2D prints in one piece is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
+- A frame with `area` in one piece can be up to 256 mm wide and long on the X2D. It fits only its Direct Drive nozzle when both its width and its length are above 235.5 mm. When at least one of them is 235.5 mm or less, the frame also fits the Bowden nozzle, if needed turned by 90 degrees on the plate.
+- A larger frame is split along the cell lines, through the middle of a ridge, into the fewest pieces that fit the nozzle with the largest reach, which is Direct Drive on the X2D. The pieces are exported as `frame_1`, `frame_2` and so on, numbered from left to right and then from front to back. A frame in one piece is exported as `frame`.
+
+## Brim ears
+
+Brim ears hold the corners of a part on the plate. They are only in the `.3mf` file. A smaller gap makes an ear hold better and makes it harder to remove. Each piece of a split frame gets its own ears.
+
+The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs about 261 mm with the default rounded corners and about 262 mm with square corners. Both are more than the 256 mm of the X2D. Set `max_piece_cells` to split the frame and make room.
+
+## Seams
+
+The seams of every box are always painted, and no config key turns them off or moves them by itself. Their places follow from the feet and the floor of the box, as the list below describes. The paint is only in the `.3mf` file. Keep "Seam position" at "Aligned", its default. Left and right are as seen from the front, and a half pitch foot counts as a foot.
+
+- The seam of the outside wall runs up the back left corner of the box and continues down the corner of the back left foot.
+- Every other foot has its seam on its own back left corner, so no two seams face each other across a groove.
+- The seam of the inside wall runs up the front right corner of the cavity and continues down the bevel. In a ribbed box, it also continues down the front right corner of the hollow under it.
+- In a ribbed box, every other hollow has its seam on its own front right corner. That seam ends just below the rib tops.
+- The inside seams are always at the corner diagonally opposite the outside ones.
+- Each seam is painted along the middle of its rounded corner. In the sliced file, it can be off that middle by up to about 0.37 mm on the outside wall and the feet, and 0.29 mm on the inside wall. In the hollows of a ribbed box, it can be off by up to about 0.44 mm with the curved bevel and 0.20 mm with the straight one.
+- On the top layer of a wall or a hollow, a seam can also move to another corner. With "Arachne", the slices show this only on the outside wall of a box of 6 units and in one hollow of a widened ribbed box with 0.8 mm walls and the curved bevel. With "Classic", the top layer of the rim has seam starts at several corners.
+
+## Bridge lines
+
+The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves. The height of the flat roof of each groove is made for 0.2 mm layers.
+
+## Object settings
+
+**Warning:** When you add a file to a project that is already open, Bambu Studio drops the wall generator, the bridge direction and the brim settings, and keeps the painted seams. Opening several files at once does the same to all but the first. To set them by hand, select the object, switch the "Process" panel from "Global" to "Objects" and turn on the advanced options. Then set these:
+
+- In the "Quality" tab, "Wall generator" to "Arachne", for every box.
+- In the "Strength" tab, "Bridge direction" to 45, for boxes with more than one foot.
+- In the "Others" tab, "Brim type" to "Painted", for boxes and frames with brim ears. If the config has a `brim_ear_gap`, also set "Brim-object gap" to it.
+
+## Examples
+
+- [examples/first_test.toml](examples/first_test.toml): a 4x4 frame with 1x1, 2x3 and 0.5x1 boxes in both floor designs, both bevels and both wall thicknesses.
+- [examples/full_set.toml](examples/full_set.toml): a 4x4 frame, 1x1 boxes of 1 to 4 units that make the stacks in [Stacking](#stacking), and boxes of 0.5x1, 1.5x1, 2x1 and 3x2.
+- [examples/widened_cells.toml](examples/widened_cells.toml): a 4x4 frame of 229.5 by 214.5 mm, with a right column 29.5 mm wider and a back row 14.5 mm longer than 50 mm, and boxes for these widened cells.
+- [examples/joint_test.toml](examples/joint_test.toml): two frame pieces of one cell with one joint and its guidance pins.
+- [examples/groove_test.toml](examples/groove_test.toml): a 2x2 frame and two 1x1 boxes with half pitch grooves, one ribbed with 0.8 mm walls and one flat with 1.2 mm walls, each with a crossing of grooves, groove ends and outer corners.
+- [examples/brim_ears.toml](examples/brim_ears.toml): 12 mm brim ears with a gap of 0.05 mm on a 2x2 frame, a ribbed 2x2 box and a 1x1 box, and a 1x1 box without ears.
 
 ## Credits
 
