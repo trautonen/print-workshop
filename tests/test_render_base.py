@@ -37,7 +37,6 @@ def test_a_comparison_with_a_ref_that_does_not_exist_fails_and_writes_nothing(
 
 
 def test_a_project_that_the_base_does_not_have_is_reported_as_added(
-    repository: Path,
     add_demo: AddDemo,
     tmp_path_factory: pytest.TempPathFactory,
     monkeypatch: pytest.MonkeyPatch,
@@ -51,7 +50,5 @@ def test_a_project_that_the_base_does_not_have_is_reported_as_added(
 
     assert result.exit_code == 0, result.output
     assert table_statuses(result.stdout) == dict.fromkeys(["block", "assembly"], comparison_module.Status.ADDED)
-    renders = {file.name for file in (repository / "build/demo/renders").iterdir()}
-    assert {"block.compare.png", "assembly.compare.png"} <= renders
     [notice] = notices(result.stderr)
     assert "projects/demo" in notice

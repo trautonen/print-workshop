@@ -1,7 +1,7 @@
 """The fonts, all Roboto version 2.138 under the Apache License 2.0.
 
-Roboto Condensed Bold is the font for text on parts, and it also draws the text of cut drawings, comparison images and
-images of sliced layers. Roboto Regular and Medium draw the title, the note and the scale bar of the renders of views.
+Roboto Condensed Bold is the font for text on parts, and it also draws the text of cut drawings and images of sliced
+layers. Roboto Regular and Medium draw the text of the renders of views and of comparison images.
 Letters in version 3 have outlines that cross themselves, which build123d cannot turn into solids.
 """
 

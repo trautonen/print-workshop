@@ -30,7 +30,10 @@ class ComparedRun:
     table: str | None
     """The table of the comparisons that are not unchanged, or None when every comparison is unchanged."""
     images: Mapping[str, Path]
-    """The comparison images by part, as paths relative to the repository."""
+    """The comparison images by part or the assembly, as paths relative to the repository."""
+    added_images: Mapping[str, Sequence[Path]]
+    """The renders of views of each part or the assembly that is added, in the order of `views`, as paths relative to
+    the repository."""
     unchanged_count: int
     """The number of unchanged comparisons, which the table leaves out."""
     views: Sequence[str]
@@ -52,14 +55,27 @@ def find_pull_request_number(repository: Path, number: int | None) -> int:
 
 
 def write_renders_section(repository: Path, number: int, runs: Sequence[ComparedRun]) -> None:
-    """Replaces the Renders section of the pull request and attaches the images of the runs."""
-    images = [image for run in runs for image in run.images.values()]
-    if len(images) > MAX_ATTACHMENTS:
+    """Replaces the Renders section of the pull request and attaches the images that the section shows.
+
+    A part or the assembly that is added shows as many of its views as the limit on attachments allows, from the
+    first one.
+    """
+    comparison_images = [image for run in runs for image in run.images.values()]
+    added_part_images = [part_images for run in runs for part_images in run.added_images.values()]
+    # The fewest images that show every difference are the comparison image of each changed part or assembly and one
+    # view of each added one.
+    fewest_count = len(comparison_images) + len(added_part_images)
+    if fewest_count > MAX_ATTACHMENTS:
         raise WorkshopError(
-            f"pull request {number}: the comparison has {len(images)} images, and gh attaches at most "
-            f"{MAX_ATTACHMENTS}. Render one named project instead of --all, with one config file if it is parametric"
+            f"pull request {number}: showing every difference takes at least {fewest_count} images, with one view of "
+            f"each added part or assembly, and gh attaches at most {MAX_ATTACHMENTS}. "
+            "Render one named project instead of --all, with one config file if it is parametric"
         )
-    body = replace_renders_section(view_pull_request(repository, number).body, renders_section(runs))
+    added_view_count = (MAX_ATTACHMENTS - len(comparison_images)) // max(len(added_part_images), 1)
+    shown_added_images = [image for part_images in added_part_images for image in part_images[:added_view_count]]
+    images = [*comparison_images, *shown_added_images]
+    section = renders_section(runs, added_view_count)
+    body = replace_renders_section(view_pull_request(repository, number).body, section)
     attachments = [argument for image in images for argument in ("--attach", image.as_posix())]
     run_gh(
         repository,
@@ -74,8 +90,11 @@ def write_renders_section(repository: Path, number: int, runs: Sequence[Compared
     )
 
 
-def renders_section(runs: Sequence[ComparedRun]) -> str:
-    """The Markdown of the section. gh replaces the path in each image reference with the address of the upload."""
+def renders_section(runs: Sequence[ComparedRun], added_view_count: int) -> str:
+    """The Markdown of the section. gh replaces the path in each image reference with the address of the upload.
+
+    A part or the assembly that is added shows its first `added_view_count` views.
+    """
     paragraphs = [f"## {SECTION_TITLE}"]
     for run in runs:
         if run.heading is not None:
@@ -84,9 +103,30 @@ def renders_section(runs: Sequence[ComparedRun]) -> str:
             paragraphs.append(run.table)
         if run.unchanged_count:
             paragraphs.append(f"Unchanged in {', '.join(run.views)}: {run.unchanged_count}")
-        # A Markdown path cannot hold spaces or unbalanced parentheses, which the name of a config file can have.
-        paragraphs += [f"![compare {part}]({quote(image.as_posix())})" for part, image in run.images.items()]
+        paragraphs += [markdown_image(f"compare {part}", image) for part, image in run.images.items()]
+        if run.added_images:
+            paragraphs.append(added_parts_table(run, added_view_count))
     return "\n\n".join(paragraphs)
+
+
+def added_parts_table(run: ComparedRun, view_count: int) -> str:
+    """The Markdown table of the views of what is added.
+
+    It has one row for a part or the assembly and one column for each of the first `view_count` views.
+    """
+    views = run.views[:view_count]
+    lines = [f"| Part | {' | '.join(views)} |", f"| --- |{' --- |' * len(views)}"]
+    for part, images in run.added_images.items():
+        shown = zip(views, images[:view_count], strict=True)
+        cells = [markdown_image(f"{part} {view}", image) for view, image in shown]
+        lines.append(f"| {part} | {' | '.join(cells)} |")
+    return "\n".join(lines)
+
+
+def markdown_image(alt_text: str, image: Path) -> str:
+    """The Markdown that shows the image at this path."""
+    # A Markdown path cannot hold spaces or unbalanced parentheses, which the name of a config file can have.
+    return f"![{alt_text}]({quote(image.as_posix())})"
 
 
 def replace_renders_section(body: str, section: str) -> str:

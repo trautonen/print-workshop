@@ -1,3 +1,4 @@
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -7,7 +8,7 @@ import pytest
 from conftest import AddDemo, FakeGh, RunWorkshop, install_stand_ins
 
 from workshop.project import Run
-from workshop.pull_request import replace_renders_section
+from workshop.pull_request import MAX_ATTACHMENTS, ComparedRun, replace_renders_section, write_renders_section
 
 SECTION = "## Renders\n\nThe new table"
 
@@ -177,3 +178,26 @@ def test_a_pull_request_that_is_not_open_is_refused_before_rendering_and_stays_a
     assert "pull request 15" in result.output
     assert rendered_projects == []
     assert gh.body == "Text"
+
+
+def test_more_added_parts_than_all_views_fit_each_keep_an_image_within_the_attachment_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    views = ["iso", "iso_under", "front", "top"]
+    parts = [f"part_{number}" for number in range(MAX_ATTACHMENTS // len(views) + 1)]
+    added = ComparedRun(
+        heading=None,
+        table=None,
+        images={},
+        added_images={part: [Path(f"build/{part}.{view}.png") for view in views] for part in parts},
+        unchanged_count=0,
+        views=views,
+    )
+    gh = FakeGh()
+    install_stand_ins(monkeypatch, gh=gh)
+
+    write_renders_section(tmp_path, 14, [added])
+
+    assert len(gh.attached) <= MAX_ATTACHMENTS
+    assert all(any(path.startswith(f"build/{part}.") for path in gh.attached) for part in parts)
+    assert sorted(re.findall(r"\]\(([^)]*)\)", gh.body)) == sorted(gh.attached)
