@@ -116,7 +116,7 @@ def test_an_inlay_moves_with_its_part():
 
 
 def test_a_part_and_its_inlay_are_one_object_with_two_named_bodies(tmp_path: Path):
-    part = Part("block", Box(20, 10, 5), body_name="box (PLA)", inlays={"text (PLA)": Pos(0, 0, 3) * Box(4, 4, 1)})
+    part = Part("block", Box(20, 10, 5), body_name="box", inlays={"text": Pos(0, 0, 3) * Box(4, 4, 1)})
 
     write_part(mesh_part(part), tmp_path)
 
@@ -125,7 +125,7 @@ def test_a_part_and_its_inlay_are_one_object_with_two_named_bodies(tmp_path: Pat
     with zipfile.ZipFile(tmp_path / "block.3mf") as archive:
         settings = ElementTree.fromstring(archive.read("Metadata/model_settings.config"))
     names = [name.get("value") for name in settings.findall("object/part/metadata[@key='name']")]
-    assert names == ["box (PLA)", "text (PLA)"]
+    assert names == ["box", "text"]
 
 
 def test_bodies_made_from_one_shape_object_keep_their_own_names_in_the_assembly(tmp_path: Path):

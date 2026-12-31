@@ -2,15 +2,9 @@
 
 import math
 
-from workshop.filament import Filament
-
 type Profile = list[tuple[float, float]]  # Each point is (z, inset from the outer face), from the bottom up.
 
 CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
-
-# Percent that a part shrinks in X and Y more than PLA, which the clearances are set for.
-# PETG: 0.8 is a published starting value, to be replaced by a measured print.
-EXTRA_SHRINKAGE_PERCENT = {Filament.PLA: 0.0, Filament.PETG: 0.8}
 
 # Gridfinity standard, from Gridfinity Rebuilt src/core/standard.scad.
 CELL_SIZE = 42.0

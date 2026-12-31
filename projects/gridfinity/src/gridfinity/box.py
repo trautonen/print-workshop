@@ -81,7 +81,7 @@ def check_shelf(shape: BoxShape) -> None:
         raise WorkshopError(
             f"box {shape.number}: no label shelf with printable text fits {shape.height_units} height units. "
             f"Use at least {shape.height_units_for_shelf(MIN_SHELF_DEPTH_FOR_TEXT)} height units, "
-            "or remove all of label, label_shelf, label_style, label_filament, shelf_depth and text_height "
+            "or remove all of label, label_shelf, label_style, shelf_depth and text_height "
             "that the box sets"
         )
     # Down, so that a message names a depth that the height accepts.

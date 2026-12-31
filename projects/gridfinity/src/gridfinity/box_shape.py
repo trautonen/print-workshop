@@ -8,7 +8,6 @@ import math
 from dataclasses import dataclass
 from typing import Self
 
-from workshop.filament import Filament
 from workshop.model import BrimEars
 
 from .cell import Baseplate, Cell, Grid
@@ -54,14 +53,11 @@ class BoxShape:
     label: str | None
     label_style: LabelStyle
     text_height: float
-    filament: Filament
-    label_filament: Filament
     brim_ears: BrimEars | None
 
     @classmethod
-    def from_config(cls, number: int, config: BoxConfig, baseplate: Baseplate, default_filament: Filament) -> Self:
+    def from_config(cls, number: int, config: BoxConfig, baseplate: Baseplate) -> Self:
         columns, rows, height_units = config.size
-        filament = config.filament or default_filament
         return cls(
             number=number,
             name=config.name or f"box {number}",
@@ -74,8 +70,6 @@ class BoxShape:
             label=config.label,
             label_style=config.label_style,
             text_height=config.text_height,
-            filament=filament,
-            label_filament=config.label_filament or filament,
             brim_ears=config.brim_ears,
         )
 
