@@ -122,40 +122,28 @@ Examples of empty boxes that do not stay seated, as measured on the meshes:
 
 A 2x1 box in the middle row of a 2x3 box, with rims under two opposite sides only, or at its end, with rims under three sides, stays level but can slide.
 
-When a small box under a corner of a 2x3 box shifts towards the middle of the large box by more than about 0.1 mm, it can lift the large box by one 0.2 mm layer, and by more when it shifts further. This is the worst case for rigid boxes that do not move. No print has confirmed how this case behaves.
+When a small box under a corner of a 2x3 box shifts towards the middle of the large box by more than about 0.1 mm, it can lift the large box by one 0.2 mm layer, and by more when it shifts further. This is the worst case for rigid boxes that do not move.
 
 A widened box rests as usual on a box widened in the same way. For a normal 1x1 box on a widened 1x1 box, compare the leftover space that the lower box covers in X and in Y, where a direction that is not widened counts as 0. The normal box sits lower than usual by about half of the smaller value, so it keeps the usual height on a box widened in one direction. When the two values differ, the normal box can slide in the direction of the larger one, by about half of the difference to either side. When the smaller value is above about 2.4 mm with 1.2 mm walls on the lower box, or about 1.6 mm with 0.8 mm walls, the normal box drops in and does not stay seated.
 
 ## Examples
 
-[examples/first_test.toml](examples/first_test.toml) is a small first print. It has a 4x4 frame and these boxes:
+[examples/first_test.toml](examples/first_test.toml) shows the floor designs, bevels and wall thicknesses. It has a 4x4 frame and these boxes:
 
 - 1x1 boxes of 1 unit in all four combinations of floor and wall. The ribbed box with 0.8 mm walls has the curved bevel.
 - A 1x1 box of 2 units with 1.2 mm walls and half pitch grooves, and a 1x1 box of 3 units with 1.2 mm walls.
 - 2x3 boxes of 1 unit: flat 1.2, ribbed 1.2 and ribbed 0.8.
 - A 0.5x1 box of 1 unit.
 
-Check that the boxes drop into the frame freely, stand flat and keep their corners down. Compare the floor designs, the two bevels of the ribbed floor and the wall thicknesses. Stack 1+1 units against the 2 unit box, and 1+2 against the 3 unit box. Check that each upper box rests on the rim without rocking and that the stacks end at the same height.
+[examples/full_set.toml](examples/full_set.toml) has a 4x4 frame, 1x1 boxes of 1, 2, 3 and 4 units, and boxes of other sizes: 0.5x1, 1.5x1, 2x1 and 3x2. Its 1x1 boxes make the stacks listed in [Stacking](#stacking).
 
-Also stand a 2x3 box on small boxes in the frame, for example on four 1x1 boxes of 1 unit under its corners. See whether the 2x3 boxes need more clearance in the frame. If they do, make the ridge of the frame narrower and keep the foot of the box, because the straight sides of the outer edge of a box also set its height in a stack.
+[examples/widened_cells.toml](examples/widened_cells.toml) shows the widened cells on a frame that fills an area of 230 by 215 mm: 4x4 cells, where the right column is 29.5 mm wider and the back row 14.5 mm longer than 50 mm. It has a normal 1x1 box for comparison, 1x1 boxes for the right column and the back row, and two equal 1x1 boxes that stack in the back right corner. A 0.5x1 box widened in x can shift by 25 mm in X in the right column, and a 2x1 box of 2 units widened in y with half pitch grooves can also stand half a cell off along the back row.
 
-[examples/full_set.toml](examples/full_set.toml) is a fuller set to try the stack. It has a 4x4 frame, 1x1 boxes of 1, 2, 3 and 4 units, and boxes of other sizes: 0.5x1, 1.5x1, 2x1 and 3x2. Compare the heights of the stacks listed in [Stacking](#stacking).
+[examples/joint_test.toml](examples/joint_test.toml) makes two frame pieces of one cell with one joint. It shows the guidance pins.
 
-[examples/widened_cells.toml](examples/widened_cells.toml) tries the widened cells. Its frame fills an area of 230 by 215 mm: 4x4 cells, where the right column is 29.5 mm wider and the back row 14.5 mm longer than 50 mm. It has a normal 1x1 box for comparison, a 1x1 box for the right column, a 1x1 box for the back row, and two equal 1x1 boxes for the back right corner that stack. It also has a 0.5x1 box widened in x, which combines half a cell with the leftover space and can shift by 25 mm in X in the right column. Its last box is a 2x1 box of 2 units widened in y with half pitch grooves, which can also stand half a cell off along the back row. Check that the widened boxes drop into their places freely and that the two corner boxes stack.
+[examples/groove_test.toml](examples/groove_test.toml) has a 2x2 frame and two 1x1 boxes of 1 unit with half pitch grooves, one ribbed with 0.8 mm walls and one flat with 1.2 mm walls. Each box shows a crossing of grooves, groove ends and outer corners.
 
-[examples/joint_test.toml](examples/joint_test.toml) is a test print for the guidance pins. Print it before a large frame. It makes two frame pieces of one cell with one joint. Check that the pins go into the slots by hand, that the joint faces close, that both pieces lie flat and that there is room for glue.
-
-[examples/groove_test.toml](examples/groove_test.toml) is a small and quick test print for the grooves and the fit. Print it before a larger set. It has a 2x2 frame and two 1x1 boxes of 1 unit with half pitch grooves, so each box has four feet with one crossing of grooves, groove ends and outer corners. One box is ribbed with 0.8 mm walls, and the other is flat with 1.2 mm walls. Before printing, open each `.3mf` file on its own in Bambu Studio as a project. Adding a file to an open project, or opening several at once, loses the wall generator and the bridge direction, see the warning in [Print settings](#print-settings). Keep 0.2 mm layers, because the height of the groove roofs is made for them.
-
-On the printed boxes, check these places:
-
-- The middle of the four feet, where the longest bridge lines are, 2.8 mm long.
-- The 2 lines at each groove end that hold only to the wall, with up to 2 shorter ones beside them at some ends.
-- The lower edge of the walls across the groove ends, which must be level.
-
-Then check that each box drops freely into a cell of the frame, and also over the crossing of the frame, half a cell off in both directions. Check that it stands flat and that the two boxes stack in both orders without rocking.
-
-[examples/brim_ears.toml](examples/brim_ears.toml) is a test print for brim ears. It has a 2x2 frame, a ribbed 2x2 box and a 1x1 box, all with 12 mm ears and a gap of 0.05 mm, and a 1x1 box without ears to compare. Before printing, open each `.3mf` file on its own in Bambu Studio as a project, and then check that an ear sits at each of the four corners of the frame and of each box with ears. After printing, check that the corners stayed on the plate and that the ears come off cleanly.
+[examples/brim_ears.toml](examples/brim_ears.toml) shows brim ears on a 2x2 frame, a ribbed 2x2 box and a 1x1 box, all with 12 mm ears and a gap of 0.05 mm, next to a 1x1 box without ears for comparison.
 
 The exported meshes of the 2x3 boxes of 1 unit, each with the default bevel of its floor, have these volumes:
 
@@ -173,23 +161,6 @@ The inner height of a box of 1 unit, measured to the level part of its floor, de
 |---|---|---|
 | Flat | 18.6 mm | 16.2 mm |
 | Ribbed, between the ribs | 21.2 mm | 18.8 mm |
-
-## Not proven
-
-A print of boxes with earlier dimensions showed two things:
-
-- The corners of the boxes lift from the plate.
-- The boxes stack, but three boxes of 1 unit sat slightly below one box of 3 units.
-
-No print has confirmed the following:
-
-- Whether a line shows on the outside where the walls start.
-- The fit of a box in the frame.
-- The fit of the guidance pins in their slots, and the bridge over each slot.
-- How the bridges over the grooves print, most of all where grooves cross and at their ends.
-- That the straight sides carry a stack while the outer corners stay clear.
-- How well the brim ears hold these parts and how cleanly they come off.
-- How the painted seams look in the corners of a printed box, and whether they leave enough room there, in the grooves and in a stack.
 
 ## Credits
 
