@@ -14,7 +14,7 @@ from workshop.check import CheckResult, Level, part_results
 from workshop.error import WorkshopError
 from workshop.export import write_assembly, write_part
 from workshop.mesh import PartMesh, mesh_part
-from workshop.model import BrimEars, Model, Part, SeamStroke
+from workshop.model import BridgeDirection, BrimEars, Model, Part, SeamStroke
 from workshop.printer import Nozzle, Plate, Printer
 
 PRINTER = Printer(
@@ -206,6 +206,14 @@ def test_brim_ears_set_the_brim_type_and_a_given_gap(tmp_path: Path, gap: float 
     assert settings["brim_type"] == "brim_ears"
     value = settings.get("brim_object_gap")
     assert (None if value is None else float(value)) == written
+
+
+def test_a_bridge_direction_sets_the_bridge_angle_without_brim_ears(tmp_path: Path):
+    write_part(mesh_part(Part("block", Box(20, 10, 5), bridge_direction=BridgeDirection.DIAGONAL)), tmp_path)
+
+    settings = object_settings(tmp_path / "block.3mf")
+    assert settings["bridge_angle"] == "45"
+    assert "brim_type" not in settings
 
 
 def test_ear_points_are_relative_to_the_centre_of_the_scaled_body(tmp_path: Path):

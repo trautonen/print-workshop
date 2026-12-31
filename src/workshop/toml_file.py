@@ -77,7 +77,10 @@ def read_file[T](folder: Path, path: str | Path, kind: type[T]) -> T:
 def describe_validation_error(error: ValidationError) -> list[str]:
     """One line per wrong field. List entries count from 1: `box 2: wall: ...`."""
     lines = []
-    for detail in error.errors():
+    # Pydantic does not make a calculated default when any key before it in the model is wrong, also a key that the
+    # default does not use. The line about the wrong key already says what to do.
+    details = [detail for detail in error.errors() if detail["type"] != "default_factory_not_called"]
+    for detail in details:
         context = detail.get("ctx", {})
         # Pydantic counts only the entries that validate, so wrong entries also make a long enough list too short.
         if detail["type"] == "too_short" and len(detail["input"]) >= context["min_length"]:

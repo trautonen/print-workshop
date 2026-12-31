@@ -1,6 +1,6 @@
-# Test print for brim ears on the frame and the boxes. Open the .3mf files in Bambu Studio and check that an ear sits at
-# each of the four corners of the frame and of each box with ears. After printing, check that the corners stayed on the
-# plate and that the ears come off cleanly.
+# Test print for brim ears on the frame and the boxes. Open each .3mf file on its own in Bambu Studio as a project, and
+# then check that an ear sits at each of the four corners of the frame and of each box with ears. After printing, check
+# that the corners stayed on the plate and that the ears come off cleanly.
 [frame]
 grid = [2, 2]
 brim_ear_diameter = 12

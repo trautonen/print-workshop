@@ -11,9 +11,10 @@ from .parameters import (
     BOX_CELLS_STEP,
     CELL_SIZE,
     DEFAULT_AREA_MARGIN,
-    DEFAULT_BEVEL,
     DEFAULT_CORNERS,
+    DEFAULT_FLAT_FLOOR_BEVEL,
     DEFAULT_FLOOR,
+    DEFAULT_RIBBED_FLOOR_BEVEL,
     DEFAULT_WALL_THICKNESS,
     LEFTOVER_TOLERANCE,
     MIN_BOX_CELLS,
@@ -146,7 +147,12 @@ class BoxConfig(BrimEarConfig):
     widened: WidenedCells | None = None
     """The directions in which the box also covers the leftover space of the frame."""
     floor: Floor = Floor(DEFAULT_FLOOR)
-    bevel: Bevel = Bevel(DEFAULT_BEVEL)
+    bevel: Bevel = Field(
+        default_factory=lambda data: Bevel(
+            DEFAULT_FLAT_FLOOR_BEVEL if data["floor"] == Floor.FLAT else DEFAULT_RIBBED_FLOOR_BEVEL
+        )
+    )
+    """Without it, the floor decides."""
     wall: WallThickness = WallThickness(DEFAULT_WALL_THICKNESS)
     half_pitch_grooves: bool = False
     """Whether the feet have half pitch also in a direction with a whole number of cells."""

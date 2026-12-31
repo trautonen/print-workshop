@@ -7,7 +7,7 @@ therefore overlap. The pieces of a split frame lie where they sit in the frame.
 
 from functools import partial
 
-from workshop.model import BrimEars, Model, Part
+from workshop.model import BridgeDirection, BrimEars, Model, Part, WallGenerator
 from workshop.printer import Printer
 
 from .box import build_box
@@ -73,4 +73,6 @@ def box_part(number: int, shape: BoxShape) -> Part:
         object_name=object_name,
         seam=partial(seam_strokes, shape=shape),
         brim_ears=box.brim_ears,
+        bridge_direction=BridgeDirection.DIAGONAL if shape.has_grooves else None,
+        wall_generator=WallGenerator.ARACHNE,
     )

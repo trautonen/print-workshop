@@ -11,9 +11,11 @@ from build123d.topology import Shape
 
 from .cell import Frame
 from .config import Corners
-from .outline import ProfilePoint, profile_stack
+from .outline import CornerRadii, ProfilePoint, all_sides, profile_stack
 from .parameters import (
     CUT_OVERSHOOT,
+    INSIDE_CORNER_RADIUS,
+    OUTSIDE_CORNER_RADIUS,
     PIN_CENTRE_FROM_JOINT_END,
     PIN_CLEARANCE_PER_SIDE,
     PIN_HEIGHT,
@@ -37,7 +39,8 @@ def build_frame(frame: Frame, corners: Corners) -> Shape:
         slab = extrude(Rectangle(frame.width, frame.length), RIM_AND_RIDGE_HEIGHT)
     else:
         slab_profile = [ProfilePoint(0.0, 0.0), ProfilePoint(RIM_AND_RIDGE_HEIGHT, 0.0)]
-        slab = profile_stack(frame.width, frame.length, slab_profile)
+        slab_radii = CornerRadii.all_round(OUTSIDE_CORNER_RADIUS)
+        slab = profile_stack(frame.width, frame.length, all_sides(slab_profile), slab_radii)
     vertical_face_inset = RIDGE_SLOPE_INSET_AT_PLATE - RIDGE_VERTICAL_FACE_HEIGHT
     # The sides of an opening are vertical at the plate and keep their 45 degrees past the top of the frame.
     opening_profile = [
@@ -45,8 +48,10 @@ def build_frame(frame: Frame, corners: Corners) -> Shape:
         ProfilePoint(RIDGE_VERTICAL_FACE_HEIGHT, vertical_face_inset),
         ProfilePoint(RIM_AND_RIDGE_HEIGHT + CUT_OVERSHOOT, RIDGE_TOP_INSET - CUT_OVERSHOOT),
     ]
+    opening_radii = CornerRadii.all_round(INSIDE_CORNER_RADIUS)
     openings = [
-        Pos(cell.centre_x, cell.centre_y) * profile_stack(cell.width, cell.length, opening_profile)
+        Pos(cell.centre_x, cell.centre_y)
+        * profile_stack(cell.width, cell.length, all_sides(opening_profile), opening_radii)
         for cell in frame.cells
     ]
     return slab - openings
