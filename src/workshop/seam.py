@@ -1,10 +1,10 @@
-"""Turns seam strokes into Bambu Studio's paint codes, which paint parts of a triangle without changing the mesh.
+"""Turns seam strokes into Bambu Studio's paint codes, and reads the painted pieces back from the codes.
 
-A code is a tree of hexadecimal digits with its root last. A digit is a painted or an unpainted triangle, or it
-marks a triangle split in four, whose codes stand before it.
+The codes paint parts of a triangle without changing the mesh. A code is a tree of hexadecimal digits with its root
+last. A digit is a painted or an unpainted triangle, or it marks a triangle split in four, whose codes stand before it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from itertools import batched, pairwise
 
 import numpy as np
@@ -52,6 +52,27 @@ def find_seam_codes(
         if code != UNPAINTED:
             codes[triangle] = code
     return codes
+
+
+def painted_pieces(
+    vertices: NDArray[np.float64], triangles: NDArray[np.int64], codes: Sequence[str]
+) -> NDArray[np.float64]:
+    """The corners (n, 3, 3) of each painted piece of the triangles, from the seam paint code of each triangle."""
+    painted: list[NDArray[np.float64]] = []
+
+    def read(digits: Iterator[str], piece: NDArray[np.float64]) -> None:
+        digit = next(digits)
+        if digit == SEAM_ENFORCER:
+            painted.append(piece)
+        elif digit == SPLIT_IN_FOUR:
+            # A code has its root last, so reading it backwards gives the last of the four pieces first.
+            for child in split_in_four(piece[None])[::-1]:
+                read(digits, child)
+
+    for corners, code in zip(vertices[triangles], codes, strict=True):
+        if code:
+            read(reversed(code), corners)
+    return np.array(painted).reshape(-1, 3, 3)
 
 
 def strip_codes(

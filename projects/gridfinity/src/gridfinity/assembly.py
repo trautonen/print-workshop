@@ -19,7 +19,7 @@ from .box_shape import BoxShape
 from .cell import Baseplate, check_widened
 from .config import GridfinityConfig, Magnets
 from .label_insert import build_label
-from .parameters import EXTRA_SHRINKAGE_PERCENT
+from .parameters import EXTRA_SHRINKAGE_PERCENT, LABEL_FIRST_LAYER_HEIGHT, LABEL_LAYER_HEIGHT
 from .seam import seam_strokes
 
 
@@ -35,7 +35,12 @@ def build(config: GridfinityConfig, printer: Printer) -> Model:
     for shape in shapes:
         check_box(shape, baseplate.grid)
     tiles = [
-        Part(f"tile_{number}", build_tile(baseplate, tile), brim_ears=config.baseplate.brim_ears)
+        Part(
+            f"tile_{number}",
+            build_tile(baseplate, tile),
+            brim_ears=config.baseplate.brim_ears,
+            filament=config.baseplate.filament,
+        )
         for number, tile in enumerate(plate_tiles(baseplate.grid, printer), start=1)
     ]
     boxes = [box_part(shape, baseplate.magnets) for shape in shapes]
@@ -44,7 +49,9 @@ def build(config: GridfinityConfig, printer: Printer) -> Model:
 
 
 def box_part(shape: BoxShape, magnets: Magnets) -> Part:
-    """The part of a box, with its shelf text as an inlay, slicer names, shrinkage scale, painted seam and brim ears."""
+    """The part of a box, with its filament, shelf text as an inlay, slicer names, shrinkage scale, painted seam and
+    brim ears.
+    """
     filament = shape.filament
     tag = filament_tag(filament)
     body, text = build_box(shape, magnets)
@@ -57,6 +64,7 @@ def box_part(shape: BoxShape, magnets: Magnets) -> Part:
         xy_scale=filament_scale(filament),
         seam=partial(seam_strokes, width=shape.width, length=shape.length),
         brim_ears=shape.brim_ears,
+        filament=filament,
     )
 
 
@@ -74,6 +82,9 @@ def label_part(shape: BoxShape, label: str) -> Part:
         object_name=f"{shape.name} label {tag}",
         body_name=f"label {tag}",
         xy_scale=filament_scale(filament),
+        layer_height=LABEL_LAYER_HEIGHT,
+        first_layer_height=LABEL_FIRST_LAYER_HEIGHT,
+        filament=filament,
     )
 
 

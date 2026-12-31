@@ -123,6 +123,8 @@ MIN_SHELF_DEPTH_FOR_TEXT = 7.5
 # groove and the lip under it start on a layer. The box prints at 0.2 mm layers, which puts the underside of a rib at
 # 0.4 mm above the pocket floor and leaves the lip 0.08 mm of space. The label can then tilt in with its back edge first
 # but hardly moves up and down. The label fills the finger notch in the shelf's front and is lifted out by that tab.
+LABEL_LAYER_HEIGHT = 0.08
+LABEL_FIRST_LAYER_HEIGHT = 0.16
 LABEL_THICKNESS = 1.2
 LABEL_CORNER_RADIUS = 1.0
 # Not a named fit, because the snap-in label needs its own clearance. Its test print is examples/test_label_insert.toml.
@@ -159,7 +161,7 @@ MIN_RIB_END_MARGIN = 0.5
 # starts gradually.
 RIB_TAPER_WIDTH = 1.0
 RIB_ROOT_DEPTH = 0.1  # Inside the wall, to join it.
-LABEL_LIP_THICKNESS = 0.32  # From the label's underside to the groove.
+LABEL_LIP_THICKNESS = LABEL_FIRST_LAYER_HEIGHT + 2 * LABEL_LAYER_HEIGHT  # From the label's underside to the groove.
 LABEL_LIP_CHAMFER = 0.12  # At 45 degrees on the lip's lower edge, so it slides over the rib.
 GROOVE_DEPTH = 0.3
 GROOVE_HEIGHT = 0.56
@@ -171,7 +173,7 @@ DEFAULT_TEXT_HEIGHT = 5.0
 # At 3 mm the font's vertical strokes are 0.6 mm wide and its horizontal strokes about 0.5 mm.
 MIN_TEXT_HEIGHT = 3.0
 SHELF_TEXT_DEPTH = 0.6  # Three layers of 0.2 mm.
-INSERT_TEXT_DEPTH = 0.32  # Three layers: the first of 0.16 mm and two of 0.08 mm.
+INSERT_TEXT_DEPTH = LABEL_FIRST_LAYER_HEIGHT + 2 * LABEL_LAYER_HEIGHT
 SHELF_TEXT_SIDE_MARGIN = 2.0  # From the box walls.
 # Two lines, between the text and the groove at an end of the label insert.
 MIN_BODY_WIDTH_BESIDE_GROOVE = 2 * LABEL_LINE_WIDTH

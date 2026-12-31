@@ -9,15 +9,20 @@ Run everything through uv.
 ```sh
 uv sync                                               # Set up the environment.
 uv run pytest <file>                                  # Test one file.
-uv run workshop check <project>                       # Check one project.
+uv run workshop check <project>                       # Check one project, with its thinnest walls and largest overhangs.
 uv run workshop check <project> --config <file.toml>  # Check one parametric project.
+uv run workshop render <project> --section y=25.3     # Draw a cut and print the gaps between neighbouring parts.
 uv run pre-commit run --all-files                     # Run all local checks.
 uv run workshop check --all --printer x2d             # Check every example, as CI does.
 uv run workshop build <project>                       # Build one project.
 uv run workshop build <project> --config <file.toml>  # Build one parametric project.
+uv run workshop slice <project>                       # Draw layers with findings. Needs Docker.
+uv run workshop slice <project> --config <file.toml>  # The same for a parametric project.
 ```
 
-`workshop check` and `workshop build` need a printer. Pass `--printer <name>`, a name from `printers/`, or set one in `settings.local.toml`. Git ignores that file, so a new clone or worktree has none.
+`workshop check`, `workshop build`, `workshop render` and `workshop slice` need a printer. Pass `--printer <name>`, a name from `printers/`, or set one in `settings.local.toml`. Git ignores that file, so a new clone or worktree has none. `workshop render` also needs the render extra, which `uv sync --extra render` installs and a plain `uv sync` removes.
+
+Slicing is optional: local checks and CI do not run it, and its images are for looking at.
 
 ## Never
 

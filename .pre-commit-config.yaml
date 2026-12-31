@@ -2,12 +2,12 @@ repos:
   - repo: local
     hooks:
       - id: ruff-check
-        name: ruff check
+        name: ruff-check
         entry: uv run --locked ruff check --fix
         language: system
         types: [python]
       - id: ruff-format
-        name: ruff format
+        name: ruff-format
         entry: uv run --locked ruff format
         language: system
         types: [python]
@@ -24,7 +24,7 @@ repos:
         types: [python]
         pass_filenames: false
       - id: hardware-check
-        name: hardware check
+        name: hardware-check
         entry: uv run --locked workshop hardware check
         language: system
         files: ^hardware/
@@ -39,3 +39,4 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
+        name: gitleaks

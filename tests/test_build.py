@@ -286,6 +286,16 @@ def test_build_prints_problems_and_exits_1(repository: Path, add_demo: AddDemo, 
     assert run("check", "demo").exit_code == 1
 
 
+def test_check_prints_information_about_a_sound_part_without_counting_a_warning(add_demo: AddDemo, run: RunWorkshop):
+    add_demo(BLOCK)
+
+    result = run("check", "demo")
+
+    assert result.exit_code == 0
+    assert "part block: information:" in result.stdout
+    assert "0 warnings" in result.stdout
+
+
 def test_parametric_project_uses_its_config(repository: Path, add_demo: AddDemo, run: RunWorkshop):
     folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
     (folder / "examples").mkdir()
@@ -345,6 +355,35 @@ def test_check_all_covers_every_example(add_demo: AddDemo, run: RunWorkshop):
     assert "too_wide" in result.stdout
 
 
+def test_check_all_fails_with_the_message_of_an_error_in_one_example(add_demo: AddDemo, run: RunWorkshop):
+    folder = add_demo(SIZED_BLOCK, extra_settings='config = "demo:Size"\n')
+    (folder / "examples").mkdir()
+    (folder / "examples/fits.toml").write_text("width = 30\n")
+    (folder / "examples/unreadable.toml").write_text('width = "wide"\n')
+
+    result = run("check", "--all")
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "unreadable.toml" in result.stderr
+
+
+def test_check_all_fails_when_the_process_of_an_example_ends_abruptly(add_demo: AddDemo, run: RunWorkshop):
+    exit_when_wide = "    if config.width > 100:\n        os._exit(1)\n    return"
+    folder = add_demo(
+        "import os\n" + SIZED_BLOCK.replace("    return", exit_when_wide), extra_settings='config = "demo:Size"\n'
+    )
+    (folder / "examples").mkdir()
+    (folder / "examples/fits.toml").write_text("width = 30\n")
+    (folder / "examples/crashes.toml").write_text("width = 300\n")
+
+    result = run("check", "--all")
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert result.stderr
+
+
 def test_check_all_leaves_out_a_private_project(add_demo: AddDemo, run: RunWorkshop):
     add_demo(BLOCK.replace("Box(20,", "Box(300,"), private=True)
 
@@ -360,7 +399,9 @@ def test_check_rejects_neither_or_both_of_a_name_and_all_and_checks_nothing(
 ):
     add_demo(BLOCK)
     checked = []
-    monkeypatch.setattr(workshop.build, "project_results", lambda *arguments: checked.append(arguments))
+    monkeypatch.setattr(
+        workshop.build, "project_results", lambda *arguments, **options: checked.append((arguments, options))
+    )
 
     result = run("check", *arguments)
 
@@ -376,7 +417,9 @@ def test_check_all_rejects_a_config_file_and_checks_nothing(
     (folder / "examples").mkdir()
     (folder / "examples/fits.toml").write_text("width = 30\n")
     checked = []
-    monkeypatch.setattr(workshop.build, "project_results", lambda *arguments: checked.append(arguments))
+    monkeypatch.setattr(
+        workshop.build, "project_results", lambda *arguments, **options: checked.append((arguments, options))
+    )
 
     result = run("check", "--all", "--config", str(folder / "examples/fits.toml"))
 

@@ -1,5 +1,6 @@
 """What a project's build function returns."""
 
+import math
 import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -12,11 +13,13 @@ from build123d.topology import Shape
 from numpy.typing import NDArray
 
 from workshop.error import WorkshopError
+from workshop.filament import Filament
 
 if TYPE_CHECKING:
     from workshop.joint import Joint
 
 ASSEMBLY_NAME = "assembly"
+DEFAULT_LAYER_HEIGHT = 0.2  # In mm. Most parts of the projects print with 0.2 mm layers.
 # The limits of the "Head diameter" slider of Bambu Studio's brim ears tool.
 MIN_EAR_DIAMETER = 5.0
 MAX_EAR_DIAMETER = 20.0
@@ -100,6 +103,26 @@ class Part:
     """
     bodies: int = 1
     """Separate bodies expected in the mesh."""
+    layer_height: float = DEFAULT_LAYER_HEIGHT
+    """Layer height in mm of the part.
+
+    `workshop check` measures the largest overhang with it, and `workshop slice` slices with it. The exported files do
+    not hold it. The user still sets the layer height in the slicer, and neither command can see a difference between
+    the two.
+    """
+    first_layer_height: float | None = None
+    """Height in mm of the first layer of the part. None means layer_height.
+
+    `workshop check` measures the largest overhang with it, and `workshop slice` slices with it. The exported files do
+    not hold it. The user still sets the first layer height in the slicer, and neither command can see a difference
+    between the two.
+    """
+    filament: Filament = Filament.PLA
+    """Filament of the part.
+
+    `workshop slice` slices the part with the profile of this filament. The exported files do not hold it. The user
+    still chooses the filament in the slicer.
+    """
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", self.name) or self.name == ASSEMBLY_NAME:
@@ -118,6 +141,12 @@ class Part:
                 raise WorkshopError(
                     f"part {self.name}: brim ear gap {gap:g} mm is outside "
                     f"{MIN_EAR_GAP:g} to {MAX_EAR_GAP:g} mm. Change gap or leave it out"
+                )
+        for key, height in {"layer_height": self.layer_height, "first_layer_height": self.first_layer_height}.items():
+            if height is not None and not (math.isfinite(height) and height > 0):
+                raise WorkshopError(
+                    f"part {self.name}: {key} {height:g} mm is not a positive, finite height. "
+                    f"Change {key} or leave it out"
                 )
         file_names = Counter(inlay_file_name(self.name, inlay_name) for inlay_name in self.inlays)
         for file_name, count in file_names.items():

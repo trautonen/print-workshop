@@ -15,15 +15,16 @@ from pathlib import Path
 from workshop.build import build_model, output_folder
 from workshop.error import WorkshopError
 from workshop.export import part_shapes, write_assembly, write_step
-from workshop.model import Model
+from workshop.model import ASSEMBLY_NAME, Model
 from workshop.printer import printer_for
 from workshop.project import Run, describe_run
 from workshop.pull_request import ComparedRun
 from workshop.render.base import ComparisonBase, base_checkout, build_base, empty_base_reason
 from workshop.render.comparison import Comparison, Status, compare_scene, markdown_table
-from workshop.render.drawing import RenderedScene, render_scene
+from workshop.render.drawing import CutDrawing, RenderedScene, render_cut, render_scene
 from workshop.render.match import fill_same_space
 from workshop.render.scene import PartPair, load_scenes
+from workshop.render.section import CUT_VIEWS, Contact, Cut, CutPlane, Gap, Window, cut_model, format_number
 
 RENDERS_FOLDER = "renders"
 INDEX_FILE = "renders.json"
@@ -40,6 +41,14 @@ class RunRenders:
     """The pairs of parts that share volume. The assembly is not rendered then."""
     base_overlaps: list[PartPair]
     """The pairs of parts of the base that share volume. The assembly of the base is not compared then."""
+
+
+@dataclass(frozen=True)
+class CutReport:
+    """The files that the cut of one run wrote, and the gaps in it."""
+
+    files: list[Path]
+    gaps: list[Gap]
 
 
 @dataclass(frozen=True)
@@ -92,6 +101,38 @@ def write_renders(folder: Path, images: dict[str, bytes]) -> list[Path]:
     hashes = {name: hashlib.sha256(content).hexdigest() for name, content in sorted(images.items())}
     index.write_text(json.dumps(hashes, indent=2) + "\n", encoding="utf-8")
     return [*files, index]
+
+
+def render_cut_run(repository: Path, run: Run, plane: CutPlane, window: Window | None) -> CutReport:
+    """Cuts the run's model and writes the drawings into the `renders` folder of its output folder."""
+    model = build_model(run, printer_for(repository, run.project.folder, run.printer_name))
+    cut = cut_model(model, plane, window)
+    images = draw_cut(cut, plane, window)
+    return CutReport(write_renders(output_folder(repository, run) / RENDERS_FOLDER, images), cut.gaps)
+
+
+def draw_cut(cut: Cut, plane: CutPlane, window: Window | None) -> dict[str, bytes]:
+    """PNG files by name, of each part that the cut meets and of the assembly."""
+    title = f"{plane.axis} = {format_number(plane.position)}"
+    suffix = f"section-{plane.axis}{format_number(plane.position)}"
+    if window is not None:
+        suffix += ".close-up_" + "_".join(map(format_number, (*window.centre, window.width)))
+    apart = [gap for gap in cut.gaps if gap.contact == Contact.APART]
+    smallest = min(apart, key=lambda gap: gap.distance, default=None)
+    images = {}
+    for name, scene in {**cut.parts, ASSEMBLY_NAME: cut.assembly}.items():
+        is_assembly = name == ASSEMBLY_NAME
+        drawing = CutDrawing(
+            scene,
+            CUT_VIEWS[plane.axis],
+            scene.bounds if window is None else window.bounds(plane),
+            plane.drawing_axes,
+            title,
+            shared=cut.shared if is_assembly else (),
+            gap=smallest if is_assembly else None,
+        )
+        images[f"{name}.{suffix}.png"] = render_cut(drawing)
+    return images
 
 
 def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None = None) -> RunRenders:
