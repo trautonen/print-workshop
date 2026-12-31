@@ -1,0 +1,4 @@
+name = "nilfisk-adapters"
+description = "Adapters from the Nilfisk Attix hose to the dust ports of power tools"
+entry = "nilfisk_adapters.assembly:build"
+config = "nilfisk_adapters.config:NilfiskAdaptersConfig"
