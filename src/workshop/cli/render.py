@@ -131,13 +131,11 @@ def run_section(
 ) -> None:
     """Writes the drawings of a cut and prints the gap of each pair of neighbouring parts."""
     # Imported here because loading the CAD libraries takes seconds.
-    from workshop.render.drawing import prepare_renderer
     from workshop.render.run import render_cut_run
     from workshop.render.section import parse_plane, parse_window
 
     plane = parse_plane(section)
     window = None if close_up is None else parse_window(close_up)
-    prepare_renderer()
     repository = find_repository(Path.cwd())
     [run] = select_runs(repository, name, config_file, printer, select_all=False)
     report = render_cut_run(repository, run, plane, window)

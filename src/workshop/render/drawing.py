@@ -1,21 +1,17 @@
 """Draws scenes from fixed views."""
 
 import ctypes
-import itertools
-import math
 import os
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
 
 import numpy as np
 import trimesh
 from numpy.typing import NDArray
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 from workshop.error import WorkshopError
-from workshop.font import FONT_PATH
 from workshop.image import style
 from workshop.image.sheet import (
     CONTENT_TOP_Y,
@@ -23,15 +19,9 @@ from workshop.image.sheet import (
     draw_scale_bar,
     draw_title,
     encode_png,
-    load_font,
     new_sheet,
-    round_step,
 )
-from workshop.render.match import Body
 from workshop.render.scene import Bounds, Scene
-
-if TYPE_CHECKING:
-    from workshop.render.section import Gap
 
 try:
     # The render extra is optional, so a plain `uv sync` has no pyvista to resolve. The handler below reports it.
@@ -48,22 +38,6 @@ LIGHTS = (((-1.0, 1.0, 1.0), 0.42), ((1.0, 0.3, 1.0), 0.10))
 # In diagonals of the framed box. VTK finds the silhouette as seen in perspective from the camera, so a near camera
 # draws stray lines at rounded corners.
 CAMERA_DISTANCE = 20
-# The layout of the drawing of a cut, in pixels. The rulers stay inside the inset.
-CUT_IMAGE_SIZE = (1200, 900)  # Width and height.
-CUT_INSET = 0.08  # Of the image, on each side along the limiting dimension.
-CUT_FONT_SIZE = 20
-CUT_TITLE_Y = 16
-RULER_LEFT_X = 70
-RULER_BOTTOM_HEIGHT = 50
-RULER_TOP_Y = 48
-RULER_END_GAP = 16
-TICK_LENGTH = 6
-MIN_TICK_SPACING = 80
-MARK_RADIUS = 14
-MARK_LEADER_LENGTH = 24
-LABEL_PADDING = 4
-LABEL_INSET = 24  # From the side rulers, which clears the names of the axes.
-DEPTH_STEP = 0.01  # In mm towards the camera, so that faces of one plane do not flicker against each other.
 
 
 @dataclass(frozen=True)
@@ -89,7 +63,6 @@ VIEWS = {
 }
 DEFAULT_VIEWS = ("iso", "iso_under", "front", "top")
 AXES = "xyz"
-EXTENT_NAMES = ("width", "length", "height")  # Of the extents along x, y and z.
 
 EGL_MESSAGE = (
     "system library EGL: it is missing, and rendering needs it. "
@@ -105,24 +78,6 @@ class RenderedScene:
     scene: Scene
     panels: dict[str, Image.Image]
     """The renders of the model without title or note, by view, framed to the scene's own bounds."""
-
-
-@dataclass(frozen=True)
-class CutDrawing:
-    """What the drawing of a cut shows."""
-
-    scene: Scene
-    """The faces of the cut."""
-    view_name: str
-    """The view that looks along the normal of the plane."""
-    bounds: Bounds
-    """The box that the drawing is framed to."""
-    drawing_axes: tuple[int, int]
-    """The indices of the axes that run to the right and up in the drawing."""
-    title: str
-    shared: Sequence[Body] = ()
-    """The areas where parts overlap, which lie on top."""
-    gap: "Gap | None" = None
 
 
 @dataclass(frozen=True)
@@ -184,11 +139,10 @@ def parse_views(text: str | None) -> list[str]:
     return list(dict.fromkeys(names))
 
 
-def frame_view(view: View, bounds: Bounds, size: tuple[int, int], inset: tuple[float, float]) -> Framing:
+def frame_view(view: View, bounds: Bounds, size: tuple[int, int]) -> Framing:
     """The framing that looks at the centre of the box, so that the box fills the image up to the inset.
 
-    `size` is the width and height of the image. `inset` is what stays free on the left and right, and at the top and
-    bottom. Both are in pixels.
+    `size` is the width and height of the image in pixels. The inset is style.PANEL_INSET on every side.
     """
     centre = bounds.mean(axis=0)
     forward = -np.array(view.direction, dtype=float)
@@ -199,7 +153,9 @@ def frame_view(view: View, bounds: Bounds, size: tuple[int, int], inset: tuple[f
     corners = trimesh.bounds.corners(bounds) - centre
     half_width = np.abs(corners @ right).max()
     half_height = np.abs(corners @ up).max()
-    mm_per_pixel = max(2 * half_width / (size[0] - 2 * inset[0]), 2 * half_height / (size[1] - 2 * inset[1]))
+    mm_per_pixel = max(
+        2 * half_width / (size[0] - 2 * style.PANEL_INSET), 2 * half_height / (size[1] - 2 * style.PANEL_INSET)
+    )
     return Framing(centre, forward, right, up, size, float(1 / mm_per_pixel))
 
 
@@ -214,8 +170,7 @@ def frame_panel(
     The width is that of the content of a sheet unless given. The height stays within MIN_PANEL_HEIGHT and
     `max_height`. A box that would be taller is scaled down to fit.
     """
-    inset = (style.PANEL_INSET, style.PANEL_INSET)
-    framing = frame_view(view, bounds, (width, max_height), inset)
+    framing = frame_view(view, bounds, (width, max_height))
     return replace(framing, size=(width, panel_height(framing, bounds)))
 
 
@@ -309,137 +264,3 @@ def draw_view_sheet(part: str, view_name: str, rendered: RenderedScene, *, is_ad
     if view.is_flat:
         draw_scale_bar(draw, frame_panel(view, bounds).pixels_per_mm)
     return encode_png(image)
-
-
-def render_cut(cut: CutDrawing) -> bytes:
-    """A flat drawing to scale of a cut as a PNG file.
-
-    It has rulers in the coordinates of the model and a mark at the gap. The title gives the overall extents of the
-    faces in the two axes of the drawing: width for x, length for y and height for z.
-    """
-    inset = (CUT_IMAGE_SIZE[0] * CUT_INSET, CUT_IMAGE_SIZE[1] * CUT_INSET)
-    framing = frame_view(VIEWS[cut.view_name], cut.bounds, CUT_IMAGE_SIZE, inset)
-    bodies = []
-    for layer, body in enumerate([*cut.scene.bodies, *cut.shared]):
-        mesh = body.mesh.copy()
-        mesh.apply_translation(-framing.forward * DEPTH_STEP * layer)
-        bodies.append(replace(body, mesh=mesh))
-
-    [image] = render_framings(Scene(bodies), [framing], cut.bounds)
-    draw = ImageDraw.Draw(image)
-    font = load_font(FONT_PATH, CUT_FONT_SIZE)
-    draw_rulers(draw, framing, font, cut.drawing_axes)
-    extents = cut.scene.bounds[1] - cut.scene.bounds[0]
-    sizes = ", ".join(f"{EXTENT_NAMES[axis]} {extents[axis]:.2f} mm" for axis in cut.drawing_axes)
-    draw.text(
-        (RULER_LEFT_X, CUT_TITLE_Y),
-        f"{cut.title}: {sizes}",
-        fill=style.INK,
-        font=font,
-    )
-    if cut.gap is not None:
-        draw_gap_mark(draw, framing, font, cut.gap)
-    return encode_png(image)
-
-
-def draw_rulers(
-    draw: ImageDraw.ImageDraw, framing: Framing, font: ImageFont.FreeTypeFont, drawing_axes: tuple[int, int]
-) -> None:
-    """Draws rulers in mm along the left and bottom edges of the image."""
-    image_width, image_height = CUT_IMAGE_SIZE
-    ruler_y = image_height - RULER_BOTTOM_HEIGHT
-    draw.line([(RULER_LEFT_X, ruler_y), (image_width - RULER_END_GAP, ruler_y)], fill=style.INK)
-    draw.line([(RULER_LEFT_X, RULER_TOP_Y), (RULER_LEFT_X, ruler_y)], fill=style.INK)
-    step = round_step(MIN_TICK_SPACING / framing.pixels_per_mm)
-    decimals = max(0, -math.floor(math.log10(step)))
-
-    centre = float(framing.centre @ framing.right)
-    for value in tick_values(
-        centre + (RULER_LEFT_X - image_width / 2) / framing.pixels_per_mm,
-        centre + (image_width / 2 - RULER_END_GAP) / framing.pixels_per_mm,
-        step,
-    ):
-        x, _ = framing.pixel(framing.right * value)
-        draw.line([(x, ruler_y), (x, ruler_y + TICK_LENGTH)], fill=style.INK)
-        draw.text((x, ruler_y + TICK_LENGTH + 2), f"{value:.{decimals}f}", fill=style.INK, font=font, anchor="ma")
-
-    centre = float(framing.centre @ framing.up)
-    for value in tick_values(
-        centre + (image_height / 2 - ruler_y) / framing.pixels_per_mm,
-        centre + (image_height / 2 - RULER_TOP_Y) / framing.pixels_per_mm,
-        step,
-    ):
-        _, y = framing.pixel(framing.up * value)
-        draw.line([(RULER_LEFT_X - TICK_LENGTH, y), (RULER_LEFT_X, y)], fill=style.INK)
-        draw.text((RULER_LEFT_X - TICK_LENGTH - 2, y), f"{value:.{decimals}f}", fill=style.INK, font=font, anchor="rm")
-
-    right_name, up_name = (AXES[axis] for axis in drawing_axes)
-    draw.text((image_width - RULER_END_GAP, ruler_y - 4), right_name, fill=style.INK, font=font, anchor="rd")
-    draw.text((RULER_LEFT_X + 6, RULER_TOP_Y), up_name, fill=style.INK, font=font, anchor="la")
-
-
-def tick_values(lowest: float, highest: float, step: float) -> list[float]:
-    """The multiples of the step from `lowest` to `highest`."""
-    return [index * step for index in range(math.ceil(lowest / step), math.floor(highest / step) + 1)]
-
-
-def draw_gap_mark(draw: ImageDraw.ImageDraw, framing: Framing, font: ImageFont.FreeTypeFont, gap: "Gap") -> None:
-    """Draws the line between the two points of the gap, a ring around it, and the distance."""
-    ends = [framing.pixel(np.array(point)) for point in (gap.first_point, gap.second_point)]
-    x, y = (ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2
-    draw.line(ends, fill=style.INK, width=2)
-    radius = max(MARK_RADIUS, math.dist(*ends) / 2 + 4)
-    draw.ellipse([x - radius, y - radius, x + radius, y + radius], outline=style.INK, width=2)
-
-    text = f"{gap.distance:.2f} mm"
-    left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
-    size = (right - left + 2 * LABEL_PADDING, bottom - top + 2 * LABEL_PADDING)
-    label_x, label_y = place_label(size, (x, y), ends, radius)
-    # The leader starts at the ring, or in the middle of the gap when the label lies inside the ring.
-    nearest_x = min(max(x, label_x), label_x + size[0])
-    nearest_y = min(max(y, label_y), label_y + size[1])
-    length = math.dist((x, y), (nearest_x, nearest_y))
-    start = radius / length if radius < length else 0.0
-    draw.line(
-        [(x + (nearest_x - x) * start, y + (nearest_y - y) * start), (nearest_x, nearest_y)], fill=style.INK, width=1
-    )
-    draw.rectangle([label_x, label_y, label_x + size[0], label_y + size[1]], fill=style.PAPER, outline=style.INK)
-    draw.text((label_x + LABEL_PADDING - left, label_y + LABEL_PADDING - top), text, fill=style.INK, font=font)
-
-
-def place_label(
-    size: tuple[float, float], middle: tuple[float, float], ends: Sequence[tuple[float, float]], radius: float
-) -> tuple[float, float]:
-    """The top left corner of the label of a gap.
-
-    The label lies between the rulers and below the title, and clear of the line between the ends of the gap. It goes
-    next to the ring around `middle` where there is room, and into a corner of that area otherwise.
-    """
-    width, height = size
-    lowest_x = RULER_LEFT_X + LABEL_INSET
-    highest_x = CUT_IMAGE_SIZE[0] - RULER_END_GAP - LABEL_INSET - width
-    lowest_y = RULER_TOP_Y
-    highest_y = CUT_IMAGE_SIZE[1] - RULER_BOTTOM_HEIGHT - LABEL_PADDING - height
-    x, y = middle
-    reach = radius + MARK_LEADER_LENGTH
-    # First up and to the side that has more room.
-    side = 1 if x < CUT_IMAGE_SIZE[0] / 2 else -1
-    next_to_ring = [
-        (x + reach if towards > 0 else x - reach - width, y + reach if down > 0 else y - reach - height)
-        for down in (-1, 1)
-        for towards in (side, -side)
-    ]
-    # A straight line cannot cross all four corners, so one of them is always free.
-    corners = list(itertools.product((lowest_x, highest_x), (lowest_y, highest_y)))
-    places = (
-        (min(max(left, lowest_x), highest_x), min(max(top, lowest_y), highest_y))
-        for left, top in [*next_to_ring, *corners]
-    )
-    points = np.linspace(ends[0], ends[1], math.ceil(math.dist(*ends)) + 1)
-    return next(
-        place
-        for place in places
-        if not np.any(
-            np.all((points > np.subtract(place, MARK_RADIUS)) & (points < np.add(place, size) + MARK_RADIUS), axis=1)
-        )
-    )

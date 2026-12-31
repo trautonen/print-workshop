@@ -82,7 +82,7 @@ Install the render extra:
 uv sync --extra render
 ```
 
-A later plain `uv sync` removes the extra again. On Linux, rendering also needs the system packages `libegl1` and `libegl-mesa0`.
+A later plain `uv sync` removes the extra again. On Linux, renders of views also need EGL, from the system packages `libegl1` and `libegl-mesa0`.
 
 ```sh
 uv run workshop render <project>
@@ -152,7 +152,11 @@ uv run workshop render <project> --section y=25.3 --close-up 50,3,12
 
 A drawing is to scale and has rulers in mm in the coordinates of the assembly. The parts are as modelled: they are not turned by `print_rotation` or scaled for shrinkage. Screws, nuts and other hardware are drawn in the assembly only.
 
-For each pair of neighbouring parts, the command prints the gap, or that the parts touch or overlap. Two parts are neighbours when at least one of the shortest lines between them in the cut runs through no third part, even if a third part blocks the others. The drawing of the assembly marks the smallest gap between parts that are apart, and shows overlapping areas in magenta. Touching parts have no mark, so read the printed lines to find them.
+The drawings all have the same width as the renders of views, and the height of each follows the shape of the cut or the close-up, within limits. Each drawing names the part or the assembly and the plane, and gives the extents in mm of what it shows, first along the axis to the right and then along the axis up. Its legend names each part and the hardware.
+
+In the drawing of a single part, a line inside an area of one colour is an edge that lies in the plane, such as a side of a slot when the plane meets its roof or floor. Move the plane slightly to see which side of such an edge is open. That drawing shows only the lines of its part. In the drawing of the assembly, the line can also be the outline of another part or of a piece of hardware, such as a screw in its nut or the parts under an overlap.
+
+For each pair of neighbouring parts, the command prints the gap, or that the parts touch or overlap. Two parts are neighbours when at least one of the shortest lines between them in the cut runs through no third part, even if a third part blocks the others. The drawing of the assembly marks the smallest gap between parts that are apart with a dimension or, when the gap is too narrow in the image, with a ring. It gives the value and the two parts of that gap under the title. It fills overlapping areas in magenta and names them `overlap` in the legend. Touching parts have no mark, so read the printed lines to find them.
 
 - A gap is the shortest distance between the two parts within the cut and the close-up, not within the whole assembly. A cut in another place can show a smaller one.
 - The shortest distance is square to a sloped face, so a clearance that is measured horizontally reads smaller there.
