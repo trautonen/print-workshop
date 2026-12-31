@@ -101,7 +101,7 @@ The config does not say where a box stands, so the boxes overlap each other and 
 
 Each groove under a box has 45 degree sides and closes with a flat roof 0.7 mm wide, 2.8 mm above the underside. The lower edge of the walls is level all round, 2.9 mm above the underside.
 
-A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. The outer corners stay clear because the foot has a larger corner radius than the inside of the rim. This leaves about 0.40 mm to that chamfer at the corners and 0.1 mm at the sides. The grooves between its feet also have more space and normally do not touch.
+A box normally rests with the straight sides of its outer edge on the chamfer inside the rim below. The sides carry the box because they print more accurately than rounded corners. The outer corners stay clear because the foot has a larger corner radius than the inside of the rim. This leaves about 0.43 mm to that chamfer at the corners and 0.1 mm at the sides. The grooves between its feet also have more space and normally do not touch.
 
 A box of one unit adds 20 mm, and the rim of the top box is 2.4 mm above the total. Stacks with the same total units end at the same height when every box rests this normal way: 3+1, 2+2, 1+3, 1+1+2 and a single box of 4 units. A 1x1 box with half pitch grooves, standing half a cell off in both directions on four 1x1 boxes, is carried by its grooves and can rest up to one 0.2 mm layer lower, so that stack can end lower. Floor designs, bevels and wall thicknesses can be mixed. The heights hold for 0.2 mm layers only, so adaptive layer height must be off.
 
