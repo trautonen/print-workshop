@@ -51,7 +51,7 @@ uv run workshop check cable-clip --layer-height 0.12
 
 The layer heights of a part serve both `workshop check` and [`workshop slice`](#slices). They are not written into the exported files. You still set the layer height in the slicer, and neither command can see a difference between the layer heights of the part and those that you set there.
 
-Each measure comes with its height and x and y position. These are coordinates of the part as it prints: turned by `print_rotation`, scaled by `xy_scale`, with its lowest point at height 0.
+Each measure comes with its height and x and y position. These are coordinates of the part as it prints: turned by `print_rotation`, with its lowest point at height 0.
 
 The measures do not see everything, so a part can print badly although they show nothing wrong.
 
@@ -150,7 +150,7 @@ uv run workshop render <project> --section y=25.3 --close-up 50,3,12
 
 `--close-up <right>,<up>,<width>` shows only a window of the cut. The first two numbers are its centre on the two axes of the drawing, and the third is its width. The window has the proportions 4:3, so its height is three quarters of its width.
 
-A drawing is to scale and has rulers in mm in the coordinates of the assembly. The parts are as modelled: they are not turned by `print_rotation` or scaled for shrinkage. Screws, nuts and other hardware are drawn in the assembly only.
+A drawing is to scale and has rulers in mm in the coordinates of the assembly. The parts are as modelled: they are not turned by `print_rotation`. Screws, nuts and other hardware are drawn in the assembly only.
 
 The drawings all have the same width as the renders of views, and the height of each follows the shape of the cut or the close-up, within limits. Each drawing names the part or the assembly and the plane, and gives the extents in mm of what it shows, first along the axis to the right and then along the axis up. Its legend names each part and the hardware.
 

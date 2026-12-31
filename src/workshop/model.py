@@ -45,7 +45,7 @@ type SeamPainter = Callable[[NDArray[np.float64], NDArray[np.int64]], list[SeamS
 """Gets the vertices (n, 3) and triangles (m, 3) of a part's body and returns the strokes of its seam.
 
 The vertices and the lines of the strokes are in millimetres, of the body turned by print_rotation and standing on
-z = 0, before xy_scale.
+z = 0.
 """
 
 
@@ -88,7 +88,6 @@ class Part:
     """Name of the object in the slicer. Default: the part's name."""
     body_name: str | None = None
     """Name of the main body in the slicer. Default: the part's name."""
-    xy_scale: float = 1.0
     seam: SeamPainter | None = None
     brim_ears: BrimEars | None = None
     bridge_direction: BridgeDirection | None = None

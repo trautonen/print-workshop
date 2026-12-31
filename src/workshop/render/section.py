@@ -1,7 +1,7 @@
 """Cuts a model with a plane and measures the gaps in the cut.
 
 The plane and the window of a cut are in the coordinates of the assembly, where the parts are as modelled, before
-print_rotation and xy_scale.
+print_rotation.
 """
 
 import functools
