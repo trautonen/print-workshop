@@ -253,7 +253,7 @@ uv run pre-commit run --all-files
 
 The local checks skip the render tests when the render extra or, on Linux, EGL is missing. CI always runs them. [Renders](#renders) describes the installation.
 
-`.agent-kit/catalogue/checks.json` declares CI checks in check-only form except the gitleaks secret scan, which runs only in pre-commit and CI.
+The hooks and `.agent-kit/catalogue/checks.json` use the same name for the same check. The file declares the checks in check-only form and leaves out the gitleaks secret scan, which runs only in pre-commit and CI. In CI, the `repository-check` job runs the hooks and scans the full history for secrets with gitleaks, and the `workshop-check` job checks every example.
 
 `uv run workshop publish-check` looks for private data, such as home-directory paths and photo locations, in every file git would publish.
 

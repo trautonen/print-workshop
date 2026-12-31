@@ -27,7 +27,7 @@ src/sd_card_box/
 
 The `entry` in `project.toml` points at `<module>.assembly:build`.
 
-The loader puts each project's `src/` on `sys.path`, and `workshop check --all` builds every project in one process. A top-level `parameters` module would be shared between projects through `sys.modules`. Keeping it inside the project's package gives it a distinct import name.
+The loader puts each project's `src/` on `sys.path`, and one process can build several projects. A top-level `parameters` module would be shared between projects through `sys.modules`. Keeping it inside the project's package gives it a distinct import name.
 
 The dependency order is `parameters`, `config`, helper modules, part modules, then `assembly`. A module imports only from earlier layers. A part module may import helper modules but never another part module. Fixed values that two parts share live in `parameters.py`.
 
