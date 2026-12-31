@@ -10,7 +10,7 @@ from functools import partial
 from build123d import Pos
 
 from workshop.filament import Filament
-from workshop.model import Model, Part
+from workshop.model import BridgeDirection, Model, Part
 from workshop.printer import Printer
 
 from .baseplate import build_tile, check_baseplate, plate_tiles
@@ -49,8 +49,8 @@ def build(config: GridfinityConfig, printer: Printer) -> Model:
 
 
 def box_part(shape: BoxShape, magnets: Magnets) -> Part:
-    """The part of a box, with its filament, shelf text as an inlay, slicer names, shrinkage scale, painted seam and
-    brim ears.
+    """The part of a box, with its filament, shelf text as an inlay, slicer names, shrinkage scale, painted seam,
+    brim ears and bridge direction.
     """
     filament = shape.filament
     tag = filament_tag(filament)
@@ -64,6 +64,7 @@ def box_part(shape: BoxShape, magnets: Magnets) -> Part:
         xy_scale=filament_scale(filament),
         seam=partial(seam_strokes, width=shape.width, length=shape.length),
         brim_ears=shape.brim_ears,
+        bridge_direction=BridgeDirection.DIAGONAL if len(shape.cells) > 1 else None,
         filament=filament,
     )
 

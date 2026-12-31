@@ -59,6 +59,7 @@ A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `count
 - Print boxes at 0.2 mm layers and label inserts at 0.08 mm layers with a first layer of 0.16 mm. The snap of a label insert is made for these layer heights and a 0.4 mm nozzle. A 0.2 mm nozzle cannot print 0.2 mm layers, and the snap is not set for boxes printed with it.
 - Give the text of a box or label its own filament for a second colour.
 - The seam is painted along the back corners of each box.
+- The `.3mf` file of every box with more than one foot sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves between the feet. Bambu Studio keeps this setting only when the file is opened as a project, not when it is added to a project that is already open. When several files are opened at once, it keeps the setting only for the first one.
 
 ## Assembly
 
