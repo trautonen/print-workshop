@@ -12,6 +12,7 @@ from workshop.image import style
 NOTE_TOP_Y = style.MARGIN + style.TITLE_SIZE + style.PADDING
 NOTE_BOTTOM_Y = NOTE_TOP_Y + style.NOTE_SIZE
 CONTENT_TOP_Y = NOTE_BOTTOM_Y + style.GAP
+CONTENT_WIDTH = style.IMAGE_WIDTH - 2 * style.MARGIN
 MIN_SCALE_BAR_LENGTH = 128  # In pixels.
 SCALE_BAR_END_HEIGHT = 8  # In pixels.
 

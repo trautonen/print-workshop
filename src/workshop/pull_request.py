@@ -30,7 +30,8 @@ class ComparedRun:
     table: str | None
     """The table of the comparisons that are not unchanged, or None when every comparison is unchanged."""
     images: Mapping[str, Path]
-    """The comparison images by part, as paths relative to the repository."""
+    """The images of the parts or the assembly that changed or are added, by part, as paths relative to the
+    repository."""
     unchanged_count: int
     """The number of unchanged comparisons, which the table leaves out."""
     views: Sequence[str]
@@ -52,11 +53,11 @@ def find_pull_request_number(repository: Path, number: int | None) -> int:
 
 
 def write_renders_section(repository: Path, number: int, runs: Sequence[ComparedRun]) -> None:
-    """Replaces the Renders section of the pull request and attaches the images of the runs."""
+    """Replaces the Renders section of the pull request and attaches the images that the section shows."""
     images = [image for run in runs for image in run.images.values()]
     if len(images) > MAX_ATTACHMENTS:
         raise WorkshopError(
-            f"pull request {number}: the comparison has {len(images)} images, and gh attaches at most "
+            f"pull request {number}: showing every difference takes {len(images)} images, and gh attaches at most "
             f"{MAX_ATTACHMENTS}. Render one named project instead of --all, with one config file if it is parametric"
         )
     body = replace_renders_section(view_pull_request(repository, number).body, renders_section(runs))
@@ -85,7 +86,7 @@ def renders_section(runs: Sequence[ComparedRun]) -> str:
         if run.unchanged_count:
             paragraphs.append(f"Unchanged in {', '.join(run.views)}: {run.unchanged_count}")
         # A Markdown path cannot hold spaces or unbalanced parentheses, which the name of a config file can have.
-        paragraphs += [f"![compare {part}]({quote(image.as_posix())})" for part, image in run.images.items()]
+        paragraphs += [f"![{part}]({quote(image.as_posix())})" for part, image in run.images.items()]
     return "\n\n".join(paragraphs)
 
 

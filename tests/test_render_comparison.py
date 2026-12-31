@@ -34,5 +34,6 @@ def test_comparison_reports_parts_that_only_one_side_has(tmp_path: Path):
     assert by_part["kept"].status == comparison_module.Status.UNCHANGED
     assert by_part["new"].status == comparison_module.Status.ADDED
     assert by_part["new"].image in renders.images
+    assert {f"new.{view}.png" for view in COMPARED_VIEWS} <= renders.images.keys()
     assert by_part["gone"].status == comparison_module.Status.REMOVED
     assert by_part["gone"].image is None

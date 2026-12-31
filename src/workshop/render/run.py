@@ -20,7 +20,7 @@ from workshop.printer import printer_for
 from workshop.project import Run, describe_run
 from workshop.pull_request import ComparedRun
 from workshop.render.base import ComparisonBase, base_checkout, build_base, empty_base_reason
-from workshop.render.comparison import Comparison, Status, compare_scene, markdown_table
+from workshop.render.comparison import Comparison, ComparisonSettings, Status, compare_scene, markdown_table
 from workshop.render.drawing import CutDrawing, RenderedScene, draw_view_sheet, render_cut, render_scene
 from workshop.render.match import fill_same_space
 from workshop.render.scene import PartPair, load_scenes
@@ -135,8 +135,13 @@ def draw_cut(cut: Cut, plane: CutPlane, window: Window | None) -> dict[str, byte
     return images
 
 
-def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None = None) -> RunRenders:
-    """The renders of the STEP files in `head_folder`, and with `base_folder` their comparison with the files there."""
+def render_run(
+    head_folder: Path, views: Sequence[str], base_folder: Path | None = None, *, base_ref: str = "base"
+) -> RunRenders:
+    """The renders of the STEP files in `head_folder`, and with `base_folder` their comparison with the files there.
+
+    The comparison images name `base_ref` as the ref of the files in `base_folder`.
+    """
     head = load_scenes(head_folder)
     base = None if base_folder is None else load_scenes(base_folder)
     overlaps = head.overlaps()
@@ -145,24 +150,24 @@ def render_run(head_folder: Path, views: Sequence[str], base_folder: Path | None
     rendered_head = {
         name: RenderedScene(scene, render_scene(scene, views, scene.bounds)) for name, scene in head_scenes.items()
     }
-    images = {
-        f"{name}.{view}.png": draw_view_sheet(name, view, rendered)
-        for name, rendered in rendered_head.items()
-        for view in rendered.panels
-    }
+    images = {}
     comparisons = []
     if base is not None:
         base_scenes = base.shown(is_assembly_shown=not overlaps and not base_overlaps)
         # The assembly repeats the bodies of the parts. A cache on the function itself would keep the shapes of every
         # run in memory.
-        cached_fill_same_space = functools.cache(fill_same_space)
+        settings = ComparisonSettings(views, base_ref, functools.cache(fill_same_space))
         for name in sorted(head_scenes.keys() | base_scenes.keys()):
-            comparison, image = compare_scene(
-                name, base_scenes.get(name), rendered_head.get(name), views, cached_fill_same_space
-            )
+            comparison, image = compare_scene(name, base_scenes.get(name), rendered_head.get(name), settings)
             comparisons.append(comparison)
             if image is not None:
                 images[image[0]] = image[1]
+    added = {item.part for item in comparisons if item.status == Status.ADDED}
+    images |= {
+        f"{name}.{view}.png": draw_view_sheet(name, view, rendered, is_added=name in added)
+        for name, rendered in rendered_head.items()
+        for view in rendered.panels
+    }
     return RunRenders(images, comparisons, overlaps, base_overlaps)
 
 
@@ -203,6 +208,9 @@ def render_each(
                 else:
                     base_folder = Path(temporary) / "empty"
                     base_folder.mkdir()
-            renders = render_run(head_folder, views, base_folder)
+            if base is None:
+                renders = render_run(head_folder, views)
+            else:
+                renders = render_run(head_folder, views, base_folder, base_ref=base.ref)
         files = write_renders(output_folder(repository, run) / RENDERS_FOLDER, renders.images)
         yield RunReport(run, files, renders, reason)

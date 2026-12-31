@@ -33,7 +33,8 @@ def render_command(
         str | None,
         typer.Option(
             "--against",
-            help="Compare with a git ref. Write comparison images and print a Markdown table to stdout.",
+            help="Compare with a git ref. Write one image of each changed or added part or assembly and print a "
+            "Markdown table to stdout.",
         ),
     ] = None,
     printer: PrinterName = None,

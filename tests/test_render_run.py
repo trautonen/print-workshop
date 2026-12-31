@@ -192,4 +192,3 @@ def test_the_head_assembly_is_rendered_when_only_the_base_parts_share_volume(tmp
     assert {"assembly.iso.png", "assembly.top.png"} <= renders.images.keys()
     assembly = next(item for item in renders.comparisons if item.part == "assembly")
     assert assembly.status == comparison_module.Status.ADDED
-    assert assembly.image in renders.images

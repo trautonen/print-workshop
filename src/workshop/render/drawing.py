@@ -19,6 +19,7 @@ from workshop.font import FONT_PATH
 from workshop.image import style
 from workshop.image.sheet import (
     CONTENT_TOP_Y,
+    CONTENT_WIDTH,
     draw_scale_bar,
     draw_title,
     encode_png,
@@ -202,17 +203,26 @@ def frame_view(view: View, bounds: Bounds, size: tuple[int, int], inset: tuple[f
     return Framing(centre, forward, right, up, size, float(1 / mm_per_pixel))
 
 
-def frame_panel(view: View, bounds: Bounds) -> Framing:
-    """The framing of a panel, which is as wide as the content of a sheet and as tall as the box needs.
+def frame_panel(
+    view: View,
+    bounds: Bounds,
+    width: int = CONTENT_WIDTH,
+    max_height: int = style.MAX_PANEL_HEIGHT,
+) -> Framing:
+    """The framing of a panel, which has this width and is as tall as the box needs.
 
-    The height stays within its limits. A box that would be taller is scaled down to fit.
+    The width is that of the content of a sheet unless given. The height stays within MIN_PANEL_HEIGHT and
+    `max_height`. A box that would be taller is scaled down to fit.
     """
-    width = style.IMAGE_WIDTH - 2 * style.MARGIN
     inset = (style.PANEL_INSET, style.PANEL_INSET)
-    framing = frame_view(view, bounds, (width, style.MAX_PANEL_HEIGHT), inset)
+    framing = frame_view(view, bounds, (width, max_height), inset)
+    return replace(framing, size=(width, panel_height(framing, bounds)))
+
+
+def panel_height(framing: Framing, bounds: Bounds) -> int:
+    """The height of a panel that holds the box at the scale of the framing, at least MIN_PANEL_HEIGHT."""
     rows = [framing.pixel(corner)[1] for corner in trimesh.bounds.corners(bounds)]
-    height = max(style.MIN_PANEL_HEIGHT, round(max(rows) - min(rows)) + 2 * style.PANEL_INSET)
-    return replace(framing, size=(width, height))
+    return max(style.MIN_PANEL_HEIGHT, round(max(rows) - min(rows)) + 2 * style.PANEL_INSET)
 
 
 def frame_camera(camera: pv.Camera, framing: Framing, bounds: Bounds) -> None:
@@ -274,18 +284,27 @@ def render_scene(scene: Scene, views: Sequence[str], bounds: Bounds) -> dict[str
     return dict(zip(views, render_framings(scene, framings, bounds), strict=True))
 
 
-def draw_view_sheet(part: str, view_name: str, rendered: RenderedScene) -> bytes:
+def format_size(bounds: Bounds) -> str:
+    """The width, length and height of the box in mm, as the note of a sheet gives them."""
+    size = " \N{MULTIPLICATION SIGN} ".join(f"{extent:.1f}" for extent in bounds[1] - bounds[0])
+    return f"{size} mm"
+
+
+def draw_view_sheet(part: str, view_name: str, rendered: RenderedScene, *, is_added: bool) -> bytes:
     """The render of one view of a part or the assembly as a PNG file.
 
-    The title names the part and the view, and the note gives the bounding size. A flat view has a scale bar.
+    The title names the part and the view, and says when the part is added. The note gives the bounding size. A flat
+    view has a scale bar.
     """
     panel = rendered.panels[view_name]
     bounds = rendered.scene.bounds
     image = new_sheet(panel.height)
     image.paste(panel, (style.MARGIN, CONTENT_TOP_Y))
     draw = ImageDraw.Draw(image)
-    size = " \N{MULTIPLICATION SIGN} ".join(f"{extent:.1f}" for extent in bounds[1] - bounds[0])
-    draw_title(draw, f"{part} · {view_name}", f"{size} mm")
+    title = f"{part} · {view_name}"
+    if is_added:
+        title += " · added"
+    draw_title(draw, title, format_size(bounds))
     view = VIEWS[view_name]
     if view.is_flat:
         draw_scale_bar(draw, frame_panel(view, bounds).pixels_per_mm)
