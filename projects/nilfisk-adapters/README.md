@@ -28,6 +28,7 @@ Both adapters:
 Bosch GCM 8 SJL:
 
 - PETG.
+- A higher nozzle temperature helps the layers of the clips bond.
 - Print the adapter as it is exported, with the hose end on the plate and the spigot up.
 - Support inside the hose socket, under the hose stop and under the mouth step.
 - Support outside, between the collar edge and the flat top of each hook.
@@ -56,7 +57,6 @@ Each clip moves in a channel. Below the clip, the floor of the channel slopes ou
 
 Limits:
 
-- The fit on the saw is not tested.
 - Dust leaves a channel only by gravity or moving air.
 - The 45 mm inside diameter of the port comes from a web page and is not measured.
 
