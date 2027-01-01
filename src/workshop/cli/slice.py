@@ -166,7 +166,7 @@ def sliced_file_results(
     """
     # Imported here because loading the CAD libraries takes seconds.
     from workshop.slice.check import bridge_results, seam_results, wall_results
-    from workshop.slice.drawing import draw_findings, draw_layer
+    from workshop.slice.drawing import SlicedLayer, draw_findings, draw_layer
     from workshop.slice.gcode import read_sliced_file
 
     process, heights = settings.process, settings.heights
@@ -200,14 +200,15 @@ def sliced_file_results(
     findings_z = {place.z for result in results for place in result.places}
     name = f"{part_file.stem}.{slicer}"
     for number, (below, layer) in enumerate(zip([None, *layers[:-1]], layers, strict=True), start=1):
+        sliced_layer = SlicedLayer(mesh.part.name, slicer, number, layer, below)
         images = []
         if layer.top_z in findings_z:
-            images.append(("png", draw_findings(layer, below, results)))
+            images.append(("findings.png", draw_findings(sliced_layer, results)))
         if any(layer is whole_layer for whole_layer in whole_layers):
-            images.append(("layer.png", draw_layer(layer, below)))
-        for extension, image in images:
-            image_file = sliced_file.with_name(f"{name}.z{layer.top_z:g}.{extension}")
-            image.save(image_file)
+            images.append(("png", draw_layer(sliced_layer)))
+        for suffix, image in images:
+            image_file = sliced_file.with_name(f"{name}.layer-z{layer.top_z:g}.{suffix}")
+            image_file.write_bytes(image)
             typer.echo(f"{image_file.relative_to(repository)} (layer {number})")
     return results
 
