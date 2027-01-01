@@ -90,9 +90,9 @@ def write_stl(mesh: trimesh.Trimesh, path: Path) -> None:
 def write_3mf(mesh: PartMesh, path: Path) -> None:
     """Writes one object whose bodies can each get their own filament.
 
-    Besides geometry, names and seam painting, the file holds the painted brim ears and the object settings listed in
-    docs/modeling-rules.md. Bambu Studio reads the names of the bodies from Metadata/model_settings.config and otherwise
-    names them after the object.
+    Besides geometry, names and seam painting, the file holds the painted brim ears and the object settings described
+    in docs/modeling-rules.md. Bambu Studio reads the names of the bodies from Metadata/model_settings.config and
+    otherwise names them after the object.
     """
     part = mesh.part
     object_name = attribute(part.object_name or part.name)

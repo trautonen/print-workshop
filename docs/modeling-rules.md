@@ -83,12 +83,16 @@ A project whose parts depend on the size of the printer adds a parameter named `
 
 ## Object settings in Bambu projects
 
-The export writes these object settings into a Bambu project, and no others:
+A 3MF file that the export writes must not mess up anything for the person who opens it. It says only things about its own parts, such as names, places, painted seams and settings of a single part or body. It does not change or replace the user's printer, filament or process presets, holds no G-code and does not affect other parts on the plate. Nothing written into it makes Bambu Studio show a warning or an error. Bambu Studio can still show its general notice that a 3MF file is not from Bambu Lab, which it shows for files of other programs.
+
+A new setting needs a reason, a description in this section, and a check that the file still opens in Bambu Studio and slices well.
+
+The export writes these object settings into a Bambu project:
 
 - `brim_type = brim_ears`, on an object with painted ears.
 - `brim_object_gap`, on an object with painted ears when the part gives a `gap`. A smaller gap makes the ear hold better and makes it harder to remove. Without a `gap`, the process preset decides.
-- `bridge_angle = 45`, on a Gridfinity or storage grid box with more than one foot, whose part gives a `bridge_direction`. The lines of external bridges run at 45 degrees on the plate, so wherever Bambu Studio bridges a groove, the lines cross it diagonally, in both groove directions. Without the setting, Bambu Studio chooses one direction itself, which can run along some of the grooves. The angle does not follow a turn of the object in Bambu Studio, so only quarter turns keep the lines diagonal to the grooves.
-- `wall_generator = arachne`, on every storage grid box, including boxes with one foot, and not on frames. Bambu Studio prints the walls of the box with Arachne as whole loops. It does so also when the process preset is set to Classic. Classic fills the middle of 1.2 mm walls with separate pieces, along the sides and in the corners. With 0.8 and 1.2 mm walls, it also splits the top layer of the rim at the corners.
+- `bridge_angle = 45`, on an object whose part gives a `bridge_direction`. The lines of external bridges run at 45 degrees on the plate. Grooves can run in two directions, such as those between the feet of a box. Wherever Bambu Studio bridges such a groove, the lines cross it diagonally, in both groove directions. Without the setting, Bambu Studio chooses one direction itself, which can run along some of the grooves. The angle does not follow a turn of the object in Bambu Studio, so only quarter turns keep the lines diagonal to the grooves.
+- `wall_generator = arachne`, on an object whose part gives a `wall_generator`. Bambu Studio prints the walls of the object with Arachne as whole loops. It does so also when the process preset is set to Classic. In a storage grid box, for example, Classic fills the middle of 1.2 mm walls with separate pieces, along the sides and in the corners. With 0.8 and 1.2 mm walls, it also splits the top layer of that box's rim at the corners.
 
 Bambu Studio keeps these settings when it opens the 3MF file as a project. It drops them when the file is added to a project that is already open and, when several files are opened at once, for all files but the first.
 
