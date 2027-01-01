@@ -83,9 +83,9 @@ A project whose parts depend on the size of the printer adds a parameter named `
 
 ## Object settings in Bambu projects
 
-A 3MF file that the export writes must not mess up anything for the person who opens it. It says only things about its own parts, such as names, places, painted seams and settings of a single part or body. It does not change or replace the user's printer, filament or process presets, holds no G-code and does not affect other parts on the plate. Nothing written into it makes Bambu Studio show a warning or an error. Bambu Studio can still show its general notice that a 3MF file is not from Bambu Lab, which it shows for files of other programs.
+An exported 3MF file describes only its own parts: their names, shapes, painted seams, painted brim ears and object settings. It contains no G-code and no printer, filament or process presets, and it does not affect other parts on the plate. It opens in Bambu Studio without errors or warnings, except the general notice that the file is not from Bambu Lab.
 
-A new setting needs a reason, a description in this section, and a check that the file still opens in Bambu Studio and slices well.
+Before adding a setting, check that the file still opens in Bambu Studio and slices well. Describe the setting and the reason for it in this section.
 
 The export writes these object settings into a Bambu project:
 

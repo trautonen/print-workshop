@@ -31,7 +31,7 @@ Slicing is optional: local checks and CI do not run it, and its images are for l
 - Never add files of `private/` to this repository. It is a separate git repository, so commit them from inside it.
 - Never clear or delete an output folder. Overwrite generated files by name.
 - Never open, check or change the owner's presets in Bambu Studio's user folder.
-- Never let the export write anything into a 3MF file that messes up something for the person who opens it: nothing that changes or replaces their printer, filament or process presets, holds G-code, affects other parts on the plate or makes Bambu Studio show a warning or an error. A file may hold settings of its own parts. See [Object settings in Bambu projects](docs/modeling-rules.md#object-settings-in-bambu-projects).
+- Never write G-code or printer, filament or process presets into an exported 3MF file. Write only settings of its own parts, as described in [Object settings in Bambu projects](docs/modeling-rules.md#object-settings-in-bambu-projects).
 - Never run `git clean` with `-x` or `-X`. It deletes ignored files that cannot be restored, such as `plans/`, `scratch/` and `*.local.toml`, and with a second `-f` also `private/`.
 
 ## Working files
