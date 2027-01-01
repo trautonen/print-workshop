@@ -42,11 +42,10 @@ Each `[[box]]` makes one box. A config without `[[box]]` makes only the frame.
 - 0.4 mm nozzle and 0.2 mm layers, with adaptive layer height off.
 - The parts print as they stand.
 - No supports.
-- Brim ears only where the config sets them, see [Brim ears](#brim-ears).
+- Brim ears only where the config sets them. They are painted in the `.3mf` file, see [Brim ears](#brim-ears).
 - The `.3mf` file sets the [wall generator](#wall-generator) to "Arachne" on every box.
 - The `.3mf` file holds [painted seams](#seams) on every box.
 - The `.3mf` file sets the [bridge direction](#bridge-lines) to 45 on boxes with more than one foot.
-- The `.3mf` file holds painted [brim ears](#brim-ears) on the boxes and frames whose config sets them.
 - Open each `.3mf` file on its own in Bambu Studio as a project, see [Object settings](#object-settings).
 
 ## Assembly
@@ -126,15 +125,15 @@ The `.3mf` file of every box sets the wall generator to "Arachne". Frames do not
 
 ## Frame size and splitting
 
-- A 4x4 frame with `grid` is 200 mm wide. The largest frame with `grid` that the X2D prints in one piece is 5x5, which is 250 mm wide and fits only its Direct Drive nozzle.
-- A frame with `area` in one piece can be up to 256 mm wide and long on the X2D. It fits only its Direct Drive nozzle when both its width and its length are above 235.5 mm. When at least one of them is 235.5 mm or less, the frame also fits the Bowden nozzle, if needed turned by 90 degrees on the plate.
-- A larger frame is split along the cell lines, through the middle of a ridge, into the fewest pieces that fit the nozzle with the largest reach, which is Direct Drive on the X2D. The pieces are exported as `frame_1`, `frame_2` and so on, numbered from left to right and then from front to back. A frame in one piece is exported as `frame`.
+- A 4x4 frame with `grid` is 200 by 200 mm and a 5x5 frame is 250 by 250 mm. Each needs a plate of at least that size to print in one piece.
+- A frame that is too large for the printer is split along the cell lines, through the middle of a ridge, into the fewest pieces that fit. The splitting does not turn the frame to make it fit. On a printer with several nozzles, the one that reaches the largest area decides.
+- The pieces are exported as `frame_1`, `frame_2` and so on, numbered from left to right and then from front to back. A frame in one piece is exported as `frame`.
 
 ## Brim ears
 
 Brim ears hold the corners of a part on the plate. They are only in the `.3mf` file. A smaller gap makes an ear hold better and makes it harder to remove. Each piece of a split frame gets its own ears.
 
-The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs about 261 mm with the default rounded corners and about 262 mm with square corners. Both are more than the 256 mm of the X2D. Set `max_piece_cells` to split the frame and make room.
+The check of the printer size and the splitting of the frame do not count the ears, so a frame near the size of the plate needs room for them. For example, a 5x5 frame is 250 mm wide. With 12 mm ears it needs a plate of about 261 mm with the default rounded corners and about 262 mm with square corners. If your plate is smaller, set `max_piece_cells` to split the frame.
 
 ## Seams
 
@@ -150,7 +149,7 @@ The seams of every box are always painted, and no config key turns them off or m
 
 ## Bridge lines
 
-The `.3mf` file of every box with more than one foot also sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves. The height of the flat roof of each groove is made for 0.2 mm layers.
+The `.3mf` file of every box with more than one foot sets the direction of the lines in external bridges to 45 degrees on the plate, diagonal to the grooves in both directions. Boxes with one foot and frames do not have this setting. It is only in the `.3mf` file. Turn a box on the plate only by quarter turns, so that the lines stay diagonal to the grooves. The height of the flat roof of each groove is made for 0.2 mm layers.
 
 ## Object settings
 
