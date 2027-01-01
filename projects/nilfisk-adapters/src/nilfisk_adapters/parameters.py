@@ -5,6 +5,8 @@
 # adapter is an edited version of the original adapter by Sam, and the reference adapters keep the hose socket of the
 # original.
 
+LAYER_HEIGHT = 0.16
+
 CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
 
 # The diameters at the mating face, where a spigot joins the hose socket. Measured on the reference adapters. The hose

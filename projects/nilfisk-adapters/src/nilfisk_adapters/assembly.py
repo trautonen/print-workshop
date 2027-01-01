@@ -23,6 +23,7 @@ from .parameters import (
     BOSCH_THROAT_LIP_FROM_AXIS,
     DEWALT_THROAT_LIP_FROM_AXIS,
     DEWALT_THROAT_LIP_FROM_AXIS_AT_HOSE_STOP,
+    LAYER_HEIGHT,
 )
 
 
@@ -53,7 +54,12 @@ def build(config: NilfiskAdaptersConfig) -> Model:
     adapter = socket + spigot.build()
     object_name = f"nilfisk adapter {config.tool}"
     part = Part(
-        "adapter", adapter, print_rotation=spigot.print_rotation, filament=Filament.PETG, object_name=object_name
+        "adapter",
+        adapter,
+        print_rotation=spigot.print_rotation,
+        layer_height=LAYER_HEIGHT,
+        filament=Filament.PETG,
+        object_name=object_name,
     )
     return Model(parts=[part])
 
