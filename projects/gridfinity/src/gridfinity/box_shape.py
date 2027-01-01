@@ -28,6 +28,7 @@ from .parameters import (
     LEDGE_INSET,
     LIP_HEIGHT,
     MAX_LABEL_WIDTH,
+    POCKET_DEPTH,
     POCKET_FRONT_WALL_THICKNESS,
     POCKET_LENGTH_CLEARANCE_PER_SIDE,
     SHELF_BELOW_RIM,
@@ -191,7 +192,12 @@ class BoxShape:
 
     @property
     def label_bottom_z(self) -> float:
+        """The underside of the label insert, with its face flush with the shelf top."""
         return self.shelf_top_z - LABEL_THICKNESS
+
+    @property
+    def pocket_floor_z(self) -> float:
+        return self.shelf_top_z - POCKET_DEPTH
 
     @property
     def pocket_width(self) -> float:

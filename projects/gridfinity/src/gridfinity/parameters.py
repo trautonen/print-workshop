@@ -18,6 +18,15 @@ class PocketClearance:
     """At the back wall."""
 
 
+@dataclass(frozen=True)
+class RibReach:
+    """How far a rib reaches from its wall of the label insert's pocket, so the clearance is included."""
+
+    catch: float
+    step: float | None = None
+    """Of the step under the catch. Without it, the rib has no step."""
+
+
 CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
 
 # Gridfinity standard, from Gridfinity Rebuilt src/core/standard.scad.
@@ -146,24 +155,29 @@ SHELF_DEPTH_STEPS_PER_MM = 10
 MIN_SHELF_DEPTH_FOR_TEXT = 7.5
 
 # Label insert. It goes into a pocket that ends at the lip's ledge. Ribs on the pocket's front and back walls click
-# into a groove round the label. The label prints face down at 0.08 mm layers with a first layer of 0.16 mm, so the
-# groove and the lip under it start on a layer. The box prints at 0.2 mm layers, which puts the underside of a rib at
-# 0.4 mm above the pocket floor and leaves the lip 0.08 mm of space. The label can then tilt in with its back edge first
-# but hardly moves up and down. The label fills the finger notch in the shelf's front and is lifted out by that tab.
+# into grooves along the label's front and back edges. Its two short sides have no groove. The label prints face down
+# at 0.08 mm layers with a first layer of 0.16 mm, and the box prints at 0.2 mm layers. The heights of the grooves and
+# of the ribs follow from those layers. The label fills the finger notch in the shelf's front and is lifted out by that
+# tab.
 LABEL_LAYER_HEIGHT = 0.08
 LABEL_FIRST_LAYER_HEIGHT = 0.16
-LABEL_THICKNESS = 1.2
-LABEL_CORNER_RADIUS = 1.0
+BOX_LAYER_HEIGHT = 0.2
+LABEL_THICKNESS = LABEL_FIRST_LAYER_HEIGHT + 15 * LABEL_LAYER_HEIGHT
+# Below the shelf top. It is more than LABEL_THICKNESS, because a printed label rests on the pocket floor with its face
+# 0.04 mm below the shelf top.
+POCKET_DEPTH = 7 * BOX_LAYER_HEIGHT
+LABEL_FRONT_CORNER_RADIUS = 1.0
+LABEL_BACK_CORNER_RADIUS = 2.0
 # Not a named fit, because the snap-in label needs its own clearance. Its test print is examples/test_label_insert.toml.
 LABEL_WIDTH_CLEARANCE_PER_SIDE = 0.12
 # Smaller than in the width, because the label is pushed against the back wall when it goes in, and the clearance of
 # both sides is then at the front ribs.
 LABEL_LENGTH_CLEARANCE_PER_SIDE = 0.08
 # PETG has less clearance, because label inserts always print in PLA, and a PLA label sits looser in a PETG pocket than
-# in a PLA pocket of the same size.
+# in a PLA pocket of the same size. The whole difference is at the front wall.
 POCKET_LENGTH_CLEARANCE_PER_SIDE = {
     Filament.PLA: PocketClearance(front=LABEL_LENGTH_CLEARANCE_PER_SIDE, back=LABEL_LENGTH_CLEARANCE_PER_SIDE),
-    Filament.PETG: PocketClearance(front=0.01, back=LABEL_LENGTH_CLEARANCE_PER_SIDE),
+    Filament.PETG: PocketClearance(front=0.0, back=LABEL_LENGTH_CLEARANCE_PER_SIDE),
 }
 POCKET_FRONT_WALL_THICKNESS = 1.2
 POCKET_SIDE_WALL_THICKNESS = 1.5
@@ -182,23 +196,35 @@ TAB_WIDTH = 19 * LABEL_LINE_WIDTH
 # examples/test_label_insert.toml.
 TAB_CLEARANCE_PER_SIDE = 0.18
 NOTCH_WIDTH = TAB_WIDTH + 2 * TAB_CLEARANCE_PER_SIDE
-RIB_REACH = 0.3  # From the pocket wall, so it includes the clearance.
-RIB_HEIGHT = 0.35  # At the wall.
-RIB_TIP_HEIGHT = 0.25  # Lower than at the wall, because the rib's top slopes down to guide the label over it.
-RIB_ABOVE_POCKET_FLOOR = 0.45
+FRONT_RIB_REACH = RibReach(catch=0.3, step=0.06)
+BACK_RIB_REACH = RibReach(catch=0.2)
+# The slicer cuts each layer at its middle height. A face this far above a layer boundary is clear of the middles, so a
+# rib prints in exactly the layers between its faces.
+RIB_ABOVE_LAYER_BOUNDARY = 0.05
+RIB_STEP_BOTTOM_ABOVE_POCKET_FLOOR = 2 * BOX_LAYER_HEIGHT + RIB_ABOVE_LAYER_BOUNDARY
+RIB_CATCH_BOTTOM_ABOVE_POCKET_FLOOR = 3 * BOX_LAYER_HEIGHT + RIB_ABOVE_LAYER_BOUNDARY
+RIB_CATCH_TOP_ABOVE_POCKET_FLOOR = 5 * BOX_LAYER_HEIGHT + RIB_ABOVE_LAYER_BOUNDARY
 MAX_FRONT_RIB_WIDTH = 18.0  # Of each of the two front ribs, one on each side of the finger notch.
-# From the end of a rib to the nearest corner of the pocket or the finger notch. The inside seam is painted in the back
-# right corner, and the overhang of a rib can sag next to it.
-MIN_RIB_END_MARGIN = 0.5
-# The reach of a rib grows from nothing to RIB_REACH over this much of its width at each end, so that the overhang
+MIN_FRONT_RIB_END_MARGIN = 0.5  # From the end of a front rib to the nearest corner of the pocket or the finger notch.
+# From each end of the label to the end of the back rib. The overhang starts well after the rounded corner, which leaves
+# room for the drop that prints at the end of the rib.
+BACK_RIB_END_MARGIN = 4.0
+# The reach of a rib grows from nothing to its full value over this much of its width at each end, so that the overhang
 # starts gradually.
 RIB_TAPER_WIDTH = 1.0
 RIB_ROOT_DEPTH = 0.1  # Inside the wall, to join it.
-LABEL_LIP_THICKNESS = LABEL_FIRST_LAYER_HEIGHT + 2 * LABEL_LAYER_HEIGHT  # From the label's underside to the groove.
-LABEL_LIP_CHAMFER = 0.12  # At 45 degrees on the lip's lower edge, so it slides over the rib.
-GROOVE_DEPTH = 0.3
-GROOVE_HEIGHT = 0.56
-TAB_KEEP_OUT = 0.01  # Keeps the groove and the chamfer from leaving a skin on the tab.
+# The thickness of the label's front and back lips, from its underside to a groove. A lip is thinner at its edge than at
+# its root, next to the body of the label. A groove therefore has a smaller depth just above the edge thickness and its
+# full depth from the root thickness up. Depth is measured inward from the label's edge.
+LABEL_LIP_EDGE_THICKNESS = 6 * LABEL_LAYER_HEIGHT
+LABEL_LIP_ROOT_THICKNESS = 7 * LABEL_LAYER_HEIGHT
+GROOVE_TOP_ABOVE_LABEL_BOTTOM = 13 * LABEL_LAYER_HEIGHT
+FRONT_GROOVE_DEPTH_AT_LIP_EDGE = 0.2
+FRONT_GROOVE_DEPTH_AT_LIP_ROOT = 0.26
+BACK_GROOVE_DEPTH_AT_LIP_EDGE = 0.22
+BACK_GROOVE_DEPTH_AT_LIP_ROOT = 0.3
+LABEL_LOWER_EDGE_CHAMFER = 0.12  # At 45 degrees, so the label's front and back lips slide over the ribs.
+TAB_KEEP_OUT = 0.01  # Keeps the grooves and the chamfer from leaving a skin on the tab.
 
 # Label text.
 # Of the capitals. At 5 mm the font's vertical strokes are 1.0 mm wide and its horizontal strokes about 0.8 mm.
@@ -208,10 +234,9 @@ MIN_TEXT_HEIGHT = 3.0
 SHELF_TEXT_DEPTH = 0.6  # Three layers of 0.2 mm.
 INSERT_TEXT_DEPTH = LABEL_FIRST_LAYER_HEIGHT + 2 * LABEL_LAYER_HEIGHT
 SHELF_TEXT_SIDE_MARGIN = 2.0  # From the box walls.
-# Two lines, between the text and the groove at an end of the label insert.
-MIN_BODY_WIDTH_BESIDE_GROOVE = 2 * LABEL_LINE_WIDTH
-# From the ends of the label insert, which stand clear of the box walls.
-INSERT_TEXT_SIDE_MARGIN = GROOVE_DEPTH + MIN_BODY_WIDTH_BESIDE_GROOVE
+# From the ends of the label insert, which stand clear of the box walls. It leaves at least two 0.4 mm lines of label
+# beside the text, measured from left to right.
+INSERT_TEXT_SIDE_MARGIN = 1.1
 INSERT_TEXT_FRONT_MARGIN = 1.4  # From the front edge of the label insert.
 TEXT_MARGIN = 1.0  # Above the capitals and below the descenders.
 

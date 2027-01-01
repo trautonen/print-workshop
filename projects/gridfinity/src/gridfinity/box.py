@@ -25,7 +25,8 @@ from .parameters import (
     FLOOR_TOP_Z,
     FOOT_PROFILE,
     HEIGHT_UNIT,
-    LABEL_CORNER_RADIUS,
+    LABEL_BACK_CORNER_RADIUS,
+    LABEL_FRONT_CORNER_RADIUS,
     LEDGE_BELOW_RIM,
     LEDGE_INSET,
     LIP_PROFILE,
@@ -97,7 +98,7 @@ def check_shelf(shape: BoxShape) -> None:
             f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf leaves no opening at the front of the box. "
             f"Use a shelf_depth of at most {min(below_limit, deepest_for_height):g} mm"
         )
-    if shape.holds_insert and shape.label_length <= 2 * LABEL_CORNER_RADIUS:
+    if shape.holds_insert and shape.label_length <= LABEL_FRONT_CORNER_RADIUS + LABEL_BACK_CORNER_RADIUS:
         raise WorkshopError(
             f"box {shape.number}: a {shape.shelf_depth:g} mm shelf has no room for a label insert. "
             "Use a deeper shelf_depth"
