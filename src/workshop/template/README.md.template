@@ -1,13 +1,27 @@
 # $name
 
+<!-- Say what the part is for, and give the command that builds it. Test prints, fit tests, "not proven" remarks and lists of what to check on a print or in the slicer preview belong in the pull request. A README names no printer and states facts such as the required plate size instead. -->
+
 What the part is for.
 
 ```sh
 uv run workshop build $name
 ```
 
+<!-- For a parametric project, add a Config section here: a table with the columns Key, Default and Meaning. The build command then also needs --config with an example file. -->
+
 ## Print settings
+
+<!-- Use plain bullets with one fact each, in this order: filament, nozzle and layer height, print position, supports, brim, walls and infill, then what the .3mf file sets. -->
 
 ## Assembly
 
+<!-- Say how the parts go together and which hardware they need. -->
+
+<!-- Give each longer explanation, such as seams, brim ears or stacking, its own section here. -->
+
+<!-- For a parametric project, add an Examples section here: one line on what each example file shows. -->
+
 ## Credits
+
+<!-- Use the form "[Name](link) by Author, licence: what was taken from it". -->

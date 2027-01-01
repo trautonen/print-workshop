@@ -14,9 +14,11 @@ uv run workshop build fit-test-plate --config projects/fit-test-plate/examples/p
 
 ## Print settings
 
-- 0.4 mm nozzle, 0.2 mm layers, no supports.
+- PLA or PETG: the one that `filament` in the config names, which is the filament of your real parts.
+- 0.4 mm nozzle and 0.2 mm layers.
 - All seven parts fit on one plate and already lie the right way up.
-- Use the filament and settings of your real parts.
+- No supports.
+- Use the settings of your real parts for the rest.
 
 ## Assembly
 
@@ -35,6 +37,11 @@ Hardware: M3 x 14 (two), M4 x 14 and M5 x 14 button heads, M4 x 12 slotted cylin
 | `drop_in` | Put an SD card in the slot | It goes in and out easily |
 | `sliding` | Drop the block into the channel | It slides freely |
 | `hinge` | Put the leaf between the ears and the pin through both | It turns freely without much play |
+
+## Examples
+
+- [examples/petg.toml](examples/petg.toml): the test pieces with the clearances of PETG.
+- [examples/pla.toml](examples/pla.toml): the test pieces with the clearances of PLA.
 
 ## Credits
 
