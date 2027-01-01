@@ -13,7 +13,6 @@ from .parameters import (
     LABEL_CORNER_RADIUS,
     LABEL_LENGTH_CLEARANCE_PER_SIDE,
     LABEL_THICKNESS,
-    LABEL_WIDTH_CLEARANCE_PER_SIDE,
     MAX_FRONT_RIB_WIDTH,
     MIN_RIB_END_MARGIN,
     NOTCH_WIDTH,
@@ -27,21 +26,24 @@ from .parameters import (
 
 
 def label_pocket(shape: BoxShape) -> Shape:
-    """The space from the underside of the label up to the ledge, larger than the label by the clearance."""
-    outline = label_outline(shape, LABEL_WIDTH_CLEARANCE_PER_SIDE, LABEL_LENGTH_CLEARANCE_PER_SIDE)
+    """The space from the underside of the label up to the ledge, in which the label sits."""
+    outline = label_shaped_outline(
+        shape.pocket_width,
+        shape.pocket_length,
+        shape.pocket_centre_y,
+        LABEL_CORNER_RADIUS + LABEL_LENGTH_CLEARANCE_PER_SIDE,
+    )
     return Pos(0, 0, shape.label_bottom_z) * extrude(outline, shape.ledge_z - shape.label_bottom_z)
 
 
-def label_outline(
-    shape: BoxShape, width_clearance_per_side: float = 0.0, length_clearance_per_side: float = 0.0
-) -> Sketch:
-    """The outline where the label sits in the box, grown by the clearances per side for its pocket."""
-    outline = RectangleRounded(
-        shape.label_width + 2 * width_clearance_per_side,
-        shape.label_length + 2 * length_clearance_per_side,
-        LABEL_CORNER_RADIUS + length_clearance_per_side,
-    )
-    return Pos(0, (shape.label_front_y + shape.label_back_y) / 2) * outline
+def label_outline(shape: BoxShape) -> Sketch:
+    """The outline of the label where it sits in the box."""
+    return label_shaped_outline(shape.label_width, shape.label_length, shape.label_centre_y, LABEL_CORNER_RADIUS)
+
+
+def label_shaped_outline(width: float, length: float, centre_y: float, corner_radius: float) -> Sketch:
+    """The form that the label and its pocket share, centred on X = 0 and on `centre_y`."""
+    return Pos(0, centre_y) * RectangleRounded(width, length, corner_radius)
 
 
 def pocket_ribs(shape: BoxShape) -> list[Shape]:
@@ -51,16 +53,14 @@ def pocket_ribs(shape: BoxShape) -> list[Shape]:
     the tab. The back rib ends just before the corners of the pocket. Each front rib is centred between the finger notch
     and the end of the straight front wall.
     """
-    front_wall_y = shape.label_front_y - LABEL_LENGTH_CLEARANCE_PER_SIDE
-    back_wall_y = shape.label_back_y + LABEL_LENGTH_CLEARANCE_PER_SIDE
     straight_width = shape.label_width - 2 * LABEL_CORNER_RADIUS
     front_width = min((straight_width - NOTCH_WIDTH) / 2 - 2 * MIN_RIB_END_MARGIN, MAX_FRONT_RIB_WIDTH)
     front_centre_x = (straight_width + NOTCH_WIDTH) / 4
-    front_rib = pocket_rib(shape, front_wall_y, front_width, inward=1)
+    front_rib = pocket_rib(shape, shape.pocket_front_y, front_width, inward=1)
     return [
         Pos(-front_centre_x, 0, 0) * front_rib,
         Pos(front_centre_x, 0, 0) * front_rib,
-        pocket_rib(shape, back_wall_y, straight_width - 2 * MIN_RIB_END_MARGIN, inward=-1),
+        pocket_rib(shape, shape.pocket_back_y, straight_width - 2 * MIN_RIB_END_MARGIN, inward=-1),
     ]
 
 
@@ -88,7 +88,7 @@ def finger_notch(shape: BoxShape) -> Shape:
     """The notch that cuts through the shelf's front between the front ribs."""
     # No further forward than the opening, so that the notch cuts neither the front wall nor the lip.
     front_y = max(shape.shelf_front_y - CUT_OVERSHOOT, shape.opening_front_y)
-    back_y = shape.label_front_y - LABEL_LENGTH_CLEARANCE_PER_SIDE + CUT_OVERSHOOT
+    back_y = shape.pocket_front_y + CUT_OVERSHOOT
     height = LABEL_THICKNESS + CUT_OVERSHOOT
     notch = Box(NOTCH_WIDTH, back_y - front_y, height, align=(Align.CENTER, Align.MIN, Align.MIN))
     return Pos(0, front_y, shape.label_bottom_z) * notch

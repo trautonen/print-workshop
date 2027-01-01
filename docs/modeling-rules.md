@@ -292,7 +292,7 @@ def build(config: SdCardBoxConfig) -> Model:
     )
 ```
 
-- A project with one filament has a `CATALOGUE` constant in `parameters.py`, as in the parameter block above. A project whose filament comes from its config calls `catalogue_for` in `build` in `assembly.py`. It passes the catalogue to `joint.py` and to every part that needs a fit. It passes the filament to every `Part`, with or without a fit. Joint functions take the catalogue as an argument in both cases.
+- A project with one filament has a `CATALOGUE` constant in `parameters.py`, as in the parameter block above. A project whose filament comes from its config calls `catalogue_for` in `build` in `assembly.py`. It passes the catalogue to `joint.py` and to every part that needs a fit. It passes the filament to every `Part` that prints in it, with or without a fit. Joint functions take the catalogue as an argument in both cases.
 - Without `nut_trap`, the screw cuts its thread into a pilot hole. Only wood screws can do that.
 - `workshop build` and `workshop check` report a screw, washer or nut that runs into plastic, a nut that cannot be pushed in, a screw that is too short for its nut, a tip that comes out, less than 2.5 mm of plastic round a hole or nut, a head or nut with no plastic to rest on, and a head that a screwdriver cannot reach. They also report hardware that runs into other hardware.
 - Set `tip_may_show=True` when the tip may come out, for example with a nut that is pushed in along the screw.

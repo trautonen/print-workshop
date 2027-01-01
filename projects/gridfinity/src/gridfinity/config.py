@@ -7,6 +7,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, PositiveFloat, PositiveInt, model_validator
 from pydantic.types import StringConstraints
 
+from workshop.filament import Filament
 from workshop.model import BrimEars
 
 from .parameters import (
@@ -90,6 +91,7 @@ class BaseplateConfig(BrimEarConfig):
     margin: NonNegativeFloat = DEFAULT_AREA_MARGIN
     magnets: Magnets = Magnets.NONE
     floor: Floor = Floor(DEFAULT_BASEPLATE_FLOOR)
+    filament: Filament = Filament.PLA
 
     @model_validator(mode="after")
     def check_area_or_grid(self) -> Self:
@@ -155,6 +157,7 @@ class BoxConfig(BrimEarConfig):
     shelf_depth: PositiveFloat = DEFAULT_SHELF_DEPTH
     text_height: float = Field(default=DEFAULT_TEXT_HEIGHT, ge=MIN_TEXT_HEIGHT)
     wall: float = Field(default=DEFAULT_WALL_THICKNESS, ge=MIN_WALL_THICKNESS, le=MAX_WALL_THICKNESS)
+    filament: Filament | None = None
 
     @model_validator(mode="after")
     def check_label(self) -> Self:

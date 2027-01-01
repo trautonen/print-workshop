@@ -1,8 +1,22 @@
 """Every dimension in mm, unless its comment says otherwise."""
 
 import math
+from dataclasses import dataclass
+
+from workshop.filament import Filament
 
 type Profile = list[tuple[float, float]]  # Each point is (z, inset from the outer face), from the bottom up.
+
+
+@dataclass(frozen=True)
+class PocketClearance:
+    """The clearances between the label and the walls of its pocket from front to back."""
+
+    front: float
+    """At the front wall."""
+    back: float
+    """At the back wall."""
+
 
 CUT_OVERSHOOT = 1.0  # How far a cut passes the surface it cuts, so that no skin remains.
 
@@ -145,6 +159,12 @@ LABEL_WIDTH_CLEARANCE_PER_SIDE = 0.12
 # Smaller than in the width, because the label is pushed against the back wall when it goes in, and the clearance of
 # both sides is then at the front ribs.
 LABEL_LENGTH_CLEARANCE_PER_SIDE = 0.08
+# PETG has less clearance, because label inserts always print in PLA, and a PLA label sits looser in a PETG pocket than
+# in a PLA pocket of the same size.
+POCKET_LENGTH_CLEARANCE_PER_SIDE = {
+    Filament.PLA: PocketClearance(front=LABEL_LENGTH_CLEARANCE_PER_SIDE, back=LABEL_LENGTH_CLEARANCE_PER_SIDE),
+    Filament.PETG: PocketClearance(front=0.01, back=LABEL_LENGTH_CLEARANCE_PER_SIDE),
+}
 POCKET_FRONT_WALL_THICKNESS = 1.2
 POCKET_SIDE_WALL_THICKNESS = 1.5
 # Does not follow nozzle_diameter, so that a label insert has the same size for both nozzles. Lines of 0.4 mm are also

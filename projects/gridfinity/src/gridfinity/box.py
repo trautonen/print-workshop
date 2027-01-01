@@ -191,5 +191,9 @@ def label_shelf(shape: BoxShape) -> Shape:
     ]
     if shape.holds_insert:
         # Up to the rim behind the ledge, so a box without a lip still has the pocket's back wall and rib.
-        outline[1:2] = [(shape.ledge_y, shape.shelf_top_z), (shape.ledge_y, shape.rim_z), (back_y, shape.rim_z)]
+        outline[1:2] = [
+            (shape.pocket_back_y, shape.shelf_top_z),
+            (shape.pocket_back_y, shape.rim_z),
+            (back_y, shape.rim_z),
+        ]
     return extrude(Plane.YZ * Polygon(*outline), shape.width / 2, both=True)

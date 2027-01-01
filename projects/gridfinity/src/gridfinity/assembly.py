@@ -27,11 +27,12 @@ def build(config: GridfinityConfig, printer: Printer) -> Model:
     baseplate = Baseplate.from_config(config.baseplate)
     check_baseplate(baseplate)
     check_widened(config, baseplate)
-    shapes = [BoxShape.from_config(number, box, baseplate) for number, box in enumerate(config.box, start=1)]
+    filament = config.baseplate.filament
+    shapes = [BoxShape.from_config(number, box, baseplate, filament) for number, box in enumerate(config.box, start=1)]
     for shape in shapes:
         check_box(shape, baseplate.grid)
     tiles = [
-        Part(f"tile_{number}", build_tile(baseplate, tile), brim_ears=config.baseplate.brim_ears)
+        Part(f"tile_{number}", build_tile(baseplate, tile), brim_ears=config.baseplate.brim_ears, filament=filament)
         for number, tile in enumerate(plate_tiles(baseplate.grid, printer), start=1)
     ]
     boxes = [box_part(shape, baseplate.magnets) for shape in shapes]
@@ -40,7 +41,9 @@ def build(config: GridfinityConfig, printer: Printer) -> Model:
 
 
 def box_part(shape: BoxShape, magnets: Magnets) -> Part:
-    """The part of a box, with shelf text as an inlay, slicer names, painted seam, brim ears and bridge direction."""
+    """The part of a box, with its filament, shelf text as an inlay, slicer names, painted seam, brim ears and bridge
+    direction.
+    """
     body, text = build_box(shape, magnets)
     return Part(
         f"box_{shape.number}",
@@ -51,6 +54,7 @@ def box_part(shape: BoxShape, magnets: Magnets) -> Part:
         seam=partial(seam_strokes, width=shape.width, length=shape.length),
         brim_ears=shape.brim_ears,
         bridge_direction=BridgeDirection.DIAGONAL if len(shape.cells) > 1 else None,
+        filament=shape.filament,
     )
 
 
