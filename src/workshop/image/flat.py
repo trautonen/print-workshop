@@ -15,13 +15,16 @@ from PIL import Image, ImageDraw
 
 from workshop.font import IMAGE_FONT_REGULAR
 from workshop.image import style
-from workshop.image.sheet import load_font, round_step
+from workshop.image.sheet import CONTENT_TOP_Y, CONTENT_WIDTH, load_font, round_step
 
+MIN_PLOT_HEIGHT = 240
 NUMBER_GAP = 4  # Between a tick and its number.
 # The room that the rulers take around a frame.
 RULER_LEFT_WIDTH = 96
 RULER_BOTTOM_HEIGHT = style.TICK_LENGTH + NUMBER_GAP + style.NOTE_SIZE
 RULER_TOP_HEIGHT = style.NOTE_SIZE + style.NOTE_SIZE // 2 + style.PADDING  # For the name of the upright axis.
+
+PLOT_WIDTH = CONTENT_WIDTH - RULER_LEFT_WIDTH
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,52 @@ class Frame:
         return self.pixels_from_corner(points) * style.SUPERSAMPLING
 
 
+def fit_scale(extents: NDArray[np.float64], size: tuple[int, int], max_pixels_per_mm: float = math.inf) -> float:
+    """The scale in pixels per mm at which `extents` in mm fill `size` in pixels up to style.PANEL_INSET on each side.
+
+    The scale is at most `max_pixels_per_mm`.
+    """
+    width, height = size
+    return float(
+        min(
+            (width - 2 * style.PANEL_INSET) / extents[0],
+            (height - 2 * style.PANEL_INSET) / extents[1],
+            max_pixels_per_mm,
+        )
+    )
+
+
+def frame_plot(
+    lowest: NDArray[np.float64],
+    highest: NDArray[np.float64],
+    max_height: int = style.MAX_PANEL_HEIGHT,
+    max_pixels_per_mm: float = math.inf,
+) -> Frame:
+    """The plot of the rectangle in mm from `lowest` to `highest`, below the title and beside the rulers.
+
+    The plot takes the width of the content, and the rectangle fills it up to the inset, at no more than
+    `max_pixels_per_mm`. The height of the plot stays within MIN_PLOT_HEIGHT and `max_height`. A rectangle that would be
+    taller is scaled down to fit.
+    """
+    extents = highest - lowest
+    pixels_per_mm = fit_scale(extents, (PLOT_WIDTH, max_height), max_pixels_per_mm)
+    height = max(MIN_PLOT_HEIGHT, round(extents[1] * pixels_per_mm) + 2 * style.PANEL_INSET)
+    centre = (lowest + highest) / 2
+    return Frame(
+        (float(centre[0]), float(centre[1])),
+        pixels_per_mm,
+        left=style.MARGIN + RULER_LEFT_WIDTH,
+        top=CONTENT_TOP_Y + RULER_TOP_HEIGHT,
+        width=PLOT_WIDTH,
+        height=height,
+    )
+
+
+def plot_legend_top_y(frame: Frame) -> int:
+    """The top of a legend below the plot of the frame, its bottom ruler and a gap."""
+    return frame.top + frame.height + RULER_BOTTOM_HEIGHT + style.GAP
+
+
 def fill_polygon(image: Image.Image, polygon: shapely.Polygon, frame: Frame, colour: str) -> None:
     """Fills the polygon into the enlarged image of the frame and leaves its holes as they are."""
     outline = frame.enlarged_pixels(shapely.get_coordinates(polygon.exterior))
@@ -77,13 +126,18 @@ def fill_polygon(image: Image.Image, polygon: shapely.Polygon, frame: Frame, col
     image.paste(colour, (*low.tolist(), *high.tolist()), mask)
 
 
-def outline_polygon(draw: ImageDraw.ImageDraw, polygon: shapely.Polygon, frame: Frame) -> None:
-    """Draws the outline of the polygon and of its holes into the enlarged image of the frame."""
+def outline_polygon(
+    draw: ImageDraw.ImageDraw, polygon: shapely.Polygon, frame: Frame, line_width: int = style.LINE_WIDTH
+) -> None:
+    """Draws the outline of the polygon and of its holes into the enlarged image of the frame.
+
+    `line_width` is in the pixels of the finished image.
+    """
     for ring in shapely.get_rings(polygon):
         points = frame.enlarged_pixels(shapely.get_coordinates(ring))
         # A ring ends where it starts. Going on to the second point rounds the joint there too.
         points = np.vstack([points, points[1]])
-        width = style.LINE_WIDTH * style.SUPERSAMPLING
+        width = line_width * style.SUPERSAMPLING
         draw.line(points.ravel().tolist(), fill=style.INK, width=width, joint="curve")
 
 

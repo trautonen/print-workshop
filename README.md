@@ -210,12 +210,18 @@ The three options with "layer" in their name do different things:
 Sliced files and images go in `build/<project>/sliced/`, or `build/<project>/<config>/sliced/` with a config file:
 
 - `<part>.<slicer>.gcode.3mf` is the sliced file.
-- `<part>.<slicer>.z<z>.png` is drawn for each layer with a finding. It shows close-ups from above.
-- `<part>.<slicer>.z<z>.layer.png` is a whole layer that `--layer` or `--layer-z` asks for.
+- `<part>.<slicer>.layer-z<z>.findings.png` is drawn for each layer with a finding. It shows close-ups from above.
+- `<part>.<slicer>.layer-z<z>.png` is a whole layer that `--layer` or `--layer-z` asks for.
 
 `<z>` is the top of the layer in mm above the plate. `--layer` takes a layer number, where layer 1 is the first layer on the plate, as in the previews of Bambu Studio and OrcaSlicer. `--layer-z` draws the layer that contains the given height, so `<z>` can differ from the height you type. You can give both options together. The command prints the layer number of each image after its path.
 
-The images colour each line by its kind and draw the outline of the layer below. Each kind of finding has a close-up only of its worst place on a layer, so a layer can have more places than its image shows. A run overwrites files by name and leaves the images of earlier runs in the folder.
+The title of an image names the part, the layer number and the z of the layer, and the note under it names the slicer. The images colour each line by its kind and draw the outline of the layer below. A legend explains the colours and marks.
+
+In an image of findings, each close-up has the measured value, the x and y of its place on the plate, a ring at that place and a scale bar. The image of a layer with a single finding also shows the whole layer with the place marked. Each kind of finding has a close-up only of its worst place on a layer, so a layer can have more places than its image shows.
+
+An image of a whole layer has rulers that give plate coordinates, the same coordinates in which the command reports findings.
+
+A run overwrites files by name and leaves the images of earlier runs in the folder.
 
 The command reports these findings, each with its worst place in plate coordinates. A warning also gives the number of cases.
 

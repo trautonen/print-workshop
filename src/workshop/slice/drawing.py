@@ -1,134 +1,180 @@
-"""Draws a sliced layer from above, as it lies on the plate, into an image."""
+"""Draws a sliced layer from above, as it lies on the plate, into an image on a sheet.
 
+The image of the findings on a layer has a close-up of the worst place of each. The image of a whole layer has rulers in
+plate coordinates.
+"""
+
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 import shapely
 from numpy.typing import NDArray
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw
 from shapely.geometry.base import BaseGeometry
 
 from workshop.check import Level
-from workshop.font import FONT_PATH
+from workshop.font import IMAGE_FONT_MEDIUM, IMAGE_FONT_REGULAR
+from workshop.image import style
+from workshop.image.flat import (
+    PLOT_WIDTH,
+    Frame,
+    draw_rulers,
+    fill_polygon,
+    fit_scale,
+    frame_plot,
+    outline_polygon,
+    plot_legend_top_y,
+)
+from workshop.image.sheet import (
+    CONTENT_TOP_Y,
+    LegendEntry,
+    Swatch,
+    column_left_x,
+    column_width,
+    draw_legend,
+    draw_ring,
+    draw_scale_bar,
+    draw_title,
+    encode_png,
+    format_size,
+    load_font,
+    new_legend_sheet,
+    paste_bordered,
+)
 from workshop.slice.check import MeasuredResult
+from workshop.slice.image import Slicer
 from workshop.slice.layer import Layer, LineKind, line_strings
 
-type Colour = tuple[int, int, int]
-"""Red, green and blue, each from 0 to 255."""
-
-LINE_COLOURS: dict[LineKind, Colour] = {
-    LineKind.OUTER_WALL: (220, 40, 40),
-    LineKind.INNER_WALL: (255, 160, 0),
-    LineKind.OVERHANG_WALL: (145, 75, 210),
-    LineKind.BRIDGE: (35, 85, 225),
-    LineKind.INTERNAL_BRIDGE: (0, 185, 215),
-    LineKind.INTERNAL_SOLID_INFILL: (225, 95, 165),
-    LineKind.FLOATING_VERTICAL_SHELL: (150, 90, 45),
-    LineKind.SPARSE_INFILL: (175, 155, 25),
-    LineKind.TOP_SURFACE: (150, 200, 60),
-    LineKind.BOTTOM_SURFACE: (30, 145, 60),
-    LineKind.GAP_INFILL: (135, 135, 135),
-    LineKind.IRONING: (240, 180, 130),
-    LineKind.BRIM: (105, 115, 170),
-    LineKind.SKIRT: (75, 130, 130),
-    LineKind.SUPPORT: (100, 215, 160),
-    LineKind.SUPPORT_INTERFACE: (30, 105, 90),
-    LineKind.SUPPORT_TRANSITION: (200, 160, 205),
-    LineKind.SUPPORT_IRONING: (190, 140, 120),
-    LineKind.PRIME_TOWER: (60, 55, 100),
-    LineKind.CUSTOM: (185, 185, 185),
+# The lines of a sliced layer, by the kind that the slicer gives them.
+# None is a magenta, because style.ACCENT marks the place of a finding.
+LINE_KIND_COLOURS: dict[LineKind, str] = {
+    LineKind.OUTER_WALL: "#a83a2a",
+    LineKind.INNER_WALL: "#f0ae55",
+    LineKind.OVERHANG_WALL: "#7a5cc0",
+    LineKind.BRIDGE: "#2f6fb7",
+    LineKind.INTERNAL_BRIDGE: "#6fc3d8",
+    LineKind.INTERNAL_SOLID_INFILL: "#b79bd8",
+    LineKind.FLOATING_VERTICAL_SHELL: "#8a5a3a",
+    LineKind.SPARSE_INFILL: "#a59a35",
+    LineKind.TOP_SURFACE: "#c5e8a8",
+    LineKind.BOTTOM_SURFACE: "#3f8a57",
+    LineKind.GAP_INFILL: "#8c959f",
+    LineKind.IRONING: "#f2c9a8",
+    LineKind.BRIM: "#7f8fc4",
+    LineKind.SKIRT: "#5f9ea0",
+    LineKind.SUPPORT: "#7fd6b0",
+    LineKind.SUPPORT_INTERFACE: "#2f7f6f",
+    LineKind.SUPPORT_TRANSITION: "#cdb4d6",
+    LineKind.SUPPORT_IRONING: "#b89684",
+    LineKind.PRIME_TOWER: "#4a4a78",
+    LineKind.CUSTOM: "#c4c9cf",
 }
 CENTRE_LINE_SHADE = 0.6  # Of the colour of the line.
-BACKGROUND_COLOUR = "white"
-TEXT_COLOUR = "black"
-BELOW_COLOUR = "black"
-MARKER_COLOUR = (240, 0, 240)  # No kind of line has a colour close to it.
 # In mm of mean width. Hides most of the hairline gaps between neighbouring lines, but not all of them.
 MIN_OUTLINED_WIDTH = 0.05
-SUPERSAMPLING = 2  # Pillow does not smooth polygons, so the image is drawn this much larger and scaled down.
 CLOSE_UP_WIDTH = 12.0  # In mm.
 CLOSE_UP_MARGIN = 1.0  # In mm.
-CLOSE_UP_PIXELS = 600
-LAYER_PIXELS_PER_MM = 20.0
-LAYER_MARGIN = 1.0  # In mm.
-MARKER_RADIUS = 14  # In pixels, as are the sizes below.
-MARKER_LINE_WIDTH = 2
-FONT_SIZE = 18
-PADDING = 8
-ROW_HEIGHT = 28
-SWATCH_SIZE = 18
-MIN_WIDTH = 400  # Room for the legend under a small part.
+# The smallest scale bar of a close-up, in pixels. With it, a 12 mm close-up in two columns gets a bar of 2 mm.
+MIN_CLOSE_UP_SCALE_BAR_LENGTH = 120
+MAX_LAYER_PIXELS_PER_MM = 40.0
+# Below this scale in pixels per mm, centre lines and a wide outline of the plastic below would hide the wall colours.
+MIN_DETAIL_PIXELS_PER_MM = 10.0
+PANEL_HEADINGS_HEIGHT = style.HEADING_SIZE + style.NOTE_SIZE + 2 * style.PADDING  # Above the drawing of a panel.
 
 
 @dataclass(frozen=True)
-class Frame:
-    """The rectangle of the plate that an image shows."""
+class SlicedLayer:
+    """A layer of a part as a slicer sliced it."""
 
-    left: float
-    front: float
-    width: float
-    length: float
-    pixels_per_mm: float
+    part: str
+    slicer: Slicer
+    number: int
+    """Counted from 1 at the plate."""
+    layer: Layer
+    below: Layer | None
+    """None for the first layer."""
 
     @property
-    def size(self) -> tuple[int, int]:
-        """The width and height of the image in pixels."""
-        return round(self.width * self.pixels_per_mm), round(self.length * self.pixels_per_mm)
-
-    def pixels(self, points: NDArray[np.float64]) -> NDArray[np.float64]:
-        """The points (n, 2) of the plate in the pixels of the enlarged image, whose Y points down."""
-        scale = self.pixels_per_mm * SUPERSAMPLING
-        return (points - (self.left, self.front + self.length)) * (scale, -scale)
+    def title(self) -> str:
+        return f"{self.part} · layer {self.number} · z = {self.layer.top_z:g} mm"
 
 
 @dataclass(frozen=True)
 class CloseUp:
     """A square of the plate around a place that a check measured."""
 
-    title: str
+    heading: str
+    measured: str
+    """The value that the check measured and where it did."""
     point: NDArray[np.float64]
     half_width: float
 
-    @property
-    def frame(self) -> Frame:
-        left, front = self.point - self.half_width
-        width = 2 * self.half_width
-        return Frame(left, front, width, width, CLOSE_UP_PIXELS / width)
+
+@dataclass(frozen=True)
+class Panel:
+    """One of the drawings that stand side by side in the image of the findings, with the lines above it."""
+
+    heading: str
+    note: str
+    drawing: Image.Image
+    kinds: set[LineKind]
+    """The kinds of line that the drawing shows."""
 
 
-def draw_findings(layer: Layer, below: Layer | None, results: Sequence[MeasuredResult]) -> Image.Image:
-    """Close-ups, side by side, of the worst place that each of the results has on the layer.
+def draw_findings(sliced_layer: SlicedLayer, results: Sequence[MeasuredResult]) -> bytes:
+    """Close-ups of the worst place that each of the results has on the layer, as a PNG file.
 
-    At least one of the results has a place on the layer. `below` is None for the first layer.
+    At least one of the results has a place on the layer. A single close-up has the whole layer beside it.
     """
-    worst_close_ups = close_ups(layer.top_z, results)
-    areas = line_areas(layer)
-    font = ImageFont.truetype(str(FONT_PATH), FONT_SIZE)
-    width = len(worst_close_ups) * (CLOSE_UP_PIXELS + PADDING) - PADDING
-    image = Image.new("RGB", (width, ROW_HEIGHT + CLOSE_UP_PIXELS), BACKGROUND_COLOUR)
+    worst_close_ups = close_ups(sliced_layer.layer.top_z, results)
+    areas = line_areas(sliced_layer.layer)
+    column_count = 2 if len(worst_close_ups) <= 2 else 3
+    width = column_width(column_count)
+    panels = [close_up_panel(sliced_layer, areas, close_up, width) for close_up in worst_close_ups]
+    if len(worst_close_ups) == 1:
+        panels.append(whole_layer_panel(sliced_layer, areas, worst_close_ups[0].point, width))
+    kinds = set[LineKind]().union(*(panel.kinds for panel in panels))
+    entries = legend_entries(kinds, has_below=sliced_layer.below is not None, has_ring=True)
+
+    row_pitch = PANEL_HEADINGS_HEIGHT + width + style.GAP
+    legend_top_y = CONTENT_TOP_Y + math.ceil(len(panels) / column_count) * row_pitch
+    image = new_legend_sheet(entries, legend_top_y)
     draw = ImageDraw.Draw(image)
-    kinds: set[LineKind] = set()
-    for number, close_up in enumerate(worst_close_ups):
-        left = number * (CLOSE_UP_PIXELS + PADDING)
-        lines_image, drawn_kinds = draw_lines_in_frame(layer, below, areas, close_up.frame, close_up.point)
-        kinds |= drawn_kinds
-        image.paste(lines_image, (left, ROW_HEIGHT))
-        draw.text((left + PADDING, ROW_HEIGHT // 2), close_up.title, fill=TEXT_COLOUR, font=font, anchor="lm")
-        draw.rectangle(
-            (left, ROW_HEIGHT, left + CLOSE_UP_PIXELS - 1, ROW_HEIGHT + CLOSE_UP_PIXELS - 1), outline=TEXT_COLOUR
-        )
-    return add_legend(image, kinds, has_below=below is not None, has_marker=True)
+    findings = f"{len(worst_close_ups)} finding{'' if len(worst_close_ups) == 1 else 's'}"
+    note = f"sliced with {sliced_layer.slicer} · {findings} · each close-up is centred on the worst place"
+    draw_title(draw, sliced_layer.title, note)
+    heading_font = load_font(IMAGE_FONT_MEDIUM, style.HEADING_SIZE)
+    note_font = load_font(IMAGE_FONT_REGULAR, style.NOTE_SIZE)
+    for index, panel in enumerate(panels):
+        row, column = divmod(index, column_count)
+        left_x, top_y = column_left_x(column, width), CONTENT_TOP_Y + row * row_pitch
+        draw.text((left_x, top_y), panel.heading, fill=style.INK, font=heading_font)
+        draw.text((left_x, top_y + style.HEADING_SIZE + style.PADDING), panel.note, fill=style.MUTED, font=note_font)
+        paste_bordered(image, panel.drawing, (left_x, top_y + PANEL_HEADINGS_HEIGHT))
+    draw_legend(image, entries, legend_top_y)
+    return encode_png(image)
 
 
-def draw_layer(layer: Layer, below: Layer | None) -> Image.Image:
-    """The whole layer, framed to its lines without the custom lines. `below` is None for the first layer."""
-    areas = line_areas(layer)
-    is_framed = np.array([extrusion.kind != LineKind.CUSTOM for extrusion in layer.extrusions])
-    left, front, right, back = shapely.total_bounds(areas[is_framed]) + np.array([-1, -1, 1, 1]) * LAYER_MARGIN
-    frame = Frame(left, front, right - left, back - front, LAYER_PIXELS_PER_MM)
-    lines_image, kinds = draw_lines_in_frame(layer, below, areas, frame)
-    return add_legend(lines_image, kinds, has_below=below is not None, has_marker=False)
+def draw_layer(sliced_layer: SlicedLayer) -> bytes:
+    """The whole layer, framed to its lines without the custom lines, as a PNG file."""
+    areas = line_areas(sliced_layer.layer)
+    lowest, highest = framed_bounds(sliced_layer.layer, areas)
+    frame = frame_plot(lowest, highest, max_height=PLOT_WIDTH, max_pixels_per_mm=MAX_LAYER_PIXELS_PER_MM)
+    plot, kinds = draw_plot(sliced_layer, areas, frame)
+    entries = legend_entries(kinds, has_below=sliced_layer.below is not None, has_ring=False)
+
+    legend_top_y = plot_legend_top_y(frame)
+    image = new_legend_sheet(entries, legend_top_y)
+    draw = ImageDraw.Draw(image)
+    size = format_size(highest - lowest)
+    note = f"sliced with {sliced_layer.slicer} · {size} · seen from above, in plate coordinates"
+    draw_title(draw, sliced_layer.title, note)
+    image.paste(plot, (frame.left, frame.top))
+    draw_rulers(draw, frame, ("x", "y"))
+    draw_legend(image, entries, legend_top_y)
+    return encode_png(image)
 
 
 def close_ups(z: float, results: Sequence[MeasuredResult]) -> list[CloseUp]:
@@ -143,8 +189,40 @@ def close_ups(z: float, results: Sequence[MeasuredResult]) -> list[CloseUp]:
         # stretch over air. That of a warning can be one end of what was measured.
         reach = place.severity / 2 if result.level == Level.INFORMATION else place.severity
         half_width = max(CLOSE_UP_WIDTH / 2, reach + CLOSE_UP_MARGIN)
-        worst_close_ups.append(CloseUp(f"{result.title}, {place.severity:.1f} mm {place}", place.point, half_width))
+        x, y = place.point
+        measured = f"{place.severity:.1f} mm at x {x:.1f}, y {y:.1f}"
+        worst_close_ups.append(CloseUp(f"{result.level}: {result.title}", measured, place.point, half_width))
     return worst_close_ups
+
+
+def close_up_panel(sliced_layer: SlicedLayer, areas: NDArray[np.object_], close_up: CloseUp, width: int) -> Panel:
+    """The close-up as a square panel of this width in pixels, with a ring at its place and a scale bar."""
+    x, y = close_up.point
+    scale = width / (2 * close_up.half_width)
+    frame = Frame((float(x), float(y)), scale, left=0, top=0, width=width, height=width)
+    plot, kinds = draw_plot(sliced_layer, areas, frame, close_up.point)
+    scale_bar_edge = width - 2 * style.PADDING
+    draw_scale_bar(
+        ImageDraw.Draw(plot),
+        scale,
+        corner=(scale_bar_edge, scale_bar_edge),
+        smallest_length=MIN_CLOSE_UP_SCALE_BAR_LENGTH,
+        has_box=True,
+    )
+    return Panel(close_up.heading, close_up.measured, plot, kinds)
+
+
+def whole_layer_panel(
+    sliced_layer: SlicedLayer, areas: NDArray[np.object_], marked_point: NDArray[np.float64], width: int
+) -> Panel:
+    """The whole layer as a square panel of this width in pixels, with a ring at the marked point."""
+    lowest, highest = framed_bounds(sliced_layer.layer, areas)
+    extents = highest - lowest
+    x, y = (lowest + highest) / 2
+    scale = fit_scale(extents, (width, width), MAX_LAYER_PIXELS_PER_MM)
+    frame = Frame((float(x), float(y)), scale, left=0, top=0, width=width, height=width)
+    plot, kinds = draw_plot(sliced_layer, areas, frame, marked_point)
+    return Panel("whole layer", format_size(extents), plot, kinds)
 
 
 def line_areas(layer: Layer) -> NDArray[np.object_]:
@@ -153,9 +231,15 @@ def line_areas(layer: Layer) -> NDArray[np.object_]:
     return shapely.buffer(lines, half_widths)
 
 
-def draw_lines_in_frame(
-    layer: Layer,
-    below: Layer | None,
+def framed_bounds(layer: Layer, areas: NDArray[np.object_]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """The lowest and highest corner of the lines of the layer without the custom lines, from their areas."""
+    is_framed = np.array([extrusion.kind != LineKind.CUSTOM for extrusion in layer.extrusions])
+    lowest, highest = shapely.total_bounds(areas[is_framed]).reshape(2, 2)
+    return lowest, highest
+
+
+def draw_plot(
+    sliced_layer: SlicedLayer,
     areas: NDArray[np.object_],
     frame: Frame,
     marked_point: NDArray[np.float64] | None = None,
@@ -164,89 +248,44 @@ def draw_lines_in_frame(
 
     The lines are filled in print order, so that a later line covers an earlier one as on the plate.
     """
-    width, height = frame.size
-    image = Image.new("RGB", (width * SUPERSAMPLING, height * SUPERSAMPLING), BACKGROUND_COLOUR)
-    draw = ImageDraw.Draw(image)
-    window = shapely.box(frame.left, frame.front, frame.left + frame.width, frame.front + frame.length)
+    size = (frame.width * style.SUPERSAMPLING, frame.height * style.SUPERSAMPLING)
+    plot = Image.new("RGB", size, style.PAPER)
+    draw = ImageDraw.Draw(plot)
+    window = shapely.box(*frame.lowest, *frame.highest)
+    is_detailed = frame.pixels_per_mm >= MIN_DETAIL_PIXELS_PER_MM
     kinds: set[LineKind] = set()
     for index in np.flatnonzero(shapely.intersects(areas, window)).tolist():
-        extrusion = layer.extrusions[index]
-        colour = LINE_COLOURS[extrusion.kind]
-        fill_polygon(image, areas[index], frame, colour)
-        red, green, blue = (round(channel * CENTRE_LINE_SHADE) for channel in colour)
-        draw.line(frame.pixels(extrusion.points).ravel().tolist(), fill=(red, green, blue), width=SUPERSAMPLING)
+        extrusion = sliced_layer.layer.extrusions[index]
+        colour = LINE_KIND_COLOURS[extrusion.kind]
+        fill_polygon(plot, areas[index], frame, colour)
+        if is_detailed:
+            red, green, blue = (round(channel * CENTRE_LINE_SHADE) for channel in ImageColor.getrgb(colour))
+            points = frame.enlarged_pixels(extrusion.points).ravel().tolist()
+            draw.line(points, fill=(red, green, blue), width=style.SUPERSAMPLING)
         kinds.add(extrusion.kind)
-    if below is not None:
-        for ring in outline_rings(below.plastic):
-            outline = frame.pixels(shapely.get_coordinates(ring))
-            draw.line(outline.ravel().tolist(), fill=BELOW_COLOUR, width=SUPERSAMPLING)
+    if sliced_layer.below is not None:
+        line_width = style.LINE_WIDTH if is_detailed else 1
+        for area in outlined_areas(sliced_layer.below.plastic):
+            outline_polygon(draw, area, frame, line_width)
     if marked_point is not None:
-        centre = frame.pixels(marked_point)
-        radius = MARKER_RADIUS * SUPERSAMPLING
-        draw.ellipse(
-            (*(centre - radius), *(centre + radius)), outline=MARKER_COLOUR, width=MARKER_LINE_WIDTH * SUPERSAMPLING
-        )
-    return image.reduce(SUPERSAMPLING), kinds
+        x, y = frame.enlarged_pixels(marked_point)
+        draw_ring(draw, (float(x), float(y)))
+    return plot.reduce(style.SUPERSAMPLING), kinds
 
 
-def outline_rings(area: BaseGeometry) -> NDArray[np.object_]:
-    """The borders of the area, without those of its hairline gaps and slivers."""
+def outlined_areas(area: BaseGeometry) -> NDArray[np.object_]:
+    """The polygon inside each border of the area, without those of its hairline gaps and slivers."""
     rings = shapely.get_rings(shapely.get_parts(area))
-    mean_widths = 2 * shapely.area(shapely.polygons(rings)) / shapely.length(rings)
-    return rings[mean_widths >= MIN_OUTLINED_WIDTH]
+    polygons = np.asarray(shapely.polygons(rings))
+    mean_widths = 2 * shapely.area(polygons) / shapely.length(rings)
+    return polygons[mean_widths >= MIN_OUTLINED_WIDTH]
 
 
-def fill_polygon(image: Image.Image, polygon: shapely.Polygon, frame: Frame, colour: Colour) -> None:
-    """Fills the polygon into the enlarged image and leaves its holes as they are."""
-    outline = frame.pixels(shapely.get_coordinates(polygon.exterior))
-    # Pillow has no polygons with holes, so the colour goes through a mask of the part of the image that it covers.
-    low = np.clip(np.floor(outline.min(axis=0)), 0, image.size).astype(int)
-    high = np.clip(np.ceil(outline.max(axis=0)) + 1, 0, image.size).astype(int)
-    if np.any(high <= low):
-        return
-    mask = Image.new("L", tuple((high - low).tolist()), 0)
-    draw = ImageDraw.Draw(mask)
-    draw.polygon((outline - low).ravel().tolist(), fill=255)
-    for hole in polygon.interiors:
-        draw.polygon((frame.pixels(shapely.get_coordinates(hole)) - low).ravel().tolist(), fill=0)
-    image.paste(colour, (*low.tolist(), *high.tolist()), mask)
-
-
-def add_legend(image: Image.Image, kinds: set[LineKind], *, has_below: bool, has_marker: bool) -> Image.Image:
-    """The image with a legend under it, which wraps into rows of the width of the image."""
-    entries: list[tuple[str, Colour | str]] = [(kind, LINE_COLOURS[kind]) for kind in LineKind if kind in kinds]
+def legend_entries(kinds: set[LineKind], *, has_below: bool, has_ring: bool) -> list[LegendEntry]:
+    """The entries of the legend of an image that shows these kinds of line."""
+    entries: list[LegendEntry] = [(kind, LINE_KIND_COLOURS[kind]) for kind in LineKind if kind in kinds]
     if has_below:
-        entries.append(("outline of the plastic below", BELOW_COLOUR))
-    if has_marker:
-        entries.append(("place of the finding", MARKER_COLOUR))
-    font = ImageFont.truetype(str(FONT_PATH), FONT_SIZE)
-    width = max(image.width, MIN_WIDTH)
-
-    positions = []
-    left, row = PADDING, 0
-    for label, _ in entries:
-        entry_width = SWATCH_SIZE + PADDING + round(font.getlength(label)) + 3 * PADDING
-        if left + entry_width > width and left > PADDING:
-            left, row = PADDING, row + 1
-        positions.append((left, image.height + PADDING + row * ROW_HEIGHT))
-        left += entry_width
-
-    result = Image.new("RGB", (width, image.height + (row + 1) * ROW_HEIGHT + PADDING), BACKGROUND_COLOUR)
-    result.paste(image, (0, 0))
-    draw = ImageDraw.Draw(result)
-    for (label, colour), (left, top) in zip(entries, positions, strict=True):
-        swatch = (left, top + 4, left + SWATCH_SIZE, top + 4 + SWATCH_SIZE)
-        if colour == MARKER_COLOUR:
-            draw.ellipse(swatch, outline=colour, width=MARKER_LINE_WIDTH)
-        elif colour == BELOW_COLOUR:
-            draw.rectangle(swatch, outline=colour)
-        else:
-            draw.rectangle(swatch, fill=colour)
-        draw.text(
-            (left + SWATCH_SIZE + PADDING, top + 4 + SWATCH_SIZE // 2),
-            label,
-            fill=TEXT_COLOUR,
-            font=font,
-            anchor="lm",
-        )
-    return result
+        entries.append(("outline of the plastic below", Swatch.OUTLINE))
+    if has_ring:
+        entries.append(("place of the finding", Swatch.RING))
+    return entries
