@@ -326,6 +326,8 @@ Sections follow this order:
 4. Assembly, including the hardware.
 5. Project-specific sections. Give each longer explanation, such as seams, brim ears or stacking, its own section here and not in Print settings.
 6. Examples, for parametric projects only. List each example file with one line on what it shows.
-7. Credits, in the form `[Name](link) by Author, licence: what was taken from it`.
+7. Credits, in the form `[Name](link) by Author, licence: what was taken from it`. Leave out the licence when the source was only an inspiration.
 
 A project README has no test prints, fit tests, remarks that something is not proven, or lists of what to check on a print or in the slicer preview. These belong in the pull request. `fit-test-plate` is exempt only from the part about fit tests, because testing fits is its purpose.
+
+A project README names no printer and states facts such as the required plate size instead.

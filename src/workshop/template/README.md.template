@@ -1,6 +1,6 @@
 # $name
 
-<!-- Say what the part is for, and give the command that builds it. Test prints, fit tests, "not proven" remarks and lists of what to check on a print or in the slicer preview belong in the pull request. -->
+<!-- Say what the part is for, and give the command that builds it. Test prints, fit tests, "not proven" remarks and lists of what to check on a print or in the slicer preview belong in the pull request. A README names no printer and states facts such as the required plate size instead. -->
 
 What the part is for.
 
