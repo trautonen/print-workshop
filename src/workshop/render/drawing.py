@@ -19,6 +19,7 @@ from workshop.image.sheet import (
     draw_scale_bar,
     draw_title,
     encode_png,
+    format_size,
     new_sheet,
 )
 from workshop.render.scene import Bounds, Scene
@@ -239,12 +240,6 @@ def render_scene(scene: Scene, views: Sequence[str], bounds: Bounds) -> dict[str
     return dict(zip(views, render_framings(scene, framings, bounds), strict=True))
 
 
-def format_size(bounds: Bounds) -> str:
-    """The width, length and height of the box in mm, as the note of a sheet gives them."""
-    size = " \N{MULTIPLICATION SIGN} ".join(f"{extent:.1f}" for extent in bounds[1] - bounds[0])
-    return f"{size} mm"
-
-
 def draw_view_sheet(part: str, view_name: str, rendered: RenderedScene, *, is_added: bool) -> bytes:
     """The render of one view of a part or the assembly as a PNG file.
 
@@ -259,7 +254,7 @@ def draw_view_sheet(part: str, view_name: str, rendered: RenderedScene, *, is_ad
     title = f"{part} · {view_name}"
     if is_added:
         title += " · added"
-    draw_title(draw, title, format_size(bounds))
+    draw_title(draw, title, format_size(bounds[1] - bounds[0]))
     view = VIEWS[view_name]
     if view.is_flat:
         draw_scale_bar(draw, frame_panel(view, bounds).pixels_per_mm)

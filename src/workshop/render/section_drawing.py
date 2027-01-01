@@ -14,30 +14,26 @@ from shapely.geometry.base import BaseGeometry
 from workshop.font import IMAGE_FONT_REGULAR
 from workshop.image import style
 from workshop.image.flat import (
-    RULER_BOTTOM_HEIGHT,
-    RULER_LEFT_WIDTH,
-    RULER_TOP_HEIGHT,
     Frame,
     draw_rulers,
     fill_polygon,
+    frame_plot,
     outline_polygon,
+    plot_legend_top_y,
 )
 from workshop.image.sheet import (
-    CONTENT_TOP_Y,
-    CONTENT_WIDTH,
     draw_legend,
     draw_ring,
     draw_title,
     encode_png,
-    legend_height,
+    format_size,
     load_font,
-    new_sheet,
+    new_legend_sheet,
 )
 from workshop.model import ASSEMBLY_NAME
 from workshop.render.drawing import AXES
 from workshop.render.section import Contact, Cut, CutBody, CutPlane, Gap, Window, format_number
 
-MIN_PLOT_HEIGHT = 240
 # The dimension of a gap, in pixels. Its two points are at least MIN_DIMENSION_LENGTH apart, or it is a ring.
 MIN_DIMENSION_LENGTH = 16
 MIN_INNER_ARROWS_LENGTH = 56  # Between closer points, the arrows stand outside and point inwards.
@@ -88,14 +84,14 @@ def draw_section(cut: Cut, plane: CutPlane, window: Window | None, part: str | N
     bodies = [*itertools.chain.from_iterable(parts.values()), *hardware]
     total_bounds = shapely.total_bounds([polygon for body in bodies for polygon in body.polygons])
     lowest, highest = total_bounds.reshape(2, 2)
-    size = highest - lowest
+    extents = highest - lowest
     if window is not None:
         half_size = np.array([window.width, window.height]) / 2
         lowest, highest = window.centre - half_size, window.centre + half_size
-    frame = frame_cut(lowest, highest)
+    frame = frame_plot(lowest, highest)
 
     title = f"{part or ASSEMBLY_NAME} · section {plane.axis} = {format_number(plane.position)}"
-    note = f"{size[0]:.2f} \N{MULTIPLICATION SIGN} {size[1]:.2f} mm"
+    note = format_size(extents, decimals=2)
     apart = [gap for gap in cut.gaps if gap.contact == Contact.APART] if part is None else []
     gap = min(apart, key=lambda gap: gap.distance, default=None)
     if gap is not None:
@@ -106,8 +102,8 @@ def draw_section(cut: Cut, plane: CutPlane, window: Window | None, part: str | N
     if shared:
         entries.append(("overlap", style.ACCENT))
 
-    legend_top_y = frame.top + frame.height + RULER_BOTTOM_HEIGHT + style.GAP
-    image = new_sheet(legend_top_y + legend_height([label for label, _ in entries]) - CONTENT_TOP_Y)
+    legend_top_y = plot_legend_top_y(frame)
+    image = new_legend_sheet(entries, legend_top_y)
     draw = ImageDraw.Draw(image)
     draw_title(draw, title, note)
     ends = None if gap is None else gap_ends(gap, plane, frame)
@@ -117,31 +113,8 @@ def draw_section(cut: Cut, plane: CutPlane, window: Window | None, part: str | N
     draw_rulers(draw, frame, (right_axis, up_axis))
     if gap is not None and ends is not None:
         draw_number(draw, f"{gap.distance:.2f} mm", frame, ends, areas)
-    draw_legend(draw, entries, legend_top_y)
+    draw_legend(image, entries, legend_top_y)
     return encode_png(image)
-
-
-def frame_cut(lowest: NDArray[np.float64], highest: NDArray[np.float64]) -> Frame:
-    """The plot of the rectangle in mm from `lowest` to `highest`, below the title and beside the rulers.
-
-    The plot takes the width of the content, and the rectangle fills it up to the inset. The height of the plot stays
-    within MIN_PLOT_HEIGHT and MAX_PANEL_HEIGHT. A rectangle that would be taller is scaled down to fit.
-    """
-    width = CONTENT_WIDTH - RULER_LEFT_WIDTH
-    extents = highest - lowest
-    pixels_per_mm = min(
-        (width - 2 * style.PANEL_INSET) / extents[0], (style.MAX_PANEL_HEIGHT - 2 * style.PANEL_INSET) / extents[1]
-    )
-    height = max(MIN_PLOT_HEIGHT, round(extents[1] * pixels_per_mm) + 2 * style.PANEL_INSET)
-    centre = (lowest + highest) / 2
-    return Frame(
-        (float(centre[0]), float(centre[1])),
-        float(pixels_per_mm),
-        left=style.MARGIN + RULER_LEFT_WIDTH,
-        top=CONTENT_TOP_Y + RULER_TOP_HEIGHT,
-        width=width,
-        height=height,
-    )
 
 
 def gap_ends(gap: Gap, plane: CutPlane, frame: Frame) -> GapEnds:

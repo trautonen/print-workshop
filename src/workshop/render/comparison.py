@@ -14,11 +14,20 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from workshop.font import IMAGE_FONT_MEDIUM, IMAGE_FONT_REGULAR
 from workshop.image import style
-from workshop.image.sheet import CONTENT_TOP_Y, CONTENT_WIDTH, draw_title, encode_png, load_font, new_sheet
+from workshop.image.sheet import (
+    CONTENT_TOP_Y,
+    column_left_x,
+    column_width,
+    draw_title,
+    encode_png,
+    format_size,
+    load_font,
+    new_sheet,
+    paste_bordered,
+)
 from workshop.render.drawing import (
     VIEWS,
     RenderedScene,
-    format_size,
     frame_panel,
     panel_height,
     render_framings,
@@ -82,7 +91,8 @@ def compare_scene(
         return Comparison(name, Status.REMOVED, None), None
     if base is None:
         file_name = f"{name}.added.png"
-        image = draw_views_image(f"{name} · added", format_size(head.scene.bounds), head.scene, settings.views)
+        size = format_size(head.scene.bounds[1] - head.scene.bounds[0])
+        image = draw_views_image(f"{name} · added", size, head.scene, settings.views)
         return Comparison(name, Status.ADDED, file_name), (file_name, image)
     # Different triangles of the same face change a few pixels, so equal bodies are not left to the renders.
     if have_equal_bodies(base.bodies, head.scene.bodies, settings.cached_fill_same_space):
@@ -95,7 +105,7 @@ def compare_scene(
     if all(base_panels[view] == framed_head[view] for view in settings.views):
         return Comparison(name, Status.UNCHANGED, None), None
     file_name = f"{name}.compare.png"
-    size = format_size(head.scene.bounds)
+    size = format_size(head.scene.bounds[1] - head.scene.bounds[0])
     image = draw_comparison_image(
         f"{name} · changed",
         f"before: {settings.base_ref} · after: working tree · {size}",
@@ -173,16 +183,6 @@ def draw_views_image(title: str, note: str, scene: Scene, views: Sequence[str]) 
     return encode_png(image)
 
 
-def column_width(column_count: int) -> int:
-    """The width of each of this many columns, which share the content width with a gap between neighbours."""
-    return (CONTENT_WIDTH - (column_count - 1) * style.GAP) // column_count
-
-
-def column_left_x(column: int, width: int) -> int:
-    """The left edge of the column with this index, counted from 0, among columns of this width."""
-    return style.MARGIN + column * (width + style.GAP)
-
-
 def row_pitch(cell_height: int) -> int:
     """The distance from the top of a row with cells of this height to the top of the next row."""
     return VIEW_NAME_HEIGHT + cell_height + style.GAP
@@ -199,13 +199,11 @@ def draw_cell(image: Image.Image, cell: Image.Image, corner: tuple[int, int], vi
     `corner` is the top left corner of the place of the name. The cell starts VIEW_NAME_HEIGHT below it, also
     without a name.
     """
-    draw = ImageDraw.Draw(image)
     left_x, top_y = corner
     if view_name is not None:
-        draw.text(corner, view_name, fill=style.MUTED, font=load_font(IMAGE_FONT_REGULAR, style.NOTE_SIZE))
-    top_y += VIEW_NAME_HEIGHT
-    image.paste(cell, (left_x, top_y))
-    draw.rectangle((left_x, top_y, left_x + cell.width - 1, top_y + cell.height - 1), outline=style.BORDER)
+        font = load_font(IMAGE_FONT_REGULAR, style.NOTE_SIZE)
+        ImageDraw.Draw(image).text(corner, view_name, fill=style.MUTED, font=font)
+    paste_bordered(image, cell, (left_x, top_y + VIEW_NAME_HEIGHT))
 
 
 def mark_changes(cell: Image.Image, change: Image.Image, scale: float) -> Image.Image:
