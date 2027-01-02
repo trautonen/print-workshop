@@ -25,7 +25,7 @@ ANGULAR_TOLERANCE = 0.1  # In radians.
 
 @dataclass(frozen=True)
 class PartMesh:
-    """A part as it prints: turned, standing on z = 0, and scaled."""
+    """A part as it prints: turned and standing on z = 0."""
 
     part: Part
     body: trimesh.Trimesh
@@ -46,8 +46,6 @@ def mesh_part(part: Part) -> PartMesh:
         mesh.apply_translation((0.0, 0.0, -lowest))
     strokes = part.seam(body.vertices, body.faces) if part.seam else []
     seam_codes = find_seam_codes(body.vertices, body.faces, strokes)
-    for mesh in meshes:
-        mesh.vertices = mesh.vertices * (part.xy_scale, part.xy_scale, 1.0)
     if part.brim_ears is None:
         return PartMesh(part, body, inlays, seam_codes)
     ear_centres = find_ear_centres(meshes, TOLERANCE)

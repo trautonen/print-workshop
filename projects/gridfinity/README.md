@@ -28,7 +28,7 @@ One key applies to the whole config. Put it above `[baseplate]`, because TOML as
 | `margin` | `0.5` | Total amount in mm by which the baseplate is smaller than `area` in each direction. Half of it is left free on each side. The key is refused with `grid` |
 | `magnets` | `"none"` | `"corners"` makes magnet holes in every cell of the plate and in the outer corners of the boxes. `"all"` makes them in all corners of every cell of a box. `"corners"` and `"all"` need `floor = "solid"` |
 | `floor` | `"solid"` | `"solid"` makes a normal baseplate. Its floor has an opening in the middle of every cell, which saves filament, so that a ring of floor remains under the edge of each box foot. With magnets, a pad also remains round each magnet. `"open"` makes a shallow baseplate: a frame of the ridges only, without a floor, in which the boxes stand on the surface below. The frame is 4.4 mm high from that surface, instead of the 7.25 mm of a normal baseplate without magnets. `"open"` is refused when `magnets` is not `"none"` |
-| `filament` | `"pla"` | `"pla"` or `"petg"`. `workshop slice` slices the baseplate tiles with it, and it is the filament of the boxes that set none of their own. PETG boxes and labels are made 0.8 % larger in X and Y, because PETG shrinks more than PLA. The baseplate tiles are not scaled. The 0.8 % is a published starting value that no print has measured yet |
+| `filament` | `"pla"` | `"pla"` or `"petg"`. `workshop slice` slices the baseplate tiles with it, and it is the filament of the boxes that set none of their own |
 | `brim_ear_diameter` | none | Diameter in mm, from 5 to 20, of the painted brim ears, which help when corners lift from the plate. The ears go on the outermost corners of each tile that touch the plate. Without the key there are no ears. After printing, cut the ears off each tile before you use the baseplate or join its tiles, because the ears reach past the outline of the tile. On a shallow tile, an ear can also cover part of the open cell at the corner. Cut this part off as well, so that the box can stand on the surface below. `workshop check` does not count the ears, and each ear reaches up to half its diameter past the outline, so the tile plus one ear diameter must fit the plate in X and Y. Tiles are split without room for the ears. For example, on the 256 mm plate of the X2D, `grid = [6, 6]` makes one 252 mm tile whose 12 mm ears reach past the plate, and `grid = [5, 5]` leaves room |
 | `brim_ear_gap` | none | Distance in mm, from 0 to 2, between each ear and the tile. A smaller gap holds better and makes the ear harder to remove. Without the key, the process preset in the slicer decides. Needs `brim_ear_diameter` |
 
@@ -43,11 +43,10 @@ Each `[[box]]` makes one box:
 | `label` | none | Text, with symbols such as `{screw socket hex}`, `{nut}` and `{washer}` |
 | `label_shelf` | `true` with a label | Shelf at the back that carries the label |
 | `label_style` | `"inlay"` | `"inlay"` puts the text in the shelf. `"insert"` makes a separate label that snaps into the shelf. Needs a shelf |
-| `label_filament` | the box's filament | Filament of a separate label. `workshop slice` slices the label with it. Needs a label with `label_style = "insert"` |
 | `shelf_depth` | `12` | How far the label shelf reaches forward, in mm. It is measured from the inner face of a 1.2 mm back wall, whatever `wall` is. The height of the box limits the depth, see [Labels](#labels). A shelf that would reach the stacking lip at the front, or the front wall without a lip, is refused. Needs a shelf |
 | `text_height` | `5` | Height of the capitals in mm, at least 3. Needs a label |
 | `wall` | `1.2` | Thickness of the box walls in mm, from 0.8 to 2.0: a whole multiple of `nozzle_diameter`, so it goes in steps of 0.4 mm or 0.2 mm |
-| `filament` | the baseplate's filament | `"pla"` or `"petg"`. `workshop slice` slices the box with it |
+| `filament` | the baseplate's filament | `"pla"` or `"petg"`. `workshop slice` slices the box with it. It also selects the pocket of the label insert |
 | `brim_ear_diameter` | none | Diameter in mm, from 5 to 20, of the painted brim ears, which help when corners lift from the plate. The ears go on the outermost corners of the box that touch the plate. A label insert gets no ears. Without the key there are no ears. After printing, cut the ears off the box before you put it in the baseplate, because the ears reach past the feet of the box and it does not stand properly in its cells. `workshop check` does not count the ears. An ear reaches up to half its diameter past the outline, so the box plus one ear diameter must fit the plate in X and Y |
 | `brim_ear_gap` | none | Distance in mm, from 0 to 2, between each ear and the box. A smaller gap holds better and makes the ear harder to remove. Without the key, the process preset in the slicer decides. Needs `brim_ear_diameter` |
 
@@ -57,6 +56,7 @@ A screw symbol is `{screw <head> <drive>}`. Heads are `button`, `socket`, `count
 
 - 0.4 mm nozzle by default. A config whose boxes are printed with a 0.2 mm nozzle sets `nozzle_diameter = 0.2`, and a config without boxes leaves the key out. Walls are whole multiples of the nozzle diameter. Labels are whole numbers of 0.4 mm lines for both nozzles, so a label insert has the same size for both.
 - Boxes print as they stand, labels face down. Neither needs supports.
+- Label inserts print in PLA, also for a PETG box, whose pocket is made for a PLA label. An insert is the same for a PLA box and a PETG box.
 - Print boxes at 0.2 mm layers and label inserts at 0.08 mm layers with a first layer of 0.16 mm. The snap of a label insert is made for these layer heights and a 0.4 mm nozzle. A 0.2 mm nozzle cannot print 0.2 mm layers, and the snap is not set for boxes printed with it.
 - Give the text of a box or label its own filament for a second colour.
 - The seam is painted along the back corners of each box.

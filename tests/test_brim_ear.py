@@ -50,10 +50,10 @@ def test_a_slanted_end_gets_an_ear_at_each_corner():
     assert_ears_at(Part("wedge", extrude(outline, 5), brim_ears=EARS), [(0, 0), (40, 0), (30, 10), (0, 10)])
 
 
-def test_a_turned_and_scaled_part_has_its_ears_where_it_prints():
-    part = Part("block", Box(40, 20, 5), print_rotation=(0, 0, 90), xy_scale=1.05, brim_ears=EARS)
+def test_a_turned_part_has_its_ears_where_it_prints():
+    part = Part("block", Box(40, 20, 5), print_rotation=(0, 0, 90), brim_ears=EARS)
 
-    assert_ears_at(part, four_corners(10.5, 21))
+    assert_ears_at(part, four_corners(10, 20))
 
 
 def test_a_box_on_feet_gets_ears_on_its_outermost_corners_only():

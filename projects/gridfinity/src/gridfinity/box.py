@@ -25,7 +25,8 @@ from .parameters import (
     FLOOR_TOP_Z,
     FOOT_PROFILE,
     HEIGHT_UNIT,
-    LABEL_CORNER_RADIUS,
+    LABEL_BACK_CORNER_RADIUS,
+    LABEL_FRONT_CORNER_RADIUS,
     LEDGE_BELOW_RIM,
     LEDGE_INSET,
     LIP_PROFILE,
@@ -81,7 +82,7 @@ def check_shelf(shape: BoxShape) -> None:
         raise WorkshopError(
             f"box {shape.number}: no label shelf with printable text fits {shape.height_units} height units. "
             f"Use at least {shape.height_units_for_shelf(MIN_SHELF_DEPTH_FOR_TEXT)} height units, "
-            "or remove all of label, label_shelf, label_style, label_filament, shelf_depth and text_height "
+            "or remove all of label, label_shelf, label_style, shelf_depth and text_height "
             "that the box sets"
         )
     # Down, so that a message names a depth that the height accepts.
@@ -97,7 +98,7 @@ def check_shelf(shape: BoxShape) -> None:
             f"box {shape.number}: a {shape.shelf_depth:g} mm label shelf leaves no opening at the front of the box. "
             f"Use a shelf_depth of at most {min(below_limit, deepest_for_height):g} mm"
         )
-    if shape.holds_insert and shape.label_length <= 2 * LABEL_CORNER_RADIUS:
+    if shape.holds_insert and shape.label_length <= LABEL_FRONT_CORNER_RADIUS + LABEL_BACK_CORNER_RADIUS:
         raise WorkshopError(
             f"box {shape.number}: a {shape.shelf_depth:g} mm shelf has no room for a label insert. "
             "Use a deeper shelf_depth"
@@ -191,5 +192,9 @@ def label_shelf(shape: BoxShape) -> Shape:
     ]
     if shape.holds_insert:
         # Up to the rim behind the ledge, so a box without a lip still has the pocket's back wall and rib.
-        outline[1:2] = [(shape.ledge_y, shape.shelf_top_z), (shape.ledge_y, shape.rim_z), (back_y, shape.rim_z)]
+        outline[1:2] = [
+            (shape.pocket_back_y, shape.shelf_top_z),
+            (shape.pocket_back_y, shape.rim_z),
+            (back_y, shape.rim_z),
+        ]
     return extrude(Plane.YZ * Polygon(*outline), shape.width / 2, both=True)

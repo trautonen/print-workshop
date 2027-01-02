@@ -23,11 +23,14 @@ from .parameters import (
     LABEL_LENGTH_CLEARANCE_PER_SIDE,
     LABEL_LINE_WIDTH,
     LABEL_THICKNESS,
+    LABEL_WIDTH_CLEARANCE_PER_SIDE,
     LEDGE_BELOW_RIM,
     LEDGE_INSET,
     LIP_HEIGHT,
     MAX_LABEL_WIDTH,
+    POCKET_DEPTH,
     POCKET_FRONT_WALL_THICKNESS,
+    POCKET_LENGTH_CLEARANCE_PER_SIDE,
     SHELF_BELOW_RIM,
     SHELF_COMPARISON_DECIMALS,
     SHELF_FRONT_HEIGHT,
@@ -55,13 +58,11 @@ class BoxShape:
     label_style: LabelStyle
     text_height: float
     filament: Filament
-    label_filament: Filament
     brim_ears: BrimEars | None
 
     @classmethod
     def from_config(cls, number: int, config: BoxConfig, baseplate: Baseplate, default_filament: Filament) -> Self:
         columns, rows, height_units = config.size
-        filament = config.filament or default_filament
         return cls(
             number=number,
             name=config.name or f"box {number}",
@@ -74,8 +75,7 @@ class BoxShape:
             label=config.label,
             label_style=config.label_style,
             text_height=config.text_height,
-            filament=filament,
-            label_filament=config.label_filament or filament,
+            filament=config.filament or default_filament,
             brim_ears=config.brim_ears,
         )
 
@@ -187,8 +187,45 @@ class BoxShape:
         return self.label_back_y - self.label_length
 
     @property
+    def label_centre_y(self) -> float:
+        return (self.label_front_y + self.label_back_y) / 2
+
+    @property
     def label_bottom_z(self) -> float:
+        """The underside of the label insert, with its face flush with the shelf top."""
         return self.shelf_top_z - LABEL_THICKNESS
+
+    @property
+    def pocket_floor_z(self) -> float:
+        return self.shelf_top_z - POCKET_DEPTH
+
+    @property
+    def pocket_width(self) -> float:
+        return self.label_width + 2 * LABEL_WIDTH_CLEARANCE_PER_SIDE
+
+    @property
+    def pocket_length(self) -> float:
+        clearance = POCKET_LENGTH_CLEARANCE_PER_SIDE[self.filament]
+        # The clearances are added to each other first, which keeps floating-point noise out of the mesh.
+        return self.label_length + (clearance.front + clearance.back)
+
+    @property
+    def pocket_back_y(self) -> float:
+        """The back wall of the pocket.
+
+        It is flush with the edge of the stacking lip where the back clearance is LABEL_LENGTH_CLEARANCE_PER_SIDE.
+        """
+        return self.label_back_y + POCKET_LENGTH_CLEARANCE_PER_SIDE[self.filament].back
+
+    @property
+    def pocket_front_y(self) -> float:
+        return self.label_front_y - POCKET_LENGTH_CLEARANCE_PER_SIDE[self.filament].front
+
+    @property
+    def pocket_centre_y(self) -> float:
+        clearance = POCKET_LENGTH_CLEARANCE_PER_SIDE[self.filament]
+        # From the centre of the label, because the midpoint of the two walls differs by floating-point noise.
+        return self.label_centre_y + (clearance.back - clearance.front) / 2
 
 
 def whole_lines(size: float) -> float:

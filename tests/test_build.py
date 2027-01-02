@@ -116,7 +116,7 @@ def test_an_inlay_moves_with_its_part():
 
 
 def test_a_part_and_its_inlay_are_one_object_with_two_named_bodies(tmp_path: Path):
-    part = Part("block", Box(20, 10, 5), body_name="box (PLA)", inlays={"text (PLA)": Pos(0, 0, 3) * Box(4, 4, 1)})
+    part = Part("block", Box(20, 10, 5), body_name="box", inlays={"text": Pos(0, 0, 3) * Box(4, 4, 1)})
 
     write_part(mesh_part(part), tmp_path)
 
@@ -125,7 +125,7 @@ def test_a_part_and_its_inlay_are_one_object_with_two_named_bodies(tmp_path: Pat
     with zipfile.ZipFile(tmp_path / "block.3mf") as archive:
         settings = ElementTree.fromstring(archive.read("Metadata/model_settings.config"))
     names = [name.get("value") for name in settings.findall("object/part/metadata[@key='name']")]
-    assert names == ["box (PLA)", "text (PLA)"]
+    assert names == ["box", "text"]
 
 
 def test_bodies_made_from_one_shape_object_keep_their_own_names_in_the_assembly(tmp_path: Path):
@@ -136,14 +136,6 @@ def test_bodies_made_from_one_shape_object_keep_their_own_names_in_the_assembly(
     path = write_assembly(Model(parts=[first, second]), tmp_path)
 
     assert [body.label for body in import_step(path).children] == ["first", "label", "second"]
-
-
-def test_xy_scale_changes_only_x_and_y_of_the_mesh(tmp_path: Path):
-    write_part(mesh_part(Part("block", Box(20, 10, 5), xy_scale=1.008)), tmp_path)
-
-    assert trimesh.load_mesh(tmp_path / "block.stl").extents == pytest.approx([20.16, 10.08, 5], abs=1e-4)
-    size = import_step(tmp_path / "block.step").bounding_box().size
-    assert pytest.approx((20, 10, 5), abs=1e-4) == (size.X, size.Y, size.Z)
 
 
 def test_painted_triangles_are_marked(tmp_path: Path):
@@ -216,11 +208,11 @@ def test_a_bridge_direction_sets_the_bridge_angle_without_brim_ears(tmp_path: Pa
     assert "brim_type" not in settings
 
 
-def test_ear_points_are_relative_to_the_centre_of_the_scaled_body(tmp_path: Path):
+def test_ear_points_are_relative_to_the_centre_of_the_body(tmp_path: Path):
     body = Pos(100, 50, 2.5) * Box(20, 10, 5)
     tab = Pos(112, 50, 3.5) * Box(4, 10, 7)  # Taller than the body and beside it, so the object's centre differs.
 
-    write_part(mesh_part(Part("block", body, inlays={"tab": tab}, xy_scale=1.01, brim_ears=BrimEars(12))), tmp_path)
+    write_part(mesh_part(Part("block", body, inlays={"tab": tab}, brim_ears=BrimEars(12))), tmp_path)
 
     with zipfile.ZipFile(tmp_path / "block.3mf") as archive:
         header, line = archive.read("Metadata/brim_ear_points.txt").decode().splitlines()
@@ -228,7 +220,7 @@ def test_ear_points_are_relative_to_the_centre_of_the_scaled_body(tmp_path: Path
     assert (header, object_id) == ("brim_points_format_version=1", "object_id=1")
     points = np.array(values.split(" "), dtype=float).reshape(-1, 5)
     corners = sorted((round(x, 2), round(y, 2)) for x, y in points[:, :2])
-    assert corners == [(-10.1, -5.05), (-10.1, 5.05), (14.14, -5.05), (14.14, 5.05)]
+    assert corners == [(-10, -5), (-10, 5), (14, -5), (14, 5)]
     assert points[:, 2] == pytest.approx(-2.5001, abs=1e-5)
     assert points[:, 3].tolist() == [6, 6, 6, 6]
     assert points[:, 4].tolist() == [0, 0, 0, 0]

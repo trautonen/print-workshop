@@ -154,7 +154,6 @@ class BoxConfig(BrimEarConfig):
     label: Text | None = None
     label_shelf: bool | None = None
     label_style: LabelStyle = "inlay"
-    label_filament: Filament | None = None
     shelf_depth: PositiveFloat = DEFAULT_SHELF_DEPTH
     text_height: float = Field(default=DEFAULT_TEXT_HEIGHT, ge=MIN_TEXT_HEIGHT)
     wall: float = Field(default=DEFAULT_WALL_THICKNESS, ge=MIN_WALL_THICKNESS, le=MAX_WALL_THICKNESS)
@@ -172,18 +171,6 @@ class BoxConfig(BrimEarConfig):
             ("shelf_depth", self.has_shelf, missing_shelf_reason, "Remove shelf_depth or set label_shelf = true"),
             ("label_style", self.has_shelf, missing_shelf_reason, "Remove label_style or set label_shelf = true"),
             ("text_height", has_label, missing_label_reason, "Remove text_height or add a label"),
-            (
-                "label_filament",
-                has_label,
-                missing_label_reason,
-                'Remove label_filament or add a label with label_style = "insert"',
-            ),
-            (
-                "label_filament",
-                self.label_style == "insert",
-                "an inlay label is part of the box",
-                'Remove label_filament or set label_style = "insert"',
-            ),
         )
         for option, is_used, reason, advice in options:
             if option in self.model_fields_set and not is_used:
